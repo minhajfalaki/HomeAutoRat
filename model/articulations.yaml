@@ -1,0 +1,2600 @@
+# DRAFT manifest (review gate 2). Hand-edit this file only. Frame: see `frame`. Every part is status: needs_review until approved.
+schema: 1
+units: metres / degrees
+frame:
+  origin_gltf_xz: [-55.35, 8.387]
+  note: X = x_gltf - X0; Y = Y0 - z_gltf; Z = y_gltf (glTF Y-up -> MuJoCo Z-up, metres)
+conventions: {kind: hinge | slide | fixed, axis: 'in the part''s local frame (part axes = world axes, origin at pivot), Z-up', open_sign: '+1/-1:
+    a positive joint value always means opening (for every part)', range: 'degrees for hinge, metres for slide', status: needs_review | approved,
+  confidence: '0..1, detector''s own estimate'}
+parts:
+- name: door_01
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [1.7852, 6.0458, 0.0]
+  range: [0, 90]
+  open_sign: 1
+  material: wood
+  size_wh_m: [0.624, 2.08]
+  closed_dir: [0.004, 1.0]
+  open_dir: [-1.0, -0.001]
+  handle_site: [1.7862, 6.5568, 1.0255]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.55-0.57 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: door_02
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [3.0987, 7.5011, 0.0]
+  range: [0, 90]
+  open_sign: -1
+  material: wood
+  size_wh_m: [0.8, 2.08]
+  closed_dir: [-1.0, 0.004]
+  open_dir: [-0.001, 1.0]
+  handle_site: [2.446, 7.5056, 1.0255]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (6 handle parts at 0.68-0.71 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: door_03
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [3.0987, 5.877, 0.0]
+  range: [0, 90]
+  open_sign: 1
+  material: wood
+  size_wh_m: [0.8, 2.08]
+  closed_dir: [-1.0, -0.004]
+  open_dir: [-0.0, -1.0]
+  handle_site: [2.4439, 5.8808, 1.0244]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (5 handle parts at 0.69-0.71 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: door_04
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [6.4562, 5.7395, 0.0]
+  range: [0, 90]
+  open_sign: 1
+  material: wood
+  size_wh_m: [0.8, 2.08]
+  closed_dir: [0.002, -1.0]
+  open_dir: [1.0, -0.0]
+  handle_site: [6.4567, 5.0885, 1.0255]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.69-0.71 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: door_05
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [7.4471, 7.8395, 0.0]
+  range: [0, 90]
+  open_sign: -1
+  material: wood
+  size_wh_m: [0.7, 2.08]
+  closed_dir: [-0.0, 1.0]
+  open_dir: [1.0, -0.0]
+  handle_site: [7.4471, 8.41, 1.0255]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.61-0.62 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: door_06
+  room: unassigned
+  kind: hinge
+  status: needs_review
+  confidence: 0.85
+  axis: [0, 0, 1]
+  pivot: [7.8487, 5.877, 0.0]
+  range: [0, 90]
+  open_sign: 1
+  material: wood
+  size_wh_m: [0.7, 2.08]
+  closed_dir: [1.0, -0.004]
+  open_dir: [-0.001, 1.0]
+  handle_site: [8.4163, 5.8682, 1.0266]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (5 handle parts at 0.60-0.62 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: numbering is provisional, west to east; room names not yet supplied
+  source: work/doors_found.json (Step 1a/1b)
+- name: main_door
+  room: unassigned
+  kind: fixed
+  status: needs_review
+  confidence: 0.85
+  axis: null
+  pivot: [3.4487, 10.9143, 0.0]
+  range: null
+  material: wood
+  size_wh_m: [0.95, 2.08]
+  closed_dir: [1.0, 0.0]
+  open_dir: [-0.0, -1.0]
+  handle_site: [4.2222, 10.9143, 1.0255]
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.81-0.83 m from
+      the pivot, hinge hardware at the pivot)'}
+  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
+      from geometry; owner floor-plan photo needed}
+  notes: 'main entrance door: kept as its own node with no joint (kind: fixed); flip to hinge to make it openable. numbering is provisional, west
+    to east; room names not yet supplied; open pose/hinge kept for later: hinge_if_enabled below'
+  source: work/doors_found.json (Step 1a/1b)
+  open_sign: null
+  hinge_if_enabled:
+    axis: [0, 0, 1]
+    range: [0, 90]
+    open_sign: -1
+- name: balcony_slider_a
+  room: balcony
+  kind: slide
+  status: needs_review
+  confidence: 0.85
+  axis: [1, 0, 0]
+  pivot: [4.13, 2.1315, 0.0]
+  range: [0, 1.309]
+  open_sign: 1
+  material: glass
+  size_wh_m: [1.454, null]
+  source: work/doors_found.json (Step 1a)
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  notes: owner confirmed (Dec 14) that panel a (room side) is the moving one; opens toward +x (east), the way it was found; range = 0.9 x panel
+    width; no contact with balcony_slider_b (parallel tracks)
+  ignore_contact_with: [balcony_slider_b]
+  handle_site: null
+- name: balcony_slider_b
+  room: balcony
+  kind: fixed
+  status: needs_review
+  confidence: 0.85
+  axis: null
+  pivot: [5.6067, 2.0755, 0.0]
+  range: null
+  open_sign: null
+  material: glass
+  source: work/doors_found.json (Step 1a)
+  notes: fixed panel (the owner confirmed panel a is the moving one)
+- name: east_bedroom_door_01
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.6
+  material: wood
+  axis: [0, 0, 1]
+  pivot: null
+  open_sign: null
+  range: [0, 110]
+  size_wh_m: [0.725, 1.269]
+  front:
+    centre: [8.9833, 5.3634, 1.4142]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.7795
+    top_z: 2.0489
+  handle_site: [8.9729, 5.3251, 1.5328]
+  handle_count: 2
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_37 (window ebed_e)
+  notes: 'handle is near the centre: hinge side not provable from the handle'
+- name: east_bedroom_door_02
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 3.0199, 0.075]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.335, 0.802]
+  front:
+    centre: [8.9833, 2.8525, 0.476]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.075
+    top_z: 0.8771
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_21 (window ebed_e)
+  notes: hinge guessed on the outer edge of a door pair
+- name: east_bedroom_door_03
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 3.0199, 0.8004]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.335, 1.249]
+  front:
+    centre: [8.9833, 2.8525, 1.4247]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.8004
+    top_z: 2.0489
+  handle_site: [8.9729, 2.7095, 1.5328]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position
+- name: east_bedroom_door_04
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 2.3364, 0.075]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.342, 0.802]
+  front:
+    centre: [8.9833, 2.5073, 0.476]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.075
+    top_z: 0.8771
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_21 (window ebed_e)
+  notes: hinge guessed on the outer edge of a door pair
+- name: east_bedroom_door_05
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 2.3364, 0.8004]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.342, 1.249]
+  front:
+    centre: [8.9833, 2.5073, 1.4247]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.8004
+    top_z: 2.0489
+  handle_site: [8.9729, 2.6468, 1.5328]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position
+- name: east_bedroom_door_06
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 5.727, 2.055]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.362, 0.6]
+  front:
+    centre: [8.9833, 5.5457, 2.355]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.055
+    top_z: 2.655
+  handle_site: [8.9729, 5.4018, 2.1186]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+- name: east_bedroom_door_07
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 5.002, 2.055]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.363, 0.6]
+  front:
+    centre: [8.9833, 5.1833, 2.355]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.055
+    top_z: 2.655
+  handle_site: [8.9729, 5.3251, 2.1186]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+- name: east_bedroom_door_08
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [9.1298, 4.957, 2.09]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.465, 0.565]
+  front:
+    centre: [9.1298, 4.7245, 2.3725]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.09
+    top_z: 2.655
+  handle_site: [9.1159, 4.5265, 2.157]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position
+- name: east_bedroom_door_09
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.55
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [9.1298, 3.062, 2.09]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [1.425, 0.565]
+  front:
+    centre: [9.1298, 3.7745, 2.3725]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.09
+    top_z: 2.655
+  handle_site: [9.1159, 3.5744, 2.157]
+  handle_count: 3
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: 'handle is near the centre: hinge side not provable from the handle; hinge guessed on the outer edge of a door pair'
+- name: east_bedroom_door_10
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 3.062, 2.055]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.375, 0.6]
+  front:
+    centre: [8.9833, 2.8745, 2.355]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.055
+    top_z: 2.655
+  handle_site: [8.9729, 2.713, 2.1186]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position
+- name: east_bedroom_door_11
+  room: east_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.9833, 2.297, 2.055]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.38, 0.6]
+  front:
+    centre: [8.9833, 2.487, 2.355]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.055
+    top_z: 2.655
+  handle_site: [8.9729, 2.6485, 2.1186]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_37 (window ebed_e)
+  notes: hinge side inferred from handle position
+- name: hall_door_01
+  room: hall
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  axis: [0, 0, 1]
+  pivot: null
+  open_sign: null
+  range: [0, 110]
+  size_wh_m: [0.13, 0.305]
+  front:
+    centre: [3.7732, 8.752, 0.3475]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.195
+    top_z: 0.5
+  handle_site: [6.3026, 8.807, 0.4262]
+  handle_count: 2
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_27 (window hall_w)
+  notes: 'handle is near the centre: hinge side not provable from the handle'
+- name: hall_drawer_01
+  room: hall
+  kind: slide
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  axis: [-1.0, 0.0, 0.0]
+  pivot: [3.3866, 10.602, 2.34]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.37, 0.14]
+  front:
+    centre: [3.3866, 10.602, 2.34]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 2.27
+    top_z: 2.41
+  handle_site: [3.3649, 10.6119, 2.3257]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_108 (window hall_e)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_door_01
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [7.4231, 9.3647, 0.1017]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.382, 0.747]
+  front:
+    centre: [7.6142, 9.3647, 0.4751]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [7.7556, 9.3831, 0.7585]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_02
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.1902, 9.3647, 0.1017]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.382, 0.747]
+  front:
+    centre: [7.9993, 9.3647, 0.4751]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [7.8579, 9.3831, 0.7586]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: hinge side inferred from handle position
+- name: kitchen_drawer_01
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, 1.0, 0.0]
+  pivot: [8.4393, 9.3647, 0.1951]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [8.4393, 9.3647, 0.1951]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.1032
+    top_z: 0.2869
+  handle_site: [8.4392, 9.3831, 0.2658]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_02
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, 1.0, 0.0]
+  pivot: [8.4393, 9.3647, 0.3818]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [8.4393, 9.3647, 0.3818]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.2899
+    top_z: 0.4736
+  handle_site: [8.4392, 9.3831, 0.4525]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_03
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, 1.0, 0.0]
+  pivot: [8.4393, 9.3647, 0.5685]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [8.4393, 9.3647, 0.5685]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.4767
+    top_z: 0.6603
+  handle_site: [8.4392, 9.3831, 0.6394]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_04
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, 1.0, 0.0]
+  pivot: [8.4393, 9.3647, 0.7552]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [8.4393, 9.3647, 0.7552]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.6634
+    top_z: 0.847
+  handle_site: [8.4392, 9.3831, 0.826]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_door_03
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.6883, 9.3647, 0.1017]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.437, 0.747]
+  front:
+    centre: [8.9067, 9.3647, 0.4751]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [9.0756, 9.3831, 0.7585]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_04
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [9.5652, 9.3647, 0.1017]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.437, 0.747]
+  front:
+    centre: [9.3468, 9.3647, 0.4751]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [9.1778, 9.3831, 0.7586]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_s)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_05
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [7.4231, 9.1973, 1.4715]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.602, 0.927]
+  front:
+    centre: [7.724, 9.1973, 1.9348]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 1.4715
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_s)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_06
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.355, 9.1973, 1.9013]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.497]
+  front:
+    centre: [8.1918, 9.1973, 2.1498]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 1.9013
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_s)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_07
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.3581, 9.1973, 1.9013]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.497]
+  front:
+    centre: [8.5217, 9.1973, 2.1498]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 1.9013
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_s)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_08
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.6883, 9.1973, 1.4715]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.437, 0.927]
+  front:
+    centre: [8.9067, 9.1973, 1.9348]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 1.4715
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_s)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_09
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [9.5652, 9.1973, 1.4715]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.437, 0.927]
+  front:
+    centre: [9.3468, 9.1973, 1.9348]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 1.4715
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_s)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_10
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: steel
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [7.3921, 10.2115, 0.64]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.766, 1.206]
+  front:
+    centre: [7.0093, 10.2115, 1.243]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.64
+    top_z: 1.8461
+  handle_site: [6.6821, 10.1981, 0.9002]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_98 (window kitchen_n)
+  notes: hinge side inferred from handle position
+- name: kitchen_drawer_05
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [7.6691, 10.287, 0.1951]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [7.6691, 10.287, 0.1951]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.1032
+    top_z: 0.2869
+  handle_site: [7.6692, 10.2691, 0.2658]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_06
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [7.6691, 10.287, 0.3818]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [7.6691, 10.287, 0.3818]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.2899
+    top_z: 0.4736
+  handle_site: [7.6692, 10.2691, 0.4525]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_07
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [7.6691, 10.287, 0.5685]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [7.6691, 10.287, 0.5685]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.4767
+    top_z: 0.6603
+  handle_site: [7.6692, 10.2691, 0.6394]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_08
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [7.6691, 10.287, 0.7552]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.492, 0.184]
+  front:
+    centre: [7.6691, 10.287, 0.7552]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.6634
+    top_z: 0.847
+  handle_site: [7.6692, 10.2691, 0.826]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_09
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [8.4115, 10.287, 0.2436]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.987, 0.281]
+  front:
+    centre: [8.4115, 10.287, 0.2436]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.1032
+    top_z: 0.384
+  handle_site: [8.4117, 10.2691, 0.3629]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_10
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [8.4115, 10.287, 0.5275]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.987, 0.281]
+  front:
+    centre: [8.4115, 10.287, 0.5275]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.3871
+    top_z: 0.6679
+  handle_site: [8.4117, 10.2691, 0.6468]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_drawer_11
+  room: kitchen
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [0.0, -1.0, 0.0]
+  pivot: [8.4115, 10.287, 0.759]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.987, 0.176]
+  front:
+    centre: [8.4115, 10.287, 0.759]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.671
+    top_z: 0.847
+  handle_site: [8.4117, 10.2691, 0.826]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_85 (window kitchen_n)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: kitchen_door_11
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9085, 10.287, 0.1017]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.747]
+  front:
+    centre: [9.0718, 10.287, 0.4751]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [9.1855, 10.2691, 0.7586]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_12
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [9.5652, 10.287, 0.1017]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.747]
+  front:
+    centre: [9.4017, 10.287, 0.4751]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 0.1017
+    top_z: 0.8485
+  handle_site: [9.288, 10.2691, 0.7586]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_85 (window kitchen_n)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_13
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [7.9183, 10.4545, 1.6514]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.492, 0.747]
+  front:
+    centre: [8.1641, 10.4545, 2.0249]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 1.6514
+    top_z: 2.3984
+  handle_site: [8.366, 10.4439, 1.7098]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_95 (window kitchen_n)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_14
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [8.9049, 10.4545, 1.6514]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.492, 0.747]
+  front:
+    centre: [8.6591, 10.4545, 2.0249]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 1.6514
+    top_z: 2.3984
+  handle_site: [8.4573, 10.4439, 1.7098]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_95 (window kitchen_n)
+  notes: hinge side inferred from handle position
+- name: kitchen_door_15
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [8.9085, 10.4996, 1.4715]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.927]
+  front:
+    centre: [9.0718, 10.4996, 1.9348]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 1.4715
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_n)
+  notes: hinge guessed on the outer edge of a door pair
+- name: kitchen_door_16
+  room: kitchen
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [9.5652, 10.4996, 1.4715]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, -1.0]
+  range: [0, 110]
+  size_wh_m: [0.327, 0.927]
+  front:
+    centre: [9.4017, 10.4996, 1.9348]
+    outward: [0.0, -1.0, 0.0]
+    bottom_z: 1.4715
+    top_z: 2.3982
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_80 (window kitchen_n)
+  notes: hinge guessed on the outer edge of a door pair
+- name: living_door_01
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [5.9709, 4.6629, 0.0882]
+  closed_dir: [0.0, -1.0]
+  open_dir: [1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.346, 0.45]
+  front:
+    centre: [5.9709, 4.49, 0.3132]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 0.5381
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_w)
+  notes: hinge guessed on the outer edge of a door pair
+- name: living_drawer_01
+  room: living
+  kind: slide
+  status: needs_review
+  confidence: 0.55
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [5.9709, 4.49, 0.6526]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.346, 0.224]
+  front:
+    centre: [5.9709, 4.49, 0.6526]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.5408
+    top_z: 0.7644
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: living_door_02
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [5.9709, 3.9693, 0.0882]
+  closed_dir: [0.0, 1.0]
+  open_dir: [1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.345, 0.45]
+  front:
+    centre: [5.9709, 4.1418, 0.3132]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 0.5381
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_w)
+  notes: hinge guessed on the outer edge of a door pair
+- name: living_drawer_02
+  room: living
+  kind: slide
+  status: needs_review
+  confidence: 0.55
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [5.9709, 4.1418, 0.6526]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.345, 0.224]
+  front:
+    centre: [5.9709, 4.1418, 0.6526]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.5408
+    top_z: 0.7644
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: living_drawer_03
+  room: living
+  kind: slide
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  axis: [-1.0, 0.0, 0.0]
+  pivot: [5.9554, 4.137, 0.19]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.3, 0.16]
+  front:
+    centre: [5.9554, 4.137, 0.19]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.11
+    top_z: 0.27
+  handle_site: [5.235, 4.137, 0.275]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_108 (window living_e)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: living_door_03
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 3.9667, 0.0882]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.498, 0.676]
+  front:
+    centre: [5.9554, 3.7178, 0.4263]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 0.7644
+  handle_site: [5.9459, 3.5046, 0.7132]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_04
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 2.969, 0.0882]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.497, 0.676]
+  front:
+    centre: [5.9554, 3.2177, 0.4263]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 0.7644
+  handle_site: [5.9459, 3.4349, 0.7132]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_05
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 2.9663, 0.0882]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.389, 1.703]
+  front:
+    centre: [5.9554, 2.7719, 0.9395]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 1.7909
+  handle_site: [5.9284, 2.6061, 1.0445]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_06
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 2.1856, 0.0882]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.389, 1.703]
+  front:
+    centre: [5.9554, 2.3803, 0.9395]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0882
+    top_z: 1.7909
+  handle_site: [5.9284, 2.5456, 1.0445]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_flap_01
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  axis: null
+  pivot: null
+  range: [0, 90]
+  open_sign: 1
+  size_wh_m: [1.039, 0.384]
+  front:
+    centre: [6.033, 4.1882, 1.62]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.4282
+    top_z: 1.8118
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_10 (window living_e)
+  notes: 'flap: wide upper front; top vs bottom hinge not known'
+- name: living_flap_02
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.7
+  material: wood
+  axis: null
+  pivot: null
+  range: [0, 90]
+  open_sign: 1
+  size_wh_m: [0.519, 0.33]
+  front:
+    centre: [6.0337, 4.4463, 1.9931]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.8282
+    top_z: 2.1581
+  handle_site: [6.0226, 4.2231, 1.871]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: 'flap: wide upper front; top vs bottom hinge not known'
+- name: living_flap_03
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.7
+  material: wood
+  axis: null
+  pivot: null
+  range: [0, 90]
+  open_sign: 1
+  size_wh_m: [0.519, 0.33]
+  front:
+    centre: [6.0337, 3.9244, 1.9931]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.8282
+    top_z: 2.1581
+  handle_site: [6.0226, 4.1533, 1.871]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: 'flap: wide upper front; top vs bottom hinge not known'
+- name: living_door_07
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [6.0337, 3.662, 1.7414]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.345, 0.417]
+  front:
+    centre: [6.0337, 3.4895, 1.9498]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.7414
+    top_z: 2.1581
+  handle_site: [6.0226, 3.3512, 1.7944]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_08
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [6.0337, 2.969, 1.7414]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.345, 0.417]
+  front:
+    centre: [6.0337, 3.1417, 1.9498]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.7414
+    top_z: 2.1581
+  handle_site: [6.0226, 3.2815, 1.7944]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_09
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 2.9663, 1.7935]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.389, 0.365]
+  front:
+    centre: [5.9554, 2.7719, 1.9758]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.7935
+    top_z: 2.1581
+  handle_site: [5.9459, 2.6049, 1.8361]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: living_door_10
+  room: living
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [5.9554, 2.1856, 1.7935]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.389, 0.365]
+  front:
+    centre: [5.9554, 2.3803, 1.9758]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 1.7935
+    top_z: 2.1581
+  handle_site: [5.9459, 2.5456, 1.8361]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_108 (window living_e)
+  notes: hinge side inferred from handle position
+- name: nw_room_drawer_01
+  room: nw_room
+  kind: slide
+  status: needs_review
+  confidence: 0.55
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [2.6408, 8.8507, 0.1273]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.732, 0.209]
+  front:
+    centre: [2.6408, 8.8507, 0.1273]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.0228
+    top_z: 0.2317
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_44 (window nw_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: nw_room_door_01
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.6
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [0.2439, 8.167, -0.0]
+  closed_dir: [0.0, 1.0]
+  open_dir: [1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.28, 0.715]
+  front:
+    centre: [0.2439, 8.307, 0.3575]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: -0.0
+    top_z: 0.715
+  handle_site: [1.3459, 8.377, 0.0475]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_39 (window nw_w)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_02
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [2.3085, 7.3652, 0.096]
+  closed_dir: [0.0, -1.0]
+  open_dir: [1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.279, 0.697]
+  front:
+    centre: [2.3085, 7.2257, 0.4447]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.096
+    top_z: 0.7934
+  handle_site: [2.319, 7.1107, 0.7515]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_46 (window nw_w)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_03
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [2.3085, 6.8002, 0.096]
+  closed_dir: [0.0, 1.0]
+  open_dir: [1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.279, 0.697]
+  front:
+    centre: [2.3085, 6.9397, 0.4447]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.096
+    top_z: 0.7934
+  handle_site: [2.319, 7.0549, 0.7515]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_46 (window nw_w)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_04
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [0.245, 9.5344, -0.0]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.1, 0.715]
+  front:
+    centre: [0.295, 9.5344, 0.3575]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: -0.0
+    top_z: 0.715
+  handle_site: [0.3475, 10.5956, 0.445]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_39 (window nw_s)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_05
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [0.8, 9.5344, 0.025]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.435, 0.69]
+  front:
+    centre: [0.5825, 9.5344, 0.37]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.025
+    top_z: 0.715
+  handle_site: [0.4985, 9.5752, 0.0227]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_39 (window nw_s)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_06
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [1.9876, 8.1533, 0.0053]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.439, 0.704]
+  front:
+    centre: [1.7679, 8.1533, 0.3575]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.0053
+    top_z: 0.7097
+  handle_site: [1.6668, 8.1553, 0.6609]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_39 (window nw_s)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_07
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [3.15, 8.4991, 0.215]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.53, 2.34]
+  front:
+    centre: [2.885, 8.4991, 1.385]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.215
+    top_z: 2.555
+  handle_site: [2.921, 8.4981, 1.7753]
+  handle_count: 2
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_44 (window nw_s)
+  notes: hinge side inferred from handle position
+- name: nw_room_drawer_02
+  room: nw_room
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [-1.0, 0.0, 0.0]
+  pivot: [2.6207, 10.3957, 0.1273]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.753, 0.209]
+  front:
+    centre: [2.6207, 10.3957, 0.1273]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0228
+    top_z: 0.2317
+  handle_site: [2.6071, 10.3903, 0.1406]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_44 (window nw_e)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: nw_room_drawer_03
+  room: nw_room
+  kind: slide
+  status: needs_review
+  confidence: 0.8
+  material: wood
+  axis: [-1.0, 0.0, 0.0]
+  pivot: [2.6207, 9.6181, 0.1273]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.788, 0.209]
+  front:
+    centre: [2.6207, 9.6181, 0.1273]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0228
+    top_z: 0.2317
+  handle_site: [2.6071, 9.6181, 0.1414]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_44 (window nw_e)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: nw_room_door_08
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.45
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [2.659, 9.687, 0.2681]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.438, 2.247]
+  front:
+    centre: [2.659, 9.4681, 1.3915]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.2681
+    top_z: 2.5148
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island+depth:Apartment_44 (window nw_e)
+  notes: hinge guessed on the outer edge of a door pair
+- name: nw_room_drawer_04
+  room: nw_room
+  kind: slide
+  status: needs_review
+  confidence: 0.55
+  material: wood
+  axis: [-1.0, 0.0, 0.0]
+  pivot: [0.781, 9.3077, 0.1413]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.439, 0.16]
+  front:
+    centre: [0.781, 9.3077, 0.1413]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.0611
+    top_z: 0.2215
+  handle_site: null
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: island:Apartment_39 (window nw_e)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: nw_room_door_09
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [2.6312, 9.247, 0.75]
+  closed_dir: [0.0, -1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.745, 1.765]
+  front:
+    centre: [2.6312, 8.8745, 1.6325]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.75
+    top_z: 2.515
+  handle_site: [2.6288, 8.5664, 0.9621]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_8 (window nw_e)
+  notes: hinge side inferred from handle position
+- name: nw_room_door_10
+  room: nw_room
+  kind: hinge
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [2.6207, 8.447, 0.105]
+  closed_dir: [0.0, 1.0]
+  open_dir: [-1.0, 0.0]
+  range: [0, 110]
+  size_wh_m: [0.19, 0.325]
+  front:
+    centre: [2.6207, 8.542, 0.2675]
+    outward: [-1.0, 0.0, 0.0]
+    bottom_z: 0.105
+    top_z: 0.43
+  handle_site: [1.3498, 8.5795, 0.1125]
+  handle_count: 2
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_44 (window nw_e)
+  notes: hinge side inferred from handle position
+- name: west_bedroom_drawer_01
+  room: west_bedroom
+  kind: slide
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [2.2908, 4.9045, 0.16]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.585, 0.16]
+  front:
+    centre: [2.2908, 4.9045, 0.16]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.08
+    top_z: 0.24
+  handle_site: [2.312, 4.9171, 0.1588]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_113 (window wbed_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: west_bedroom_drawer_02
+  room: west_bedroom
+  kind: slide
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [2.2907, 4.312, 0.16]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.6, 0.16]
+  front:
+    centre: [2.2907, 4.312, 0.16]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.08
+    top_z: 0.24
+  handle_site: [2.312, 4.3137, 0.1588]
+  handle_count: 3
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_113 (window wbed_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: west_bedroom_drawer_03
+  room: west_bedroom
+  kind: slide
+  status: needs_review
+  confidence: 0.65
+  material: wood
+  axis: [1.0, 0.0, 0.0]
+  pivot: [2.2908, 3.722, 0.16]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.58, 0.16]
+  front:
+    centre: [2.2908, 3.722, 0.16]
+    outward: [1.0, 0.0, 0.0]
+    bottom_z: 0.08
+    top_z: 0.24
+  handle_site: [2.312, 3.7139, 0.1588]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_113 (window wbed_w)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: west_bedroom_drawer_04
+  room: west_bedroom
+  kind: slide
+  status: needs_review
+  confidence: 0.6
+  material: wood
+  axis: [0.0, 1.0, 0.0]
+  pivot: [1.1925, 2.7618, 0.65]
+  range: [0.0, 0.36]
+  open_sign: 1
+  size_wh_m: [0.445, 0.2]
+  front:
+    centre: [1.1925, 2.7618, 0.65]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.55
+    top_z: 0.75
+  handle_site: [1.1926, 2.7723, 0.6452]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_28 (window wbed_s)
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+- name: west_bedroom_door_01
+  room: west_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [2.505, 2.8107, 0.08]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.322, 2.02]
+  front:
+    centre: [2.6662, 2.8107, 1.09]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.08
+    top_z: 2.1
+  handle_site: [2.8159, 2.8212, 1.2503]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_28 (window wbed_s)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+- name: west_bedroom_door_02
+  room: west_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [3.15, 2.8107, 0.08]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.323, 2.02]
+  front:
+    centre: [2.9887, 2.8107, 1.09]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 0.08
+    top_z: 2.1
+  handle_site: [2.9031, 2.8212, 1.2503]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_28 (window wbed_s)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+- name: west_bedroom_door_03
+  room: west_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: 1
+  axis: [0, 0, 1]
+  pivot: [2.505, 2.8107, 2.105]
+  closed_dir: [1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.322, 0.69]
+  front:
+    centre: [2.6662, 2.8107, 2.45]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 2.105
+    top_z: 2.795
+  handle_site: [2.8194, 2.8212, 2.1692]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_28 (window wbed_s)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+- name: west_bedroom_door_04
+  room: west_bedroom
+  kind: hinge
+  status: needs_review
+  confidence: 0.75
+  material: wood
+  open_sign: -1
+  axis: [0, 0, 1]
+  pivot: [3.15, 2.8107, 2.105]
+  closed_dir: [-1.0, 0.0]
+  open_dir: [0.0, 1.0]
+  range: [0, 110]
+  size_wh_m: [0.323, 0.69]
+  front:
+    centre: [2.9887, 2.8107, 2.45]
+    outward: [0.0, 1.0, 0.0]
+    bottom_z: 2.105
+    top_z: 2.795
+  handle_site: [2.8996, 2.8212, 2.1692]
+  handle_count: 1
+  damping: 0.5
+  frictionloss: 0.0
+  armature: 0.01
+  stiffness: 0.0
+  springref: 0.0
+  mass: estimate
+  latch: null
+  closer: null
+  break_force: null
+  source: depth:Apartment_28 (window wbed_s)
+  notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)

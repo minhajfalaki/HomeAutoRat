@@ -31,3 +31,23 @@ Inputs and tools: `raw/apartment_walkthrough.glb` (named in the spec as `floor.g
 - Movable parts (`*_leaf`, `balcony_slider_*`) keep float positions and their node origin exactly at the joint (e.g. `door_01_leaf` at (-53.565, 2.341)); static parts have the quantization transform in their node. `MOVABLE_RE` in the compress script must be extended when cupboards and drawers are added.
 - Round-trip check: decoded final vs pre-compression clean file, 143 parts compared, worst bounding-box error 0.35 mm, scene bounds identical.
 - The file needs `MeshoptDecoder` and WebP support in the loader (three.js `GLTFLoader.setMeshoptDecoder`).
+
+## Steps 1b + 1c: draft manifest and review sheet (review gate 2)
+
+Status: **draft, waiting for the owner**. No MJCF, no GLB changes. Evidence: `docs/renders/articulation_review.png`, `model/articulations.yaml`, `docs/articulation_log.md`.
+
+### Assumptions and defaults added here
+- **Manifest frame:** MuJoCo Z-up with the origin at the apartment's west face / south end: `X = x_gltf + 55.35`, `Y = 8.387 - z_gltf`, `Z = y_gltf`. The offsets are stored in the manifest under `frame`. This is the one place the glTF Y-up -> MuJoCo Z-up conversion is defined.
+- **Door pivot** is at floor level (z = 0) on the vertical hinge line, so the node origin in the GLB (already at the hinge) maps straight onto it. Cabinet hinge pivots are at the bottom edge of each front.
+- **Hinge side of the 7 house doors is proven:** the handle sits on the opposite edge (handle parts 0.55-0.80 m from the pivot, hinge hardware at the pivot). **Swing direction is not provable**; the manifest proposes the side the leaf was found open on and marks `swing: needs_review` for every door (needs the owner's floor-plan photo).
+- `main_door` is `kind: fixed` with its would-be hinge stored under `hinge_if_enabled`.
+- `balcony_slider_a` slides toward +x (east), range 0 to 0.9 x 1.454 = 1.309 m, no contact with `balcony_slider_b`; `b` is `fixed`. Owner confirmed `a` moves.
+- `open_sign` is chosen so a positive joint value moves the free edge toward the open side for every hinge; for cabinet fronts "open" is toward the room (outward normal).
+- Part names are provisional: house doors `door_01..06` (west to east), cabinet parts `<room tag>_<door|drawer|flap>_NN`. The room tags are positional guesses (e.g. the room with a toilet and vanity is tagged `mid_east`); the owner supplies real names.
+- Placeholder joint parameters per spec: damping 0.5, frictionloss 0, armature 0.01, stiffness 0, springref 0; `latch`, `closer`, `break_force` present and empty. Mass is marked `estimate` (computed at the MJCF step).
+- Drawer slide range assumes a 0.45 m deep drawer (0.36 m); measured later.
+- Detection thresholds, the confidence formula and the 0.40 floor are in `docs/articulation_log.md`.
+
+### Not done / open
+- Hollowing of solid cabinet bodies, cut planes for fused fronts, `robot_spawn` site: after approval.
+- Fronts that are flush with no handle and no separate mesh cannot be seen by the detector; the owner should point out any missing ones on the sheet.
