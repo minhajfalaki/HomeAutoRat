@@ -64,4 +64,18 @@ Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_af
 - **Closed-state check:** silhouettes are identical in 9 elevation views (flat-shaded diff: 0 differing pixels in 4 views, under 5 % in the others, all of it shading from re-interpolated vertex normals on large flat fronts). The wardrobe fronts in the west bedroom show visibly different shading gradients.
 - **Compression fixes:** `dedup` no longer merges accessors/meshes (identical door slabs shared one mesh, which the origin-restoring step would have rewritten twice); the "no rotation" check allows 1e-6.
 - **Known weak spots:** the three `nw_room_drawer_*` parts are whole desk pedestal blocks (1422 faces each), not single drawers; a few kitchen drawer/door parts overlap their neighbours' fronts by a few cm (visible as overlapping colours in the after render). Both come from front boxes that are approximate; they need the owner's eye on the review sheet and a manifest edit.
-- Not done yet: collision meshes, MJCF, validator, `build_all.sh`, `robot_spawn`, web page.
+
+## Step 1c-2: collision, MJCF, validation
+
+- **Files:** `tools/05_collision.py` (Blender: per-part slab/handle boxes, measured cabinet depth, voxel samples) -> `tools/05b_boxes.py` (fills, carves, merges into boxes) -> `tools/06_build_mjcf.py` -> `model/apartment.xml`, `model/apartment_test_actuators.xml`, `model/scene_test.xml` -> `tools/validate.py`. `tools/build_all.sh` chains everything downstream of the approved manifest (detection is a one-off reviewed step; the script has not been run end to end in one go, only stage by stage).
+- **Install:** `pip install mujoco` (4.1.0, user level). CoACD was not installed or used.
+- **Static collision:** 4 cm voxel boxes (4,608 boxes, `assets/collision/static_boxes.obj`), not convex decomposition. Small closed objects are filled solid; walls and large shells are surface-only. Everything is in collision group 3.
+- **Moving parts:** each front is a 2 cm slab (outline shrunk 3 mm) plus a handle box. Static boxes are carved where a front sits (+10 cm in front), where a house door leaf sweeps (margin 6 cm), and along the whole travel of `balcony_slider_a` (3 rail boxes removed).
+- **Cells:** cupboards are hollow open boxes (5 thin walls, 1.2 cm). Depth comes from a ray cast (median of 5, 12-65 cm). There are no shelves (no data). Drawers get a bin (bottom, 2 sides, back); range = 0.8 x (depth - slab - 4 mm).
+- **Overlap handling:** 7 overlapping slabs were cut at mid-overlap; 5 cell walls dropped because they hit another front; 3 handle boxes dropped. 84 contact `<exclude>` pairs between adjacent cabinet fronts (gap < 3 cm).
+- **Ranges are clamped to what is collision-free** (`model/range_clamps.json`, found by sweeping each joint in 90 steps): 34 of 80 joints are below their manifest range. Final state: 0 closed-pose penetrations, 0 of 80 joints hit anything inside their range (`docs/validation.md`).
+- **Effectively blocked (range < 0.06 deg or < 6 mm):** `living_door_02`, `kids_room_door_07`, `kids_room_door_10`, `kids_room_drawer_01`. Probably neighbouring geometry or wrongly detected parts; need owner/visual review. `door_02` is limited to 47.5 deg and `door_04` to 69.8 deg by furniture/walls.
+- **Left static (no pivot/axis in the manifest, so not in the MJCF):** `master_bedroom_door_01`, `hall_door_01`, `living_flap_01..03`.
+- **Placeholder dynamics:** masses = volume x density (wood 600, glass 2500, steel 7850 kg/m3); damping/friction are defaults. Test actuators (hinge kp 150 kv 25 +-60; slide kp 1500 kv 150 +-120) live only in `apartment_test_actuators.xml`.
+- **Robot spawn:** `robot_spawn` site at MJ (4.37, 3.067, 0) in the living area: 1.0 m from walls, only 0.49 m from furniture (tight).
+- **Weak spots:** `nw_room`/`kids_room_drawer_01..03` are desk pedestal blocks; static collision is coarse (4 cm), so small gaps and thin edges are approximate.

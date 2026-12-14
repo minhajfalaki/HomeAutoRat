@@ -1,0 +1,4 @@
+<mujoco model="apartment_test">
+  <include file="apartment.xml"/>
+  <include file="apartment_test_actuators.xml"/>
+</mujoco>
