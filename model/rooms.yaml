@@ -1,0 +1,11 @@
+# Room names. Left side = provisional tag used in the manifest, right side = real name. Edit the right side, then run tools/04_rename.py.
+nw_room: nw_room
+west_bedroom: west_bedroom
+east_bedroom: east_bedroom
+living: living
+hall: hall
+kitchen: kitchen
+mid_east: mid_east
+bath: bath
+unassigned: unassigned
+balcony: balcony

@@ -8,7 +8,7 @@ src, vj, out = sys.argv[sys.argv.index("--") + 1:][:3]
 views = json.load(open(vj))
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
 sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"
-sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = "RANDOM"; sh.show_cavity = True; sh.show_object_outline = False
+sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = __import__("os").environ.get("ELEV_COLOR", "RANDOM"); sh.show_cavity = True; sh.show_object_outline = False
 sc.view_settings.view_transform = "Standard"
 sc.render.film_transparent = False
 w = bpy.data.worlds.new("w"); w.color = (1, 1, 1); sc.world = w

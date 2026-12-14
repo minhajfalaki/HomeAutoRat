@@ -51,3 +51,17 @@ Status: **draft, waiting for the owner**. No MJCF, no GLB changes. Evidence: `do
 ### Not done / open
 - Hollowing of solid cabinet bodies, cut planes for fused fronts, `robot_spawn` site: after approval.
 - Fronts that are flush with no handle and no separate mesh cannot be seen by the detector; the owner should point out any missing ones on the sheet.
+
+## Renaming and articulated GLB (after gate 2 approval)
+
+Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_after.png`, `assets/apartment_visual.glb` (13.69 MB, limit 15), `work/s/artic_log.txt` (not committed).
+
+- **Room names were not supplied with the approval.** `model/rooms.yaml` maps each provisional tag to a real name (currently identity). Edit the right-hand side and run `python tools/04_rename.py`; names in the manifest change in place. The GLB must then be rebuilt (`04_articulate.py` + compress) so node names follow.
+- **Pipeline:** `tools/manifest_json.py` (YAML -> JSON for Blender) -> `tools/04_articulate.py` (`work/apartment_clean.glb` -> `work/apartment_articulated.glb`) -> `tools/03c_compress.sh` with `MOVABLE_RE` = the manifest's movable names (`work/s/movable_re.txt`).
+- **Result:** 73 cabinet parts + 6 house doors + `main_door` + `balcony_slider_a` are their own nodes; node names equal manifest names; every origin equals its manifest pivot within 2 mm (checked on the decoded GLB: 80 nodes, 0 off). `door_NN_leaf` was renamed `door_NN`.
+- **Left static (5):** `east_bedroom_door_01`, `hall_door_01` (hinge side unknown) and `living_flap_01..03` (flap axis unknown). They stay in the manifest as `needs_review` with no pivot, and the generator will skip them.
+- **How fronts were cut out:** separate panel meshes move as they are. A front fused into a bigger mesh is cut on its outline with bisect planes, the cut sheet is extruded back 2 cm into a closed slab (assumed door thickness), and the carcass keeps a recessed pocket, so a closed door looks as before and an open one shows a box front. Handles inside the front box go with the part.
+- **Closed-state check:** silhouettes are identical in 9 elevation views (flat-shaded diff: 0 differing pixels in 4 views, under 5 % in the others, all of it shading from re-interpolated vertex normals on large flat fronts). The wardrobe fronts in the west bedroom show visibly different shading gradients.
+- **Compression fixes:** `dedup` no longer merges accessors/meshes (identical door slabs shared one mesh, which the origin-restoring step would have rewritten twice); the "no rotation" check allows 1e-6.
+- **Known weak spots:** the three `nw_room_drawer_*` parts are whole desk pedestal blocks (1422 faces each), not single drawers; a few kitchen drawer/door parts overlap their neighbours' fronts by a few cm (visible as overlapping colours in the after render). Both come from front boxes that are approximate; they need the owner's eye on the review sheet and a manifest edit.
+- Not done yet: collision meshes, MJCF, validator, `build_all.sh`, `robot_spawn`, web page.
