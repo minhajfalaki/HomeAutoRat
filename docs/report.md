@@ -56,7 +56,7 @@ Status: **draft, waiting for the owner**. No MJCF, no GLB changes. Evidence: `do
 
 Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_after.png`, `assets/apartment_visual.glb` (13.69 MB, limit 15), `work/s/artic_log.txt` (not committed).
 
-- **Room names were not supplied with the approval.** `model/rooms.yaml` maps each provisional tag to a real name (currently identity). Edit the right-hand side and run `python tools/04_rename.py`; names in the manifest change in place. The GLB must then be rebuilt (`04_articulate.py` + compress) so node names follow.
+- **Room names (owner, Dec 14):** kids_room, open_bathroom, guest_bedroom, hall, living, kitchen, attached_toilet, master_bedroom, utility_area (between kitchen and toilet; no cabinet fronts found there), balcony. Applied through `model/rooms.yaml` + `tools/04_rename.py`; GLB rebuilt, 81 movable nodes, all origins within 2 mm of the manifest pivots. House doors keep `door_NN` names (they sit between rooms).
 - **Pipeline:** `tools/manifest_json.py` (YAML -> JSON for Blender) -> `tools/04_articulate.py` (`work/apartment_clean.glb` -> `work/apartment_articulated.glb`) -> `tools/03c_compress.sh` with `MOVABLE_RE` = the manifest's movable names (`work/s/movable_re.txt`).
 - **Result:** 73 cabinet parts + 6 house doors + `main_door` + `balcony_slider_a` are their own nodes; node names equal manifest names; every origin equals its manifest pivot within 2 mm (checked on the decoded GLB: 80 nodes, 0 off). `door_NN_leaf` was renamed `door_NN`.
 - **Left static (5):** `east_bedroom_door_01`, `hall_door_01` (hinge side unknown) and `living_flap_01..03` (flap axis unknown). They stay in the manifest as `needs_review` with no pivot, and the generator will skip them.

@@ -253,8 +253,8 @@ parts:
   material: glass
   source: work/doors_found.json (Step 1a)
   notes: fixed panel (the owner confirmed panel a is the moving one)
-- name: east_bedroom_door_01
-  room: east_bedroom
+- name: master_bedroom_door_01
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.6
@@ -282,8 +282,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_37 (window ebed_e)
   notes: 'handle is near the centre: hinge side not provable from the handle'
-- name: east_bedroom_door_02
-  room: east_bedroom
+- name: master_bedroom_door_02
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.45
@@ -312,8 +312,8 @@ parts:
   break_force: null
   source: island:Apartment_21 (window ebed_e)
   notes: hinge guessed on the outer edge of a door pair
-- name: east_bedroom_door_03
-  room: east_bedroom
+- name: master_bedroom_door_03
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.8
@@ -343,8 +343,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position
-- name: east_bedroom_door_04
-  room: east_bedroom
+- name: master_bedroom_door_04
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.45
@@ -373,8 +373,8 @@ parts:
   break_force: null
   source: island:Apartment_21 (window ebed_e)
   notes: hinge guessed on the outer edge of a door pair
-- name: east_bedroom_door_05
-  room: east_bedroom
+- name: master_bedroom_door_05
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.8
@@ -404,8 +404,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position
-- name: east_bedroom_door_06
-  room: east_bedroom
+- name: master_bedroom_door_06
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75
@@ -435,8 +435,8 @@ parts:
   break_force: null
   source: depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-- name: east_bedroom_door_07
-  room: east_bedroom
+- name: master_bedroom_door_07
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75
@@ -466,8 +466,8 @@ parts:
   break_force: null
   source: depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-- name: east_bedroom_door_08
-  room: east_bedroom
+- name: master_bedroom_door_08
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -497,8 +497,8 @@ parts:
   break_force: null
   source: depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position
-- name: east_bedroom_door_09
-  room: east_bedroom
+- name: master_bedroom_door_09
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.55
@@ -528,8 +528,8 @@ parts:
   break_force: null
   source: depth:Apartment_37 (window ebed_e)
   notes: 'handle is near the centre: hinge side not provable from the handle; hinge guessed on the outer edge of a door pair'
-- name: east_bedroom_door_10
-  room: east_bedroom
+- name: master_bedroom_door_10
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -559,8 +559,8 @@ parts:
   break_force: null
   source: depth:Apartment_37 (window ebed_e)
   notes: hinge side inferred from handle position
-- name: east_bedroom_door_11
-  room: east_bedroom
+- name: master_bedroom_door_11
+  room: master_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -1935,8 +1935,8 @@ parts:
   break_force: null
   source: island:Apartment_108 (window living_e)
   notes: hinge side inferred from handle position
-- name: nw_room_drawer_01
-  room: nw_room
+- name: kids_room_drawer_01
+  room: kids_room
   kind: slide
   status: needs_review
   confidence: 0.55
@@ -1963,8 +1963,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_44 (window nw_w)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: nw_room_door_01
-  room: nw_room
+- name: kids_room_door_01
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.6
@@ -1994,8 +1994,8 @@ parts:
   break_force: null
   source: depth:Apartment_39 (window nw_w)
   notes: hinge side inferred from handle position
-- name: nw_room_door_02
-  room: nw_room
+- name: kids_room_door_02
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.8
@@ -2025,8 +2025,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_46 (window nw_w)
   notes: hinge side inferred from handle position
-- name: nw_room_door_03
-  room: nw_room
+- name: kids_room_door_03
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.8
@@ -2056,8 +2056,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_46 (window nw_w)
   notes: hinge side inferred from handle position
-- name: nw_room_door_04
-  room: nw_room
+- name: kids_room_door_04
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -2087,8 +2087,8 @@ parts:
   break_force: null
   source: depth:Apartment_39 (window nw_s)
   notes: hinge side inferred from handle position
-- name: nw_room_door_05
-  room: nw_room
+- name: kids_room_door_05
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -2118,8 +2118,8 @@ parts:
   break_force: null
   source: depth:Apartment_39 (window nw_s)
   notes: hinge side inferred from handle position
-- name: nw_room_door_06
-  room: nw_room
+- name: kids_room_door_06
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.8
@@ -2149,8 +2149,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_39 (window nw_s)
   notes: hinge side inferred from handle position
-- name: nw_room_door_07
-  room: nw_room
+- name: kids_room_door_07
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -2180,8 +2180,8 @@ parts:
   break_force: null
   source: depth:Apartment_44 (window nw_s)
   notes: hinge side inferred from handle position
-- name: nw_room_drawer_02
-  room: nw_room
+- name: kids_room_drawer_02
+  room: kids_room
   kind: slide
   status: needs_review
   confidence: 0.8
@@ -2209,8 +2209,8 @@ parts:
   break_force: null
   source: island:Apartment_44 (window nw_e)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: nw_room_drawer_03
-  room: nw_room
+- name: kids_room_drawer_03
+  room: kids_room
   kind: slide
   status: needs_review
   confidence: 0.8
@@ -2238,8 +2238,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_44 (window nw_e)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: nw_room_door_08
-  room: nw_room
+- name: kids_room_door_08
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.45
@@ -2268,8 +2268,8 @@ parts:
   break_force: null
   source: island+depth:Apartment_44 (window nw_e)
   notes: hinge guessed on the outer edge of a door pair
-- name: nw_room_drawer_04
-  room: nw_room
+- name: kids_room_drawer_04
+  room: kids_room
   kind: slide
   status: needs_review
   confidence: 0.55
@@ -2296,8 +2296,8 @@ parts:
   break_force: null
   source: island:Apartment_39 (window nw_e)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: nw_room_door_09
-  room: nw_room
+- name: kids_room_door_09
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -2327,8 +2327,8 @@ parts:
   break_force: null
   source: depth:Apartment_8 (window nw_e)
   notes: hinge side inferred from handle position
-- name: nw_room_door_10
-  room: nw_room
+- name: kids_room_door_10
+  room: kids_room
   kind: hinge
   status: needs_review
   confidence: 0.65
@@ -2358,8 +2358,8 @@ parts:
   break_force: null
   source: depth:Apartment_44 (window nw_e)
   notes: hinge side inferred from handle position
-- name: west_bedroom_drawer_01
-  room: west_bedroom
+- name: guest_bedroom_drawer_01
+  room: guest_bedroom
   kind: slide
   status: needs_review
   confidence: 0.65
@@ -2387,8 +2387,8 @@ parts:
   break_force: null
   source: depth:Apartment_113 (window wbed_w)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: west_bedroom_drawer_02
-  room: west_bedroom
+- name: guest_bedroom_drawer_02
+  room: guest_bedroom
   kind: slide
   status: needs_review
   confidence: 0.65
@@ -2416,8 +2416,8 @@ parts:
   break_force: null
   source: depth:Apartment_113 (window wbed_w)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: west_bedroom_drawer_03
-  room: west_bedroom
+- name: guest_bedroom_drawer_03
+  room: guest_bedroom
   kind: slide
   status: needs_review
   confidence: 0.65
@@ -2445,8 +2445,8 @@ parts:
   break_force: null
   source: depth:Apartment_113 (window wbed_w)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: west_bedroom_drawer_04
-  room: west_bedroom
+- name: guest_bedroom_drawer_04
+  room: guest_bedroom
   kind: slide
   status: needs_review
   confidence: 0.6
@@ -2474,8 +2474,8 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
-- name: west_bedroom_door_01
-  room: west_bedroom
+- name: guest_bedroom_door_01
+  room: guest_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75
@@ -2505,8 +2505,8 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-- name: west_bedroom_door_02
-  room: west_bedroom
+- name: guest_bedroom_door_02
+  room: guest_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75
@@ -2536,8 +2536,8 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-- name: west_bedroom_door_03
-  room: west_bedroom
+- name: guest_bedroom_door_03
+  room: guest_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75
@@ -2567,8 +2567,8 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-- name: west_bedroom_door_04
-  room: west_bedroom
+- name: guest_bedroom_door_04
+  room: guest_bedroom
   kind: hinge
   status: needs_review
   confidence: 0.75

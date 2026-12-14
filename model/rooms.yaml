@@ -1,11 +1,12 @@
-# Room names. Left side = provisional tag used in the manifest, right side = real name. Edit the right side, then run tools/04_rename.py.
-nw_room: nw_room
-west_bedroom: west_bedroom
-east_bedroom: east_bedroom
-living: living
+# Room names. Left = provisional tag, right = real name (owner, Dec 14). Run tools/04_rename.py after editing.
+nw_room: kids_room
+bath: open_bathroom
+west_bedroom: guest_bedroom
 hall: hall
+living: living
 kitchen: kitchen
-mid_east: mid_east
-bath: bath
-unassigned: unassigned
+mid_east: attached_toilet
+east_bedroom: master_bedroom
 balcony: balcony
+unassigned: unassigned
+# utility_area: the strip between the kitchen and the attached toilet; no cabinet fronts were detected there.
