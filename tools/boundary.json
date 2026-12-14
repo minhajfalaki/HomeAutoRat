@@ -1,0 +1,15 @@
+{
+  "_comment": "Owner-approved apartment boundary: everything in docs/renders/plan_raw_zoom.png (apartment + balcony). glTF coordinates, metres, plan = (X, Z). 2 cm margin outside the outer wall faces so walls keep full thickness.",
+  "polygon_xz": [
+    [-55.35, -2.66],
+    [-45.56, -2.66],
+    [-45.56,  6.40],
+    [-48.74,  6.40],
+    [-48.74,  8.41],
+    [-52.22,  8.41],
+    [-52.22,  6.40],
+    [-55.35,  6.40]
+  ],
+  "long_island_m": 3.0,
+  "sliver_m": 0.05
+}

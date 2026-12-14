@@ -1,0 +1,8 @@
+raw/
+work/
+__pycache__/
+# whole-floor outputs (include neighbouring/corridor data): keep local
+docs/inventory_raw.md
+docs/renders/plan_raw.png
+# machine-specific
+tools/env.sh
