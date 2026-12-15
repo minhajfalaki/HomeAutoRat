@@ -85,3 +85,8 @@ Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_af
 - Opening direction flipped to -x for `living_drawer_01/02` and `kids_room_drawer_01` (their carcass is on the +x side); the earlier +x default was wrong.
 - The floor collision box is sized from the geometry footprint; static cupboard cell walls are drawn translucent blue in the viewer.
 - Manifest field `depth_m` (optional) overrides the ray-cast cabinet depth. Model now has 78 joints; 0 closed-pose penetrations; 30 joints are range-clamped.
+
+## Open issues (to resolve with the owner)
+- **Blocked joints:** `living_door_02`, `kids_room_door_07` and `kids_room_door_10` can barely move (range under 0.06 deg: something static or a neighbouring front is in the way, or the part is mis-detected). Needs a visual check, then fix, retype or remove.
+- **Static parts with no pivots:** `master_bedroom_door_01`, `hall_door_01` and `living_flap_01..03` are left fixed (no hinge/axis in the manifest) and are not in the MJCF. Pivots need to be decided before they can be articulated.
+- Door swing directions and `door_02` (limited to 47.5 deg) / `door_04` (69.8 deg) are still `needs_review`.
