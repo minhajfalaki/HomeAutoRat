@@ -52,8 +52,10 @@ for x0, x1, y0, y1, z0, z1 in boxes:
     sb.append([to_mj((lo + hi) / 2), [round(float(v), 4) for v in (hi - lo) / 2]])
 D["static_boxes"] = sb
 D["voxel_m"] = V; D["stats"] = dict(voxels=int(occ.sum()), boxes=len(sb), filled_extra=nfilled)
-# floor: one box under the apartment (slightly oversize so nothing falls out)
-D["floor"] = [to_mj(((-55.4 + -45.4) / 2, (-8.5 + 2.8) / 2, -0.05)), [5.0, 2.85, 0.05]]
+# floor: one box under the whole footprint of the static geometry (+0.3 m margin), top face at z = 0
+_lo = np.min([np.subtract(c, h) for c, h in sb], 0); _hi = np.max([np.add(c, h) for c, h in sb], 0)
+D["floor"] = [[round(float((_lo[0] + _hi[0]) / 2), 4), round(float((_lo[1] + _hi[1]) / 2), 4), -0.05],
+              [round(float((_hi[0] - _lo[0]) / 2 + 0.3), 4), round(float((_hi[1] - _lo[1]) / 2 + 0.3), 4), 0.05]]
 
 # ---- robot spawn: >= 1 m from walls (shell objects), then the most room from furniture
 wp = wallocc[:, :, 1:45].any(2); fp = occ[:, :, 1:45].any(2)

@@ -4,7 +4,7 @@
   <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
   <default><geom contype="1" conaffinity="1" condim="3" friction="0.8 0.01 0.001"/></default>
   <worldbody>
-    <geom name="floor" type="box" pos="4.95 5.537 -0.05" size="5 2.85 0.05" rgba="0.6 0.6 0.6 1" group="3"/>
+    <geom name="floor" type="box" pos="4.89 5.527 -0.05" size="5.2 5.86 0.05" rgba="0.6 0.6 0.6 1" group="3"/>
     <site name="robot_spawn" pos="4.37 3.067 0" size="0.05" rgba="0 1 0 0.5"/>
     <!-- static collision: 4 cm voxel boxes of the shell and furniture (carved out where parts move) -->
     <geom type="box" pos="3.25 -0.013 1.2" size="0.14 0.02 1.2" rgba="0.5 0.5 0.55 1" group="3"/>
