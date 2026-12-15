@@ -1,0 +1,24 @@
+{
+  "tFull": {
+    "door": 1.5,
+    "drawer": 0.8,
+    "flap": 0.8
+  },
+  "tapCompletes": false,
+  "tapMaxMs": 200,
+  "fullFraction": 0.01,
+  "maxSubstepsPerFrame": 8,
+  "maxPixelRatio": 2,
+  "hoverColor": "#12a4ff",
+  "pressColor": "#ff4d00",
+  "highlightOpacity": 0.55,
+  "showSpawnMarker": true,
+  "ambientIntensity": 0.7,
+  "sunIntensity": 0.5,
+  "dollhouse": {
+    "clipY": 2.5,
+    "whenCameraAbove": 2.8
+  },
+  "physicsTimestep": 0.004,
+  "maxPixelRatioTouch": 1.5
+}

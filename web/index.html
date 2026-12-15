@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
+  <title>Apartment sim: door and drawer test</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e23; color: #e9edf2;
+      font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none;
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .panel { position: fixed; background: rgba(20,24,30,.78); border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; }
+    #hud { left: 12px; top: 12px; padding: 10px 14px; min-width: 210px; max-width: 70vw; }
+    #hud .name { font-weight: 650; font-size: 15px; word-break: break-all; }
+    #hud .val { margin-top: 2px; font-variant-numeric: tabular-nums; }
+    #hud .bar { margin-top: 7px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+    #hud .bar i { display: block; height: 100%; width: 0; background: #ffb13b; }
+    #hud .hint { opacity: .65; }
+    #hud.idle .name { font-weight: 500; opacity: .8; }
+    #hud .state { opacity: .7; font-size: 12px; margin-top: 3px; }
+    #side { right: 12px; top: 12px; padding: 8px 10px; text-align: right; pointer-events: auto; display: flex; gap: 10px; align-items: center; }
+    #fps { font-variant-numeric: tabular-nums; opacity: .8; min-width: 54px; }
+    button { font: inherit; color: #fff; background: #3a6ee8; border: 0; border-radius: 7px; padding: 7px 12px; cursor: pointer; touch-action: manipulation; }
+    button:active { background: #2a55bd; }
+    @media (max-width: 600px) {
+      #hud { right: 12px; max-width: none; min-width: 0; top: 12px; }
+      #side { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); right: 12px; }
+    }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1b1e23; z-index: 5; }
+    #loading .bar { width: min(320px, 70vw); height: 6px; background: rgba(255,255,255,.14); border-radius: 3px; overflow: hidden; }
+    #loading .bar i { display: block; height: 100%; width: 0; background: #ffb13b; transition: width .15s; }
+    #err { color: #ff8b8b; max-width: 80vw; text-align: center; }
+  </style>
+</head>
+<body oncontextmenu="return false">
+  <canvas id="view"></canvas>
+  <div id="hud" class="panel idle"><div class="name">Press and hold a door or drawer</div>
+    <div class="val"></div><div class="bar"><i></i></div><div class="state"></div></div>
+  <div id="side" class="panel"><span id="fps">-- fps</span><button id="closeAll" type="button">Close all</button></div>
+  <div id="loading"><div id="loadmsg">Loading apartment…</div><div class="bar"><i></i></div><div id="err"></div></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

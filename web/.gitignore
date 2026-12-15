@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# copied from ../assets and ../model by scripts/sync-assets.mjs (single source of truth stays there)
+public/apartment_visual.glb
+public/model/

@@ -93,6 +93,8 @@ for n in list(HB):
     lo, hi = HB[n]
     if p_site.get(n) is not None and max(abs((lo[k] + hi[k]) / 2 - p_site[n][k]) for k in range(3)) > 0.15: dv["parts"][n].pop("handle"); HB.pop(n); nh += 1; continue
     if any(all(min(hi[k], b[1][k]) - max(lo[k], b[0][k]) > 0.0005 for k in range(3)) for b in others(n)): dv["parts"][n].pop("handle"); HB.pop(n); nh += 1
+ACT_WN = 25.0                                  # test actuator bandwidth, rad/s
+ACT_AMAX = {"hinge": 40.0, "slide": 15.0}       # force cap = effective inertia x this acceleration (rad/s^2, m/s^2): forcelimited, so holding at a stop never builds up
 joints = []; excl = []; n_parts = 0; skipped = []
 for p in man["parts"]:
     n = p["name"]; d = dv["parts"].get(n)
@@ -114,7 +116,14 @@ for p in man["parts"]:
             if d.get("measured_depth_m"): hi = round(0.8 * (d["measured_depth_m"] - SLAB_T - 0.004), 3)   # 0.8 x drawer depth, measured
         hi = max(min(hi, clamps.get(n, hi)), 0.001)
         L.append(f'      <joint name="{n}" type="{jtype}" axis="{vec(ax)}" limited="true" range="0 {f(hi)}" damping="{f(p["damping"])}" frictionloss="{f(p["frictionloss"])}" armature="{f(p["armature"])}" stiffness="{f(p["stiffness"])}" springref="{f(p["springref"])}"/>')
-        joints.append((n, jtype, hi))
+        # test-actuator gains from the part's effective inertia, critically damped (zeta=1) at wn rad/s, so a release stops crisply
+        a = [x / (sum(y * y for y in ax) ** 0.5) for x in ax]
+        if jtype == "hinge":
+            Ieff = sum(I[k] * a[k] ** 2 for k in range(3)) + mass * (sum(r * r for r in rel) - sum(rel[k] * a[k] for k in range(3)) ** 2) + p["armature"]
+        else:
+            Ieff = mass + p["armature"]
+        kp_ = Ieff * ACT_WN ** 2; kv_ = 2 * Ieff * ACT_WN
+        joints.append((n, jtype, hi, kp_, kv_, max(Ieff * ACT_AMAX[jtype], 10.0)))
     L.append(f'      <inertial pos="{vec(rel)}" mass="{mass:.6g}" diaginertia="{vecg(I)}"/>')
     col = {"wood": "0.7 0.5 0.3 1", "glass": "0.6 0.8 0.9 0.5", "steel": "0.75 0.75 0.78 1"}.get(p.get("material", "wood"), "0.7 0.5 0.3 1")
     L.append("      " + box("", sc, sh, col, piv))
@@ -160,9 +169,8 @@ L.append("</mujoco>")
 (M / "apartment.xml").write_text("\n".join(L) + "\n", encoding="utf-8")
 
 A = ['<mujoco>', '  <!-- GENERATED test actuators. Used only by the web test page and validate.py; a robot scene leaves this file out so parts are passive. -->', '  <actuator>']
-for n, jt, hi in joints:
-    if jt == "hinge": A.append(f'    <position name="{n}_act" joint="{n}" kp="150" kv="25" ctrllimited="true" ctrlrange="0 {f(hi)}" forcelimited="true" forcerange="-60 60"/>')
-    else: A.append(f'    <position name="{n}_act" joint="{n}" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 {f(hi)}" forcelimited="true" forcerange="-120 120"/>')
+for n, jt, hi, kp_, kv_, fmax in joints:
+    A.append(f'    <position name="{n}_act" joint="{n}" kp="{kp_:.4g}" kv="{kv_:.4g}" ctrllimited="true" ctrlrange="0 {f(hi)}" forcelimited="true" forcerange="-{fmax:.4g} {fmax:.4g}"/>')
 A += ['  </actuator>', '</mujoco>']
 (M / "apartment_test_actuators.xml").write_text("\n".join(A) + "\n", encoding="utf-8")
 (M / "scene_test.xml").write_text('<mujoco model="apartment_test">\n  <include file="apartment.xml"/>\n  <include file="apartment_test_actuators.xml"/>\n</mujoco>\n', encoding="utf-8")
