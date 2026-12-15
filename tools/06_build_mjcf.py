@@ -142,7 +142,7 @@ for p in man["parts"]:       # static cabinet cells (open boxes) live in the wor
         for cc, hh in cell_walls(d["cell"], d["measured_depth_m"]):
             lo, hi = lohi(cc, hh)
             if any(all(min(hi[k], SL[o][1][k]) - max(lo[k], SL[o][0][k]) > 0.0005 for k in range(3)) for o in slab_ids if o != p["name"]): ndrop += 1; continue
-            L.append("    " + box("", cc, hh, "0.55 0.4 0.25 1")); nwall += 1
+            L.append("    " + box("", cc, hh, "0.45 0.55 0.75 0.35")); nwall += 1
 L.append("  </worldbody>")
 L.append("  <contact>")
 # neighbouring fronts of one cabinet (slabs < 3 cm apart) do not collide with each other: their knobs/edges would catch while a single door is swept
