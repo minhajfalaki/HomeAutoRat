@@ -69,7 +69,7 @@
     <position name="kids_room_drawer_02_act" joint="kids_room_drawer_02" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.1063" forcelimited="true" forcerange="-120 120"/>
     <position name="kids_room_drawer_03_act" joint="kids_room_drawer_03" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.43" forcelimited="true" forcerange="-120 120"/>
     <position name="kids_room_door_08_act" joint="kids_room_door_08" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
-    <position name="kids_room_drawer_04_act" joint="kids_room_drawer_04" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.32" forcelimited="true" forcerange="-120 120"/>
+    <position name="kids_room_drawer_04_act" joint="kids_room_drawer_04" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.0036" forcelimited="true" forcerange="-120 120"/>
     <position name="kids_room_door_09_act" joint="kids_room_door_09" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="kids_room_door_10_act" joint="kids_room_door_10" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="guest_bedroom_drawer_01_act" joint="guest_bedroom_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.316" forcelimited="true" forcerange="-120 120"/>

@@ -2240,19 +2240,20 @@ parts:
   source: island+depth:Apartment_44 (window nw_e)
   notes: hinge guessed on the outer edge of a door pair
 - name: kids_room_drawer_04
+  depth_m: 0.40   # cupboard back panel is at x~0.38; ray cast overshot to 0.54
   room: kids_room
   kind: slide
   status: needs_review
   confidence: 0.55
   material: wood
-  axis: [-1.0, 0.0, 0.0]
+  axis: [1.0, 0.0, 0.0]
   pivot: [0.781, 9.3077, 0.1413]
   range: [0.0, 0.36]
   open_sign: 1
   size_wh_m: [0.439, 0.16]
   front:
     centre: [0.781, 9.3077, 0.1413]
-    outward: [-1.0, 0.0, 0.0]
+    outward: [1.0, 0.0, 0.0]
     bottom_z: 0.0611
     top_z: 0.2215
   handle_site: null
@@ -2266,7 +2267,7 @@ parts:
   closer: null
   break_force: null
   source: island:Apartment_39 (window nw_e)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to +x after owner review: the carcass is on the -x side'
 - name: kids_room_door_09
   room: kids_room
   kind: hinge

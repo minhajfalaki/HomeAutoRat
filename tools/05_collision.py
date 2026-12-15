@@ -63,6 +63,7 @@ for p in parts:
             hit = bvh.ray_cast(q, dv, 1.0)
             if hit[0] is not None and hit[3] > 0.03: ds.append(hit[3])
         D = float(np.median(ds)) if ds else 0.4
+        if p.get("depth_m"): D = float(p["depth_m"])   # owner/manual override of the ray-cast depth
         D = min(max(D, 0.12), 0.65) + SLAB_T + 0.004
         d["measured_depth_m"] = round(D, 3); d["depth_samples"] = len(ds)
         # slab box (outline shrunk by the gap; thickness SLAB_T)
