@@ -18,7 +18,6 @@
     <position name="master_bedroom_door_09_act" joint="master_bedroom_door_09" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.5748" forcelimited="true" forcerange="-60 60"/>
     <position name="master_bedroom_door_10_act" joint="master_bedroom_door_10" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="master_bedroom_door_11_act" joint="master_bedroom_door_11" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.6179" forcelimited="true" forcerange="-60 60"/>
-    <position name="hall_drawer_01_act" joint="hall_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.1222" forcelimited="true" forcerange="-120 120"/>
     <position name="kitchen_door_01_act" joint="kitchen_door_01" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="kitchen_door_02_act" joint="kitchen_door_02" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="kitchen_drawer_01_act" joint="kitchen_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.366" forcelimited="true" forcerange="-120 120"/>

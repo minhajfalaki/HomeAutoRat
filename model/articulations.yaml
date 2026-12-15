@@ -619,35 +619,6 @@ parts:
   break_force: null
   source: depth:Apartment_27 (window hall_w)
   notes: 'handle is near the centre: hinge side not provable from the handle'
-- name: hall_drawer_01
-  room: hall
-  kind: slide
-  status: needs_review
-  confidence: 0.65
-  material: wood
-  axis: [-1.0, 0.0, 0.0]
-  pivot: [3.3866, 10.602, 2.34]
-  range: [0.0, 0.36]
-  open_sign: 1
-  size_wh_m: [0.37, 0.14]
-  front:
-    centre: [3.3866, 10.602, 2.34]
-    outward: [-1.0, 0.0, 0.0]
-    bottom_z: 2.27
-    top_z: 2.41
-  handle_site: [3.3649, 10.6119, 2.3257]
-  handle_count: 1
-  damping: 0.5
-  frictionloss: 0.0
-  armature: 0.01
-  stiffness: 0.0
-  springref: 0.0
-  mass: estimate
-  latch: null
-  closer: null
-  break_force: null
-  source: depth:Apartment_108 (window hall_e)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
 - name: kitchen_door_01
   room: kitchen
   kind: hinge

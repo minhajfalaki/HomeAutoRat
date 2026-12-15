@@ -4297,7 +4297,7 @@
     <geom type="box" pos="2.09 10.787 2.24" size="0.02 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="2.21 10.787 2.24" size="0.02 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="3.93 10.927 2.22" size="0.62 0.08 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.35 9.447 2.32" size="0.04 0.96 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="3.35 9.647 2.32" size="0.04 1.16 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="6.61 3.547 2.26" size="0.02 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="6.61 9.827 2.28" size="0.02 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="6.61 9.907 2.26" size="0.02 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -4734,17 +4734,6 @@
       <geom type="box" pos="0.01 0.19 0.3" size="0.007 0.187 0.297" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0139 0.3497 0.0637" size="0.007 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_11_handle" pos="-0.0104 0.3515 0.0636" size="0.012" rgba="1 0.9 0 1"/>
-    </body>
-    <body name="hall_drawer_01" pos="3.3866 10.602 2.34">
-      <joint name="hall_drawer_01" type="slide" axis="-1 0 0" limited="true" range="0 0.1222" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 0" mass="0.409718" diaginertia="0.00513691 0.000619767 0.00453053"/>
-      <geom type="box" pos="0.01 0 0" size="0.007 0.182 0.067" rgba="0.7 0.5 0.3 1" group="3"/>
-      <geom type="box" pos="-0.0181 0.0099 -0.0667" size="0.0109 0.0958 0.004" rgba="0.2 0.2 0.2 1" group="3"/>
-      <site name="hall_drawer_01_handle" pos="-0.0217 0.0099 -0.0143" size="0.012" rgba="1 0.9 0 1"/>
-      <geom type="box" pos="0.202 0 -0.048" size="0.18 0.167 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
-      <geom type="box" pos="0.202 -0.163 -0.001" size="0.18 0.004 0.051" rgba="0.6 0.45 0.3 1" group="3"/>
-      <geom type="box" pos="0.202 0.163 -0.001" size="0.18 0.004 0.051" rgba="0.6 0.45 0.3 1" group="3"/>
-      <geom type="box" pos="0.378 0 -0.001" size="0.004 0.167 0.051" rgba="0.6 0.45 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_01" pos="7.4231 9.3647 0.1017">
       <joint name="kitchen_door_01" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
@@ -5277,11 +5266,6 @@
     <geom type="box" pos="9.2813 2.487 2.061" size="0.274 0.19 0.006" rgba="0.55 0.4 0.25 1" group="3"/>
     <geom type="box" pos="9.2813 2.487 2.649" size="0.274 0.19 0.006" rgba="0.55 0.4 0.25 1" group="3"/>
     <geom type="box" pos="9.5493 2.487 2.355" size="0.006 0.19 0.3" rgba="0.55 0.4 0.25 1" group="3"/>
-    <geom type="box" pos="3.6106 10.423 2.34" size="0.2 0.006 0.07" rgba="0.55 0.4 0.25 1" group="3"/>
-    <geom type="box" pos="3.6106 10.781 2.34" size="0.2 0.006 0.07" rgba="0.55 0.4 0.25 1" group="3"/>
-    <geom type="box" pos="3.6106 10.602 2.276" size="0.2 0.185 0.006" rgba="0.55 0.4 0.25 1" group="3"/>
-    <geom type="box" pos="3.6106 10.602 2.404" size="0.2 0.185 0.006" rgba="0.55 0.4 0.25 1" group="3"/>
-    <geom type="box" pos="3.8046 10.602 2.34" size="0.006 0.185 0.07" rgba="0.55 0.4 0.25 1" group="3"/>
     <geom type="box" pos="7.4292 9.1122 0.4751" size="0.006 0.2285 0.3734" rgba="0.55 0.4 0.25 1" group="3"/>
     <geom type="box" pos="7.7992 9.1122 0.4751" size="0.006 0.2285 0.3734" rgba="0.55 0.4 0.25 1" group="3"/>
     <geom type="box" pos="7.6142 9.1122 0.1077" size="0.191 0.2285 0.006" rgba="0.55 0.4 0.25 1" group="3"/>
