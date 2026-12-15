@@ -79,3 +79,9 @@ Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_af
 - **Placeholder dynamics:** masses = volume x density (wood 600, glass 2500, steel 7850 kg/m3); damping/friction are defaults. Test actuators (hinge kp 150 kv 25 +-60; slide kp 1500 kv 150 +-120) live only in `apartment_test_actuators.xml`.
 - **Robot spawn:** `robot_spawn` site at MJ (4.37, 3.067, 0) in the living area: 1.0 m from walls, only 0.49 m from furniture (tight).
 - **Weak spots:** `nw_room`/`kids_room_drawer_01..03` are desk pedestal blocks; static collision is coarse (4 cm), so small gaps and thin edges are approximate.
+
+### Owner review changes after the first viewer test
+- `hall_drawer_01` removed (not a drawer; it sat at z 2.34 m). `kids_room_drawer_04` removed (its front was the cupboard's own side panel; the real door is `kids_room_door_05`).
+- Opening direction flipped to -x for `living_drawer_01/02` and `kids_room_drawer_01` (their carcass is on the +x side); the earlier +x default was wrong.
+- The floor collision box is sized from the geometry footprint; static cupboard cell walls are drawn translucent blue in the viewer.
+- Manifest field `depth_m` (optional) overrides the ray-cast cabinet depth. Model now has 78 joints; 0 closed-pose penetrations; 30 joints are range-clamped.
