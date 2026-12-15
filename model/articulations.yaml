@@ -1463,14 +1463,14 @@ parts:
   status: needs_review
   confidence: 0.55
   material: wood
-  axis: [1.0, 0.0, 0.0]
+  axis: [-1.0, 0.0, 0.0]
   pivot: [5.9709, 4.49, 0.6526]
   range: [0.0, 0.36]
   open_sign: 1
   size_wh_m: [0.346, 0.224]
   front:
     centre: [5.9709, 4.49, 0.6526]
-    outward: [1.0, 0.0, 0.0]
+    outward: [-1.0, 0.0, 0.0]
     bottom_z: 0.5408
     top_z: 0.7644
   handle_site: null
@@ -1484,7 +1484,7 @@ parts:
   closer: null
   break_force: null
   source: island:Apartment_108 (window living_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
 - name: living_door_02
   room: living
   kind: hinge
@@ -1521,14 +1521,14 @@ parts:
   status: needs_review
   confidence: 0.55
   material: wood
-  axis: [1.0, 0.0, 0.0]
+  axis: [-1.0, 0.0, 0.0]
   pivot: [5.9709, 4.1418, 0.6526]
   range: [0.0, 0.36]
   open_sign: 1
   size_wh_m: [0.345, 0.224]
   front:
     centre: [5.9709, 4.1418, 0.6526]
-    outward: [1.0, 0.0, 0.0]
+    outward: [-1.0, 0.0, 0.0]
     bottom_z: 0.5408
     top_z: 0.7644
   handle_site: null
@@ -1542,7 +1542,7 @@ parts:
   closer: null
   break_force: null
   source: island:Apartment_108 (window living_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
 - name: living_drawer_03
   room: living
   kind: slide
@@ -1912,14 +1912,14 @@ parts:
   status: needs_review
   confidence: 0.55
   material: wood
-  axis: [1.0, 0.0, 0.0]
+  axis: [-1.0, 0.0, 0.0]
   pivot: [2.6408, 8.8507, 0.1273]
   range: [0.0, 0.36]
   open_sign: 1
   size_wh_m: [0.732, 0.209]
   front:
     centre: [2.6408, 8.8507, 0.1273]
-    outward: [1.0, 0.0, 0.0]
+    outward: [-1.0, 0.0, 0.0]
     bottom_z: 0.0228
     top_z: 0.2317
   handle_site: null
@@ -1933,7 +1933,7 @@ parts:
   closer: null
   break_force: null
   source: island+depth:Apartment_44 (window nw_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step)'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
 - name: kids_room_door_01
   room: kids_room
   kind: hinge

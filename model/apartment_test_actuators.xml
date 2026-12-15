@@ -46,9 +46,9 @@
     <position name="kitchen_door_15_act" joint="kitchen_door_15" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.7689" forcelimited="true" forcerange="-60 60"/>
     <position name="kitchen_door_16_act" joint="kitchen_door_16" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.4453" forcelimited="true" forcerange="-60 60"/>
     <position name="living_door_01_act" joint="living_door_01" kp="150" kv="25" ctrllimited="true" ctrlrange="0 0.3883" forcelimited="true" forcerange="-60 60"/>
-    <position name="living_drawer_01_act" joint="living_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.1344" forcelimited="true" forcerange="-120 120"/>
+    <position name="living_drawer_01_act" joint="living_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.31" forcelimited="true" forcerange="-120 120"/>
     <position name="living_door_02_act" joint="living_door_02" kp="150" kv="25" ctrllimited="true" ctrlrange="0 0.001" forcelimited="true" forcerange="-60 60"/>
-    <position name="living_drawer_02_act" joint="living_drawer_02" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.1344" forcelimited="true" forcerange="-120 120"/>
+    <position name="living_drawer_02_act" joint="living_drawer_02" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.31" forcelimited="true" forcerange="-120 120"/>
     <position name="living_drawer_03_act" joint="living_drawer_03" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.322" forcelimited="true" forcerange="-120 120"/>
     <position name="living_door_03_act" joint="living_door_03" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.4669" forcelimited="true" forcerange="-60 60"/>
     <position name="living_door_04_act" joint="living_door_04" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
@@ -58,7 +58,7 @@
     <position name="living_door_08_act" joint="living_door_08" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.661" forcelimited="true" forcerange="-60 60"/>
     <position name="living_door_09_act" joint="living_door_09" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="living_door_10_act" joint="living_door_10" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.7042" forcelimited="true" forcerange="-60 60"/>
-    <position name="kids_room_drawer_01_act" joint="kids_room_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.0036" forcelimited="true" forcerange="-120 120"/>
+    <position name="kids_room_drawer_01_act" joint="kids_room_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.414" forcelimited="true" forcerange="-120 120"/>
     <position name="kids_room_door_01_act" joint="kids_room_door_01" kp="150" kv="25" ctrllimited="true" ctrlrange="0 0.3667" forcelimited="true" forcerange="-60 60"/>
     <position name="kids_room_door_02_act" joint="kids_room_door_02" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="kids_room_door_03_act" joint="kids_room_door_03" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
@@ -71,7 +71,7 @@
     <position name="kids_room_door_08_act" joint="kids_room_door_08" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="kids_room_drawer_04_act" joint="kids_room_drawer_04" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.32" forcelimited="true" forcerange="-120 120"/>
     <position name="kids_room_door_09_act" joint="kids_room_door_09" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
-    <position name="kids_room_door_10_act" joint="kids_room_door_10" kp="150" kv="25" ctrllimited="true" ctrlrange="0 0.001" forcelimited="true" forcerange="-60 60"/>
+    <position name="kids_room_door_10_act" joint="kids_room_door_10" kp="150" kv="25" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-60 60"/>
     <position name="guest_bedroom_drawer_01_act" joint="guest_bedroom_drawer_01" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.316" forcelimited="true" forcerange="-120 120"/>
     <position name="guest_bedroom_drawer_02_act" joint="guest_bedroom_drawer_02" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.316" forcelimited="true" forcerange="-120 120"/>
     <position name="guest_bedroom_drawer_03_act" joint="guest_bedroom_drawer_03" kp="1500" kv="150" ctrllimited="true" ctrlrange="0 0.316" forcelimited="true" forcerange="-120 120"/>
