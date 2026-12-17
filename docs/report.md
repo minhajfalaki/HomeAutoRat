@@ -128,7 +128,10 @@ Left: all closed (page start). Right: many parts opened through the actuators.
 | `build_all.sh` rebuilds everything | not done; script gained one line (`tools/08_web_meta.py`), still never run end to end | - |
 | Deployed to GitHub Pages | **not done: waiting for gate 3** | - |
 
+### Owner manual test (desktop browser)
+The owner opened the page in a desktop web browser (browser name and version not given) and confirmed that open and close work. The only issue reported was the washed-out cream colours, fixed above by turning the baked emissive texture off. This is the owner's check; it does not cover Firefox, Safari, Android Chrome or iOS Safari, and phone fps is still unmeasured.
+
 ### Open for the owner at gate 3
-- Load size: to get under 10 s at 10 Mbps the GLB needs to shrink to roughly 8 MB (smaller textures/lightmap, or a lighter mobile variant). Decide whether to do that before deploying.
+- Load size: **owner decision: the 10 s load target is dropped for now; the GLB is not shrunk.** The check above stays recorded as failing at 10 Mbps. To get under 10 s at 10 Mbps the GLB would need to shrink to roughly 8 MB (smaller textures/lightmap, or a lighter mobile variant). Revisit later if wanted.
 - Which browsers/devices will you test on, or may I install Playwright Firefox/WebKit (large downloads) for desktop coverage?
 - Deployment details when approved: repo/branch name for Pages and whether `.github/workflows` may be added.
