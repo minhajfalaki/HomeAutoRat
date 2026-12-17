@@ -34,6 +34,8 @@ export async function createScene({ canvas, gltf, sim, frame, config, onProgress
   const sun = new THREE.DirectionalLight(0xffffff, config.sunIntensity); sun.position.set(-20, 40, 15); scene.add(sun);
 
   const root = gltf.scene;
+  // The GLB gives every material a full-strength emissive texture (baked light). On top of the lit base colour it washes everything out.
+  root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissiveMap) m.emissiveIntensity = config.emissiveIntensity; });
   scene.add(root);
   root.updateMatrixWorld(true);
 

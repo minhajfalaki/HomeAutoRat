@@ -13,8 +13,9 @@
   "pressColor": "#ff4d00",
   "highlightOpacity": 0.55,
   "showSpawnMarker": true,
-  "ambientIntensity": 0.7,
-  "sunIntensity": 0.5,
+  "emissiveIntensity": 0,
+  "ambientIntensity": 1.6,
+  "sunIntensity": 1.2,
   "dollhouse": {
     "clipY": 2.5,
     "whenCameraAbove": 2.8
