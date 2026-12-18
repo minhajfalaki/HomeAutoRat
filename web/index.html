@@ -23,6 +23,8 @@
     #hud.idle .name { font-weight: 500; opacity: .8; }
     #hud .state { opacity: .7; font-size: 12px; margin-top: 3px; }
     #side { right: 12px; top: 12px; padding: 8px 10px; text-align: right; pointer-events: auto; display: flex; gap: 10px; align-items: center; }
+    select { font: inherit; color: #fff; background: #2a2f38; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 4px; }
+    #simstat { margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
     #fps { font-variant-numeric: tabular-nums; opacity: .8; min-width: 54px; }
     button { font: inherit; color: #fff; background: #3a6ee8; border: 0; border-radius: 7px; padding: 7px 12px; cursor: pointer; touch-action: manipulation; }
     button:active { background: #2a55bd; }
@@ -39,8 +41,8 @@
 <body oncontextmenu="return false">
   <canvas id="view"></canvas>
   <div id="hud" class="panel idle"><div class="name">Press and hold a door or drawer</div>
-    <div class="val"></div><div class="bar"><i></i></div><div class="state"></div></div>
-  <div id="side" class="panel"><span id="fps">-- fps</span><button id="closeAll" type="button">Close all</button></div>
+    <div class="val"></div><div class="bar"><i></i></div><div class="state"></div><div id="simstat" class="hint"></div></div>
+  <div id="side" class="panel"><label>Physics source <select id="source"><option value="local">Local (WASM)</option><option value="remote">Remote (Python)</option></select></label><span id="fps">-- fps</span><button id="closeAll" type="button">Close all</button></div>
   <div id="loading"><div id="loadmsg">Loading apartment…</div><div class="bar"><i></i></div><div id="err"></div></div>
   <script type="module" src="./src/main.js"></script>
 </body>

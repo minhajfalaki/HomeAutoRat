@@ -6,3 +6,4 @@ docs/inventory_raw.md
 docs/renders/plan_raw.png
 # machine-specific
 tools/env.sh
+.venv/

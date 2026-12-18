@@ -1,0 +1,9 @@
+[project]
+name = "roborat-sim"
+version = "0.1.0"
+description = "Python MuJoCo backend streaming the apartment scene to the web viewer"
+requires-python = ">=3.10,<3.11"
+dependencies = ["mujoco>=3.2", "numpy", "onnxruntime", "websockets>=12"]
+
+[tool.uv]
+package = false

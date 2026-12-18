@@ -54,6 +54,9 @@ export async function createSim(onProgress = () => {}, { timestep } = {}) {
       return [xp[3 * i], xp[3 * i + 1], xp[3 * i + 2], xq[4 * i], xq[4 * i + 1], xq[4 * i + 2], xq[4 * i + 3]];
     },
     model, data, mj,
+    time: () => data.time,
+    send() {},
+    status: 'local',
     /** true when no part is being driven and nothing is moving, so stepping can be skipped (all joints are 1-dof hinge/slide) */
     settled() {
       const qv = data.qvel, qp = data.qpos;
