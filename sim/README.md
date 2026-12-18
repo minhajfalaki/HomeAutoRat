@@ -3,7 +3,7 @@
 Steps a scene MJCF in real time and streams body poses to the web viewer. Knows nothing about a particular house.
 
 ```
-uv sync                                  # Python 3.10 venv from pyproject.toml
+uv sync                                  # Python 3.11 venv from pyproject.toml
 uv run python -m sim.server              # ws://localhost:8765, scene = model/scene_test.xml
 cd web && npm run dev                    # then open  http://localhost:5173/?physics=remote
                                          # (or use the "Physics source" switch in the top-right panel)
