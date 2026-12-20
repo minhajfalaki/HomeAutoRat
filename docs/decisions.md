@@ -29,3 +29,6 @@
     trained range. Owner keyboard test: S+Q (vx -1, wz +1) fell; headless repro confirmed.
 13. **Clamp from the sweep.** Fully safe box |vx| 0.5, |vy| 0.25, |wz| 1.5 (constant commands). Walker clamps to 80% of it:
     vx +-0.4, vy +-0.2, wz +-1.2. Phase 3's 0.3 m/s top speed fits inside. Revisit if the 60 s random test falls.
+14. **Walker (step 5) written.** `robot/walker.py`: numpy + onnxruntime + pyyaml, one loop. `walk/stop/state/reset`, clamp
+    vx 0.4 / vy 0.2 / wz 1.2, rate limit 0.8 / 0.8 / 2.5 per second. 60 s random-command test (command every 3 s) passes on
+    10/10 seeds (`tools/bhl/walk_test.py`), max tilt 14.5 deg, min torso height 0.617 m. Parity test (step 6) is next.
