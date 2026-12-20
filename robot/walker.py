@@ -151,7 +151,7 @@ class Walker:
         self._target_cmd = np.zeros(3)
 
     def reset(self) -> None:
-        """Stand the robot up at the spawn point with default joints, zero velocity, zero command."""
+        """Stand the robot up at the spawn point (z = floor height there) with default joints, zero velocity, zero command."""
         m, d = self.m, self.d
         d.qpos[self.bq:self.bq + 3] = self.spawn_pos
         h = 0.5 * self.spawn_yaw
@@ -159,6 +159,10 @@ class Walker:
         d.qpos[self.qadr] = self.default
         d.qvel[self.bd:self.bd + 6] = 0.0; d.qvel[self.dadr] = 0.0
         d.ctrl[self.aid] = 0.0
+        mujoco.mj_forward(m, d)
+        # spawn_pos z is the FLOOR height under the spawn point: lower the base until the lowest foot corner is 1 mm above it,
+        # so the robot does not drop and bounce (upstream spawns at base z = 0, about 4 cm above the floor).
+        d.qpos[self.bq + 2] -= (self._lowest_foot_z() - self.spawn_pos[2]) - 0.001
         mujoco.mj_forward(m, d)
         self._target_cmd[:] = 0.0; self.cmd[:] = 0.0
         self.policy.reset(); self.target = self.default.astype(np.float64).copy()
@@ -213,11 +217,13 @@ class Walker:
         a = self.m.sensor_adr[i]
         return slice(a, a + dim)
 
-    def _torso_height(self) -> float:
+    def _lowest_foot_z(self) -> float:
         d, m = self.d, self.m
-        low = min((d.geom_xpos[g] + d.geom_xmat[g].reshape(3, 3) @ (s * m.geom_size[g]))[2]
-                  for g in self.feet for s in self._corners)
-        return float(d.xpos[self.torso][2] - low)
+        return float(min((d.geom_xpos[g] + d.geom_xmat[g].reshape(3, 3) @ (s * m.geom_size[g]))[2]
+                         for g in self.feet for s in self._corners))
+
+    def _torso_height(self) -> float:
+        return float(self.d.xpos[self.torso][2] - self._lowest_foot_z())
 
     @staticmethod
     def _tilt(quat) -> float:

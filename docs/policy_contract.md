@@ -95,7 +95,7 @@ Legs variant: `action_indices = [10..21]`; the other 10 joints get target 0 from
 ## 5. Default joint positions (rad)
 
 Arms all 0. Legs, each side: hip_roll 0, hip_yaw 0, hip_pitch **−0.2**, knee_pitch **0.4**, ankle_pitch **−0.3**, ankle_roll 0.
-Reset sets `qpos[0:3] = default_base_position = [0,0,0]`, quat `[1,0,0,0]`, `qpos[7:] = defaults`, `qvel = 0`.
+Upstream reset sets `qpos[0:3] = default_base_position = [0,0,0]` (about 4 cm above the floor, so the robot drops and bounces for ~0.2 s). **`Walker.reset()` deviates deliberately:** it lowers the base until the lowest foot corner is 1 mm above the spawn floor height. Upstream reset sets `qpos[0:3] = default_base_position = [0,0,0]`, quat `[1,0,0,0]`, `qpos[7:] = defaults`, `qvel = 0`.
 
 ## 6. Observation (75 floats; legs variant 45), in this order
 

@@ -34,3 +34,8 @@
     10/10 seeds (`tools/bhl/walk_test.py`), max tilt 14.5 deg, min torso height 0.617 m. Parity test (step 6) is next.
 15. **Parity test (step 6) passes.** `tools/bhl/parity_test.py`, 1000 recorded upstream ticks, max difference 0. The pipeline lives in
     `robot.walker.PolicyRunner` (no MuJoCo), which `Walker` uses, so the tested code is the shipped code.
+16. **Spawn height and viewer.** `Walker.reset()` places the robot with feet 1 mm above the spawn floor height instead of upstream's base z = 0 (a
+    4 cm drop). Re-tested: 10/10 seeds pass, parity unchanged. `tools/bhl/walk_viewer.py` lets the owner watch the walker (keyboard in the terminal).
+    Known, not explained: one parallel launch of 5 test processes failed once opening a mesh file (`imu_2_visual.stl`); not reproducible in 9 further loads.
+    Known: `state().vel_*` is the base frame origin, which is rigid with the torso at floor level, so it carries a lever-arm term when the torso
+    pitches (up to about 1 m/s for 0.2 s after reset). Phase 3 should use a torso/centre-of-mass point for speed if it matters.
