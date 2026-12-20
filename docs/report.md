@@ -135,3 +135,33 @@ The owner opened the page in a desktop web browser (browser name and version not
 - Load size: **owner decision: the 10 s load target is dropped for now; the GLB is not shrunk.** The check above stays recorded as failing at 10 Mbps. To get under 10 s at 10 Mbps the GLB would need to shrink to roughly 8 MB (smaller textures/lightmap, or a lighter mobile variant). Revisit later if wanted.
 - Which browsers/devices will you test on, or may I install Playwright Firefox/WebKit (large downloads) for desktop coverage?
 - Deployment details when approved: repo/branch name for Pages and whether `.github/workflows` may be added.
+
+
+---
+
+# SPEC_NAV: walking and navigation
+
+Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-20.
+
+| item | status | evidence |
+|---|---|---|
+| Python scene streams live to the viewer, Local/Remote switch works | Phase 0, approved by owner | `sim/README.md`, `web/tests/remote.mjs` |
+| Their sim2sim walks with keyboard input, only the input reader changed | **done, owner-tested 2026-12-20** | `tools/bhl/play_keyboard.py` swaps `Se2Gamepad`; no upstream file edited. Owner: "keyboard walk OK"; fell on full-scale S+Q, reproduced headlessly (see envelope) |
+| `docs/policy_contract.md` complete and reviewed by owner | **done, approved 2026-12-20** | `docs/policy_contract.md`, `docs/decisions.md` items 11-13 |
+| Parity test: our actions match theirs within 1e-5 | **pass** | `uv run python tools/bhl/parity_test.py`: 1000 recorded ticks, max difference 0.000e+00. Negative controls fail as they should (command order swapped: 57; gyro sign: 12.8; joint velocity +1e-3: 3.2e-3; quaternion +1e-4: 3.2e-2). Fixture: `tests/data/parity_policy_humanoid.npz`, recorded from upstream's `RlController` |
+| 60 s random walk commands on a flat floor, no fall, Python | **pass, 10/10 seeds** | `uv run python tools/bhl/walk_test.py --seed N` (N = 0..9): max tilt 12.2-14.5 deg, min torso height 0.617-0.620 m (fall limit 0.376 m) |
+| Same ONNX policy walks in the browser with keyboard and phone joystick | not started | Phase 1 step 9 |
+| Robot reaches every room and the balcony by teleop | not started | Phase 2 |
+| `docs/floor_report.md` lists every step and doorway | not started | Phase 2 |
+| Clicking a goal makes the robot walk there and turn | not started | Phase 3 |
+| Unreachable goals reported within 2 s | not started | Phase 3 |
+| `nav_eval.py` >= 95% success, 0 contacts, 0 falls | not started | Phase 3 |
+| No room names or coordinates from this apartment in `nav/`, `robot/`, `sim/` | holds so far | `robot/` and `sim/` read only a scene file and joint/sensor names |
+
+## Phase 1 notes
+
+- Policy: `policy_humanoid` (22 joints, 25 Hz); `policy_humanoid_legs` is a documented fallback only, not supported by `Walker`.
+- Safe command envelope measured by grid sweep (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`): walker clamps to vx 0.4, vy 0.2, wz 1.2.
+- Upstream does not run as shipped (paths, meshdir); no upstream file is edited; `tools/bhl/setup_upstream.py` rebuilds a gitignored mirror.
+- Upstream quirk: its first observation is read before the first physics step (zero quaternion). `Walker.reset()` calls `mj_forward`, so the walker's first tick is sane.
+- Robot facts and the step-2 sweep: `docs/robot_notes.md`. Four hip joints (yaw and roll, both legs) are blocked by self-contact before their limits.

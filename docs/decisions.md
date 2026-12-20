@@ -32,3 +32,5 @@
 14. **Walker (step 5) written.** `robot/walker.py`: numpy + onnxruntime + pyyaml, one loop. `walk/stop/state/reset`, clamp
     vx 0.4 / vy 0.2 / wz 1.2, rate limit 0.8 / 0.8 / 2.5 per second. 60 s random-command test (command every 3 s) passes on
     10/10 seeds (`tools/bhl/walk_test.py`), max tilt 14.5 deg, min torso height 0.617 m. Parity test (step 6) is next.
+15. **Parity test (step 6) passes.** `tools/bhl/parity_test.py`, 1000 recorded upstream ticks, max difference 0. The pipeline lives in
+    `robot.walker.PolicyRunner` (no MuJoCo), which `Walker` uses, so the tested code is the shipped code.

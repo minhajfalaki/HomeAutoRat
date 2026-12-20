@@ -44,6 +44,41 @@ def build_observation(cmd, base_ang_vel, base_quat, joint_pos, joint_vel, prev_a
     return np.concatenate([cmd, base_ang_vel, proj_g, joint_pos - default_pos, joint_vel, prev_action]).astype(np.float32)
 
 
+class PolicyRunner:
+    """Observation -> ONNX policy -> scaled joint targets. No MuJoCo: the parity test drives this class directly.
+
+    Matches upstream RlController.update (policy_contract.md sections 6 and 8): previous action is the raw clipped
+    policy output; target = clipped action * action_scale + default_joint_positions.
+    """
+
+    def __init__(self, config: str | Path = DEFAULT_CONFIG, policy: str | Path | None = None):
+        cfg = yaml.safe_load(open(config))
+        self.cfg = cfg
+        self.n = int(cfg["num_joints"])
+        if int(cfg["num_actions"]) != self.n or list(cfg["action_indices"]) != list(range(self.n)):
+            raise NotImplementedError("only full-joint policies (policy_humanoid) are supported; legs variant is a documented fallback")
+        self.default = np.asarray(cfg["default_joint_positions"], dtype=np.float32)
+        self.scale = float(cfg["action_scale"])
+        self.act_lo, self.act_hi = float(cfg["action_limit_lower"]), float(cfg["action_limit_upper"])
+        path = Path(policy) if policy else UPSTREAM / cfg["policy_checkpoint_path"]
+        self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+        self.in_name = self.session.get_inputs()[0].name
+        if self.in_name != "obs" or self.session.get_inputs()[0].shape != [1, int(cfg["num_observations"])]:
+            raise ValueError(f"unexpected policy input {self.in_name} {self.session.get_inputs()[0].shape}")
+        self.prev_action = np.zeros(self.n, dtype=np.float32)
+
+    def reset(self) -> None:
+        self.prev_action[:] = 0.0
+
+    def act(self, cmd, gyro, quat, joint_pos, joint_vel):
+        """One policy tick. Returns (raw clipped action, target joint positions), both float32."""
+        obs = build_observation(np.asarray(cmd, np.float32), np.asarray(gyro, np.float32), np.asarray(quat, np.float32),
+                                np.asarray(joint_pos, np.float32), np.asarray(joint_vel, np.float32), self.prev_action, self.default)
+        act = np.clip(self.session.run(None, {self.in_name: obs[None]})[0][0], self.act_lo, self.act_hi).astype(np.float32)
+        self.prev_action = act
+        return act, act * self.scale + self.default
+
+
 @dataclasses.dataclass
 class WalkerState:
     time: float
@@ -71,9 +106,8 @@ class Walker:
         self.substeps = int(round(self.policy_dt / self.physics_dt))
         if abs(model.opt.timestep - self.physics_dt) > 1e-12:
             raise ValueError(f"model timestep {model.opt.timestep} != policy physics_dt {self.physics_dt}; set model.opt.timestep")
-        n = int(cfg["num_joints"])
-        if int(cfg["num_actions"]) != n or list(cfg["action_indices"]) != list(range(n)):
-            raise NotImplementedError("only full-joint policies (policy_humanoid) are supported; legs variant is a documented fallback")
+        self.policy = PolicyRunner(config, policy)
+        n = self.policy.n
         self.names = list(cfg["joints"])
         j = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, nm) for nm in self.names]
         a = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, nm) for nm in self.names]
@@ -87,18 +121,10 @@ class Walker:
         self.bq, self.bd = model.jnt_qposadr[bj], model.jnt_dofadr[bj]
         self.kp, self.kd = (np.asarray(cfg[k], dtype=np.float64) for k in ("joint_kp", "joint_kd"))
         self.effort = np.asarray(cfg["effort_limits"], dtype=np.float64)
-        self.default = np.asarray(cfg["default_joint_positions"], dtype=np.float32)
-        self.scale = float(cfg["action_scale"])
-        self.act_lo, self.act_hi = float(cfg["action_limit_lower"]), float(cfg["action_limit_upper"])
+        self.default = self.policy.default
         self.n = n
         # sensors
         self._quat_sl = self._sensor(quat_sensor, 4); self._gyro_sl = self._sensor(gyro_sensor, 3)
-        # policy
-        path = Path(policy) if policy else UPSTREAM / cfg["policy_checkpoint_path"]
-        self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-        self.in_name = self.session.get_inputs()[0].name
-        if self.in_name != "obs" or self.session.get_inputs()[0].shape != [1, int(cfg["num_observations"])]:
-            raise ValueError(f"unexpected policy input {self.in_name} {self.session.get_inputs()[0].shape}")
         # fall rule
         self.torso = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, torso_body)
         self.feet = [g for g in range(model.ngeom) if model.geom_contype[g] and
@@ -111,7 +137,7 @@ class Walker:
         self.spawn_pos = np.array(data.qpos[self.bq:self.bq + 3] if spawn_pos is None else spawn_pos, dtype=np.float64)
         self.spawn_yaw = self._yaw(data.qpos[self.bq + 3:self.bq + 7]) if spawn_yaw is None else float(spawn_yaw)
         self._target_cmd = np.zeros(3); self.cmd = np.zeros(3)
-        self.prev_action = np.zeros(n, dtype=np.float32); self.target = self.default.astype(np.float64).copy()
+        self.target = self.default.astype(np.float64).copy()
         self._k = 0; self.fallen = False
         self.reset()
 
@@ -135,7 +161,7 @@ class Walker:
         d.ctrl[self.aid] = 0.0
         mujoco.mj_forward(m, d)
         self._target_cmd[:] = 0.0; self.cmd[:] = 0.0
-        self.prev_action[:] = 0.0; self.target = self.default.astype(np.float64).copy()
+        self.policy.reset(); self.target = self.default.astype(np.float64).copy()
         self._k = 0; self.fallen = False
 
     def step(self) -> None:
@@ -172,13 +198,9 @@ class Walker:
             return
         step = CMD_RATE * self.policy_dt
         self.cmd = self.cmd + np.clip(self._target_cmd - self.cmd, -step, step)
-        obs = build_observation(self.cmd.astype(np.float32), self.d.sensordata[self._gyro_sl].astype(np.float32),
-                                self.d.sensordata[self._quat_sl].astype(np.float32), self.d.qpos[self.qadr].astype(np.float32),
-                                self.d.qvel[self.dadr].astype(np.float32), self.prev_action, self.default)
-        act = self.session.run(None, {self.in_name: obs[None]})[0][0]
-        act = np.clip(act, self.act_lo, self.act_hi).astype(np.float32)
-        self.prev_action = act
-        self.target = (act * self.scale + self.default).astype(np.float64)
+        _, tgt = self.policy.act(self.cmd, self.d.sensordata[self._gyro_sl], self.d.sensordata[self._quat_sl],
+                                 self.d.qpos[self.qadr], self.d.qvel[self.dadr])
+        self.target = tgt.astype(np.float64)
 
     def _update_fallen(self) -> None:
         if not self.fallen and (self._torso_height() < self.fall_height or self._tilt(self.d.qpos[self.bq + 3:self.bq + 7]) > FALL_TILT_DEG):
