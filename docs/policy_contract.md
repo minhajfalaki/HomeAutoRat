@@ -121,6 +121,10 @@ joint pos ±0.05, joint vel ±2.0); deploy adds none.
   So the deploy yaw range is ±1 (inside the trained ±1.5), vx ±1, vy ±0.5.
 - Axis signs (gamepad): `vx = −LeftStickY/32768`, `vy = −RightStickX/32768`, `wz = −LeftStickX/32768`, i.e. all
   positive for forward / left / counter-clockwise as the policy expects.
+- **The trained range is not a safe range** (owner keyboard test + headless repro, 2026-12-20, `policy_humanoid`, 20 s
+  constant command): (vx,vy,wz) = (-1,0,1), (-1,0,0) and (1,0,1) **fall**; (-0.5,0,0.5), (-0.5,0,1), (-0.3,0,0.3), (0,0,1)
+  and forward 0.5 stay up (tilt <= 17 deg). `walker.py` must therefore clamp to a measured safe envelope, not to the
+  training box. Proposed: grid-sweep vx, vy, wz, choose limits from that, and rate-limit changes. Not done yet; needs owner OK.
 - The `command_velocity` in each config is a fixed **leftover** from the real-robot loop and is overwritten in
   sim2sim by the live command. Ignore it.
 
