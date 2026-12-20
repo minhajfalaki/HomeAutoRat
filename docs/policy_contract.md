@@ -124,7 +124,11 @@ joint pos ±0.05, joint vel ±2.0); deploy adds none.
 - **The trained range is not a safe range** (owner keyboard test + headless repro, 2026-12-20, `policy_humanoid`, 20 s
   constant command): (vx,vy,wz) = (-1,0,1), (-1,0,0) and (1,0,1) **fall**; (-0.5,0,0.5), (-0.5,0,1), (-0.3,0,0.3), (0,0,1)
   and forward 0.5 stay up (tilt <= 17 deg). `walker.py` must therefore clamp to a measured safe envelope, not to the
-  training box. Proposed: grid-sweep vx, vy, wz, choose limits from that, and rate-limit changes. Not done yet; needs owner OK.
+  training box. **Measured** (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`; 9 vx x 5 vy x 7 wz = 315 constant
+  commands, 12 s each, flat floor): 187/315 survive. Every combination inside **|vx| <= 0.5, |vy| <= 0.25, |wz| <= 1.5**
+  survives; vx = +-1.0 falls in all 45 cases; |vy| = 0.5 falls in 38 of 63 (and in 13+ of every vx/wz mix beyond |vx| 0.5).
+  Walker clamp = 80% of that box: **vx +-0.4 m/s, vy +-0.2 m/s, wz +-1.2 rad/s** (margin because only constant commands
+  were swept; transitions are covered by the 60 s random-command test).
 - The `command_velocity` in each config is a fixed **leftover** from the real-robot loop and is overwritten in
   sim2sim by the live command. Ignore it.
 

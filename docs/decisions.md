@@ -21,3 +21,11 @@
 9. **Step 2.** Base pinned and every joint swept; results in `docs/robot_notes.md`.
 10. **Keyboard walk.** The owner runs it in the viewer and reports back. `robot/walker.py` is not started until the owner
     approves `docs/policy_contract.md`.
+
+## 2026-12-20: contract approved, safe-envelope sweep (owner)
+
+11. **`docs/policy_contract.md` approved**, including the finding that full-scale commands fall. `robot/walker.py` may start.
+12. **Safe command envelope.** Walker clamp limits come from a measured grid sweep (`tools/bhl/envelope_sweep.py`), not from the
+    trained range. Owner keyboard test: S+Q (vx -1, wz +1) fell; headless repro confirmed.
+13. **Clamp from the sweep.** Fully safe box |vx| 0.5, |vy| 0.25, |wz| 1.5 (constant commands). Walker clamps to 80% of it:
+    vx +-0.4, vy +-0.2, wz +-1.2. Phase 3's 0.3 m/s top speed fits inside. Revisit if the 60 s random test falls.

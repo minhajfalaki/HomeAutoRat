@@ -308,6 +308,7 @@ dependencies = [
     { name = "mujoco" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "pyyaml" },
     { name = "websockets" },
 ]
 
@@ -315,7 +316,6 @@ dependencies = [
 upstream = [
     { name = "inputs" },
     { name = "omegaconf" },
-    { name = "pyyaml" },
     { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
 ]
@@ -325,6 +325,7 @@ requires-dist = [
     { name = "mujoco", specifier = ">=3.2" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "pyyaml" },
     { name = "websockets", specifier = ">=12" },
 ]
 
@@ -332,7 +333,6 @@ requires-dist = [
 upstream = [
     { name = "inputs" },
     { name = "omegaconf" },
-    { name = "pyyaml" },
     { name = "torch", index = "https://download.pytorch.org/whl/cpu" },
 ]
 
