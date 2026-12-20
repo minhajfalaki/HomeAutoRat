@@ -3,15 +3,16 @@
     uv run python tools/bhl/walk_viewer.py [--scene PATH]
 
 W/S forward/back, A/D left/right, Q/E turn left/right (tap again to release), SPACE stop, R reset, X quit.
-Click the TERMINAL (not the viewer) so keys reach it. Commands are scaled to the walker's clamp
+Click the TERMINAL (not the viewer) so keys reach it. Commands are scaled to the walker's clamp (see --scale)
 (vx 0.4, vy 0.2, wz 1.2), so a held key is a full safe command. Status line shows time, command and fall state.
 """
-import argparse, sys, threading, time
+import argparse, contextlib, sys, threading, time
 from pathlib import Path
 import mujoco, mujoco.viewer, numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(Path(__file__).parent))
+import robot.walker as RW
 from robot.walker import Walker, CMD_LIMIT
 from keyboard_se2 import KeyboardSe2
 
@@ -37,8 +38,9 @@ def run(viewer, walker, keys, max_seconds=None, realtime=True):
             for k in ("velocity_x", "velocity_y", "velocity_yaw"): keys.commands[k] = 0.0
         c = keys.commands
         walker.walk(*(np.array([c["velocity_x"], c["velocity_y"], c["velocity_yaw"]]) * CMD_LIMIT))
-        for _ in range(walker.substeps):
-            walker.step()
+        with (viewer.lock() if hasattr(viewer, "lock") else contextlib.nullcontext()):   # no half-updated frames in the render thread
+            for _ in range(walker.substeps):
+                walker.step()
         viewer.sync()
         s = walker.state()
         if time.perf_counter() - last_print > 0.5:
@@ -56,7 +58,12 @@ def run(viewer, walker, keys, max_seconds=None, realtime=True):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--scene", default=str(DEFAULT_SCENE))
+    ap.add_argument("--scale", type=float, default=1.0,
+                    help="multiply the walker's safe command limits (1.0 = 0.4/0.2/1.2). >1 is OUTSIDE the measured safe envelope "
+                         "(2.0 = 0.8 m/s: bigger strides, but may fall; press R). For comparison only.")
     a = ap.parse_args()
+    RW.CMD_LIMIT[:] = RW.CMD_LIMIT * a.scale
+    if a.scale > 1: print(f"WARNING: --scale {a.scale}: limits now {RW.CMD_LIMIT}, beyond the measured safe envelope")
     m = mujoco.MjModel.from_xml_path(a.scene); m.opt.timestep = 0.0005; d = mujoco.MjData(m)
     w = Walker(m, d); keys = Keys(); keys.run()
     print("W/S fwd/back  A/D left/right  Q/E turn  SPACE stop  R reset  X quit  (tap a key again to release it)")
