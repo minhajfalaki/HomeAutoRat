@@ -39,3 +39,5 @@
     Known, not explained: one parallel launch of 5 test processes failed once opening a mesh file (`imu_2_visual.stl`); not reproducible in 9 further loads.
     Known: `state().vel_*` is the base frame origin, which is rigid with the torso at floor level, so it carries a lever-arm term when the torso
     pitches (up to about 1 m/s for 0.2 s after reset). Phase 3 should use a torso/centre-of-mass point for speed if it matters.
+
+17. (2026-12-21) Viewer feedback: A/D leaned without stepping. Two causes. (a) Policy dead zone: constant vy 0.1-0.2 gives zero displacement; vy 0.3 walks (0.22-0.24 m/s). Walker vy clamp raised 0.2 -> 0.3 (vy 0.35 survived 17/18, 0.4 15/18, so 0.3 is the largest fully clean value tested). (b) Holding a key auto-repeats the character and the tap-toggle keyboard switched the axis off/on; repeats within 0.6 s are now ignored. walk_test seeds 0-4 still pass.

@@ -22,7 +22,7 @@ UPSTREAM = REPO / "third_party" / "Berkeley-Humanoid-Lite"
 DEFAULT_CONFIG = UPSTREAM / "configs" / "policy_humanoid.yaml"
 
 # Safe command envelope: 80% of the fully-surviving box measured in docs/envelope_sweep.csv (policy_contract.md section 7).
-CMD_LIMIT = np.array([0.4, 0.2, 1.2])            # |vx| m/s, |vy| m/s, |wz| rad/s
+CMD_LIMIT = np.array([0.4, 0.3, 1.2])            # |vx| m/s, |vy| m/s, |wz| rad/s
 CMD_RATE = np.array([0.8, 0.8, 2.5])             # max change per second (m/s^2, m/s^2, rad/s^2); validated by tools/bhl/walk_test.py
 STANDING_HEIGHT = 0.627                          # torso above lowest foot corner, docs/robot_notes.md section 3
 FALL_FRACTION, FALL_TILT_DEG = 0.6, 45.0

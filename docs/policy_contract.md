@@ -127,7 +127,7 @@ joint pos ±0.05, joint vel ±2.0); deploy adds none.
   training box. **Measured** (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`; 9 vx x 5 vy x 7 wz = 315 constant
   commands, 12 s each, flat floor): 187/315 survive. Every combination inside **|vx| <= 0.5, |vy| <= 0.25, |wz| <= 1.5**
   survives; vx = +-1.0 falls in all 45 cases; |vy| = 0.5 falls in 38 of 63 (and in 13+ of every vx/wz mix beyond |vx| 0.5).
-  Walker clamp = 80% of that box: **vx +-0.4 m/s, vy +-0.2 m/s, wz +-1.2 rad/s** (margin because only constant commands
+  Walker clamp: **vx +-0.4 m/s, vy +-0.3 m/s, wz +-1.2 rad/s** (vx, wz = 80% of the box; vy raised from 0.2 to 0.3 on 2026-12-21 because the policy only steps sideways for |vy| >= ~0.3: below that it leans in place; 0.3 survived 18/18 corner mixes at vx +-0.4, wz +-1.2; margin because only constant commands
   were swept; transitions are covered by the 60 s random-command test).
 - The `command_velocity` in each config is a fixed **leftover** from the real-robot loop and is overwritten in
   sim2sim by the live command. Ignore it.

@@ -4,7 +4,7 @@
 
 W/S forward/back, A/D left/right, Q/E turn left/right (tap again to release), SPACE stop, R reset, X quit.
 Click the TERMINAL (not the viewer) so keys reach it. Commands are scaled to the walker's clamp (see --scale)
-(vx 0.4, vy 0.2, wz 1.2), so a held key is a full safe command. Status line shows time, command and fall state.
+(vx 0.4, vy 0.3, wz 1.2), so a held key is a full safe command. Status line shows time, command and fall state.
 """
 import argparse, contextlib, sys, threading, time
 from pathlib import Path
@@ -59,7 +59,7 @@ def run(viewer, walker, keys, max_seconds=None, realtime=True):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--scene", default=str(DEFAULT_SCENE))
     ap.add_argument("--scale", type=float, default=1.0,
-                    help="multiply the walker's safe command limits (1.0 = 0.4/0.2/1.2). >1 is OUTSIDE the measured safe envelope "
+                    help="multiply the walker's safe command limits (1.0 = 0.4/0.3/1.2). >1 is OUTSIDE the measured safe envelope "
                          "(2.0 = 0.8 m/s: bigger strides, but may fall; press R). For comparison only.")
     a = ap.parse_args()
     RW.CMD_LIMIT[:] = RW.CMD_LIMIT * a.scale
