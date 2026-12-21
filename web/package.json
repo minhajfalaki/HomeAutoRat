@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "sync": "node scripts/sync-assets.mjs",
+    "sync": "node scripts/sync-assets.mjs && node scripts/sync-bhl.mjs",
     "predev": "npm run sync",
     "dev": "vite",
     "prebuild": "npm run sync",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mujoco/mujoco": "^4.1.0",
+    "onnxruntime-web": "^1.22.0",
     "three": "^0.187.0",
     "three-mesh-bvh": "^0.10.1"
   },
