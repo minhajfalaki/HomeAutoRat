@@ -23,6 +23,7 @@ DEFAULT_CONFIG = UPSTREAM / "configs" / "policy_humanoid.yaml"
 
 # Safe command envelope: 80% of the fully-surviving box measured in docs/envelope_sweep.csv (policy_contract.md section 7).
 CMD_LIMIT = np.array([0.4, 0.3, 1.2])            # |vx| m/s, |vy| m/s, |wz| rad/s
+KICK_IDLE_S, KICK_S, KICK_VX = 1.0, 0.3, 0.4      # idle-start kick, see Walker._policy_tick
 CMD_RATE = np.array([0.8, 0.8, 2.5])             # max change per second (m/s^2, m/s^2, rad/s^2); validated by tools/bhl/walk_test.py
 STANDING_HEIGHT = 0.627                          # torso above lowest foot corner, docs/robot_notes.md section 3
 FALL_FRACTION, FALL_TILT_DEG = 0.6, 45.0
@@ -138,7 +139,7 @@ class Walker:
         self.spawn_yaw = self._yaw(data.qpos[self.bq + 3:self.bq + 7]) if spawn_yaw is None else float(spawn_yaw)
         self._target_cmd = np.zeros(3); self.cmd = np.zeros(3)
         self.target = self.default.astype(np.float64).copy()
-        self._k = 0; self.fallen = False
+        self._k = 0; self.fallen = False; self._idle_t = 0.0; self._kick_t = 0.0
         self.reset()
 
     # ---- public API ------------------------------------------------------------------------------------------
@@ -166,7 +167,7 @@ class Walker:
         mujoco.mj_forward(m, d)
         self._target_cmd[:] = 0.0; self.cmd[:] = 0.0
         self.policy.reset(); self.target = self.default.astype(np.float64).copy()
-        self._k = 0; self.fallen = False
+        self._k = 0; self.fallen = False; self._idle_t = 0.0; self._kick_t = 0.0
 
     def step(self) -> None:
         """Advance one physics step (policy runs every `substeps` steps)."""
@@ -201,8 +202,26 @@ class Walker:
             self.target = self.default.astype(np.float64).copy()      # limp at the default pose; no policy while fallen
             return
         step = CMD_RATE * self.policy_dt
-        self.cmd = self.cmd + np.clip(self._target_cmd - self.cmd, -step, step)
-        _, tgt = self.policy.act(self.cmd, self.d.sensordata[self._gyro_sl], self.d.sensordata[self._quat_sl],
+        # The policy has a dead zone: after standing ~1 s, a command that ramps up slowly through small values
+        # settles into a stable stand and never starts walking (measured: 0.0 m/s for vx 0.4). A command that steps
+        # up from zero starts reliably. So an axis leaving zero jumps to its target; everything else is rate-limited.
+        launch = (np.abs(self.cmd) < 0.05) & (np.abs(self._target_cmd) > 0.05)
+        self.cmd = np.where(launch, self._target_cmd, self.cmd + np.clip(self._target_cmd - self.cmd, -step, step))
+        # Second quirk: after ~1 s of standing the policy sits in a stable stand and ignores sideways/turn commands
+        # (0.0 m/s, 0.0 rad/s; measured). A 0.3 s forward step breaks it out. Applied when leaving idle, if the command
+        # has no forward part of its own. Costs about 0.1 m of forward travel.
+        moving = bool(np.any(np.abs(self.cmd) > 0.05))
+        if not moving:
+            self._idle_t += self.policy_dt
+        elif self._idle_t >= KICK_IDLE_S:
+            self._kick_t = KICK_S if abs(self.cmd[0]) < 0.2 else 0.0
+            self._idle_t = 0.0
+        else:
+            self._idle_t = 0.0
+        cmd_in = self.cmd
+        if self._kick_t > 0:
+            cmd_in = np.array([KICK_VX, 0.0, 0.0]); self._kick_t -= self.policy_dt
+        _, tgt = self.policy.act(cmd_in, self.d.sensordata[self._gyro_sl], self.d.sensordata[self._quat_sl],
                                  self.d.qpos[self.qadr], self.d.qvel[self.dadr])
         self.target = tgt.astype(np.float64)
 
