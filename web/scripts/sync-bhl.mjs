@@ -25,3 +25,6 @@ writeFileSync(join(out, 'ATTRIBUTION.md'),
   'Source: https://github.com/HybridRobotics/Berkeley-Humanoid-Lite (assets submodule). Copied unmodified.\n' +
   'Policy (policy_humanoid.onnx): same repository, MIT licence. Copied unmodified.\n');
 console.log(`synced bhl: ${files.size} meshes + 2 MJCF + policy into web/public/bhl`);
+// onnxruntime-web runtime files, served locally (single-thread build: no COOP/COEP headers needed)
+mkdirSync(join(out, '../ort'), { recursive: true });
+for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) cpSync(join(root, 'web/node_modules/onnxruntime-web/dist', f), join(out, '../ort', f));

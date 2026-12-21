@@ -141,7 +141,7 @@ The owner opened the page in a desktop web browser (browser name and version not
 
 # SPEC_NAV: walking and navigation
 
-Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-20.
+Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-21.
 
 | item | status | evidence |
 |---|---|---|
@@ -150,7 +150,7 @@ Acceptance checklist, updated as evidence appears. Commands run from the repo ro
 | `docs/policy_contract.md` complete and reviewed by owner | **done, approved 2026-12-20** | `docs/policy_contract.md`, `docs/decisions.md` items 11-13 |
 | Parity test: our actions match theirs within 1e-5 | **pass** | `uv run python tools/bhl/parity_test.py`: 1000 recorded ticks, max difference 0.000e+00. Negative controls fail as they should (command order swapped: 57; gyro sign: 12.8; joint velocity +1e-3: 3.2e-3; quaternion +1e-4: 3.2e-2). Fixture: `tests/data/parity_policy_humanoid.npz`, recorded from upstream's `RlController` |
 | 60 s random walk commands on a flat floor, no fall, Python | **pass, 10/10 seeds** | `uv run python tools/bhl/walk_test.py --seed N` (N = 0..9): max tilt 12.2-14.5 deg, min torso height 0.617-0.620 m (fall limit 0.376 m) |
-| Same ONNX policy walks in the browser with keyboard and phone joystick | not started | Phase 1 step 9 |
+| Same ONNX policy walks in the browser with keyboard and phone joystick | **pass in automated tests; owner to try it** | `web/walk.html`. Node: `web/tests/walk_parity.mjs` (observation builder vs Python 1.2e-7; targets vs upstream 3e-5 with upstream's own previous action: onnxruntime-web and native ORT differ by that much on identical input, decisions item 20) and `web/tests/walk_headless.mjs` (60 s random commands, seeds 0-5, no fall, 11x real time). Chrome (software GL): `web/tests/walk_browser.mjs` holds W, S, A, D, Q after 1.5 s standing: all move, no fall. Phone sticks are built but untested on a real phone |
 | Robot reaches every room and the balcony by teleop | not started | Phase 2 |
 | `docs/floor_report.md` lists every step and doorway | not started | Phase 2 |
 | Clicking a goal makes the robot walk there and turn | not started | Phase 3 |
@@ -161,7 +161,7 @@ Acceptance checklist, updated as evidence appears. Commands run from the repo ro
 ## Phase 1 notes
 
 - Policy: `policy_humanoid` (22 joints, 25 Hz); `policy_humanoid_legs` is a documented fallback only, not supported by `Walker`.
-- Safe command envelope measured by grid sweep (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`): walker clamps to vx 0.4, vy 0.2, wz 1.2.
+- Safe command envelope measured by grid sweep (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`): walker clamps to vx 0.4, vy 0.3, wz 1.2 (vy raised from 0.2: below ~0.3 the policy leans without stepping, decisions item 17). Two policy start-up quirks are worked around in the command layer (decisions item 18).
 - Upstream does not run as shipped (paths, meshdir); no upstream file is edited; `tools/bhl/setup_upstream.py` rebuilds a gitignored mirror.
 - Upstream quirk: its first observation is read before the first physics step (zero quaternion). `Walker.reset()` calls `mj_forward`, so the walker's first tick is sane.
 - Robot facts and the step-2 sweep: `docs/robot_notes.md`. Four hip joints (yaw and roll, both legs) are blocked by self-contact before their limits.
