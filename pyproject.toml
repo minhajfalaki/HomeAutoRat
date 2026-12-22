@@ -8,10 +8,12 @@ dependencies = ["mujoco>=3.2", "numpy", "onnxruntime", "pyyaml", "websockets>=12
 [dependency-groups]
 # Needed only to run upstream's reference sim2sim unchanged (tools/bhl). The walker itself uses numpy + onnxruntime.
 upstream = ["torch", "omegaconf", "inputs"]
+# Test recordings (GIFs) from tools/bhl/floor_walk.py.
+tools = ["pillow>=13.0.0"]
 
 [tool.uv]
 package = false
-default-groups = ["upstream"]
+default-groups = ["upstream", "tools"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
