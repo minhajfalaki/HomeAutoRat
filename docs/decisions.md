@@ -141,3 +141,8 @@
     sideways mode stalls on the 16 mm step edge and in the kids_room passage, and fell once (floor report section 7). The
     attached_toilet route crosses the 0.64 m gap between the door_04 leaf and the bed 3 cm toward the bed: brushing the
     passive leaf while walking west shuts the door.
+
+## 2026-12-22: owner manual teleop test
+
+44. **Teleop accepted by the owner's manual test:** all rooms (gym bed excluded) in both modes, browser (local WASM) and Python
+    (`?physics=remote`), no falls. No problem reported with the widened start-up kick, so decision 34 stands (no revert).
