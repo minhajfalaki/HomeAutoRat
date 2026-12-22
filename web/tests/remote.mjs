@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: false, args: ['--ignore-gpu-blocklist'] });
 const pg = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
 pg.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await pg.goto((process.env.BASE_URL || 'http://localhost:5174/') + '?physics=remote');
+await pg.goto((process.env.BASE_URL || 'http://localhost:5174/') + '?physics=remote&scene=test');
 await pg.waitForFunction(() => window.__apt, null, { timeout: 60000 });
 let fails = 0; const check = (ok, m, e = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + m + (e ? '  ' + e : '')); if (!ok) fails++; };
 const S = () => pg.evaluate(() => { const s = window.__apt.sim; return { remote: s.remote, status: s.status, t: s.time(), frames: s.frames, hud: document.getElementById('simstat').textContent }; });

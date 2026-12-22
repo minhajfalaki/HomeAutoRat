@@ -23,7 +23,8 @@ DEFAULT_CONFIG = UPSTREAM / "configs" / "policy_humanoid.yaml"
 
 # Safe command envelope: 80% of the fully-surviving box measured in docs/envelope_sweep.csv (policy_contract.md section 7).
 CMD_LIMIT = np.array([0.4, 0.3, 1.2])            # |vx| m/s, |vy| m/s, |wz| rad/s
-KICK_IDLE_S, KICK_S, KICK_VX = 1.0, 0.3, 0.4      # idle-start kick, see Walker._policy_tick
+KICK_IDLE_S, KICK_S, KICK_VX = 0.2, 0.3, 0.4      # idle-start kick, see Walker._policy_tick (idle 1.0 -> 0.2: decisions.md 2026-12-22)
+KICK_VX_MIN, KICK_VX_BELOW = -0.35, 0.35          # kick only if the new command's vx lies in this open interval (was |vx| < 0.2)
 CMD_RATE = np.array([0.8, 0.8, 2.5])             # max change per second (m/s^2, m/s^2, rad/s^2); validated by tools/bhl/walk_test.py
 STANDING_HEIGHT = 0.627                          # torso above lowest foot corner, docs/robot_notes.md section 3
 FALL_FRACTION, FALL_TILT_DEG = 0.6, 45.0
@@ -208,13 +209,15 @@ class Walker:
         launch = (np.abs(self.cmd) < 0.05) & (np.abs(self._target_cmd) > 0.05)
         self.cmd = np.where(launch, self._target_cmd, self.cmd + np.clip(self._target_cmd - self.cmd, -step, step))
         # Second quirk: after ~1 s of standing the policy sits in a stable stand and ignores sideways/turn commands
-        # (0.0 m/s, 0.0 rad/s; measured). A 0.3 s forward step breaks it out. Applied when leaving idle, if the command
-        # has no forward part of its own. Costs about 0.1 m of forward travel.
+        # (0.0 m/s, 0.0 rad/s; measured), and slow forward/backward ones (|vx| <= 0.3). A 0.3 s forward step breaks it out.
+        # Applied when leaving idle (>= 0.2 s at zero command), if the command's vx is below 0.35 in size. The idle clock
+        # only starts once the rate-limited command reaches zero (~0.5 s after stop()), so the 0.2 s threshold covers
+        # pauses from ~0.7 s on; measured start-up grid in docs/decisions.md (2026-12-22). Costs about 0.1 m forward.
         moving = bool(np.any(np.abs(self.cmd) > 0.05))
         if not moving:
             self._idle_t += self.policy_dt
         elif self._idle_t >= KICK_IDLE_S:
-            self._kick_t = KICK_S if abs(self.cmd[0]) < 0.2 else 0.0
+            self._kick_t = KICK_S if KICK_VX_MIN < self.cmd[0] < KICK_VX_BELOW else 0.0
             self._idle_t = 0.0
         else:
             self._idle_t = 0.0

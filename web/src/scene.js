@@ -150,9 +150,11 @@ export async function createScene({ canvas, gltf, sim, frame, config, onProgress
   window.addEventListener('resize', resize); resize();
 
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), config.dollhouse.clipY);
+  /** dollhouse cut height (glTF y, metres); null = config.dollhouse.clipY. The robot follow camera cuts lower, so walls do not hide the robot */
+  const setCut = (y) => { clip.constant = y ?? config.dollhouse.clipY; };
   const v3 = new THREE.Vector3();
   return {
-    renderer, scene, camera, controls, ray, syncPoses, F, home: () => { home(); controls.update(); }, pick, setHighlight, spawnMarker,
+    renderer, scene, camera, controls, ray, syncPoses, F, home: () => { home(); controls.update(); }, pick, setHighlight, spawnMarker, setCut,
     render: () => {
       controls.update();
       // dollhouse view: cut everything above clipY (ceiling slab, false ceiling) while the camera is above the roof

@@ -11,6 +11,8 @@ parts:
 - name: door_01
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -27,7 +29,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 15.6
   latch: null
   closer: null
   break_force: null
@@ -40,6 +42,8 @@ parts:
 - name: door_02
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -56,7 +60,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 20.0
   latch: null
   closer: null
   break_force: null
@@ -69,6 +73,8 @@ parts:
 - name: door_03
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -85,7 +91,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 20.0
   latch: null
   closer: null
   break_force: null
@@ -98,6 +104,8 @@ parts:
 - name: door_04
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -114,7 +122,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 20.0
   latch: null
   closer: null
   break_force: null
@@ -127,6 +135,8 @@ parts:
 - name: door_05
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -143,7 +153,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 17.5
   latch: null
   closer: null
   break_force: null
@@ -156,6 +166,8 @@ parts:
 - name: door_06
   room: unassigned
   kind: hinge
+  initial: open
+  initial_value: 90
   status: needs_review
   confidence: 0.85
   axis: [0, 0, 1]
@@ -172,7 +184,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 17.5
   latch: null
   closer: null
   break_force: null
@@ -185,6 +197,8 @@ parts:
 - name: main_door
   room: unassigned
   kind: fixed
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.85
   axis: null
@@ -200,7 +214,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 23.7
   latch: null
   closer: null
   break_force: null
@@ -219,6 +233,8 @@ parts:
 - name: balcony_slider_a
   room: balcony
   kind: slide
+  initial: open
+  initial_value: 1.309
   status: needs_review
   confidence: 0.85
   axis: [1, 0, 0]
@@ -233,7 +249,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 25.0
   latch: null
   closer: null
   break_force: null
@@ -244,6 +260,8 @@ parts:
 - name: balcony_slider_b
   room: balcony
   kind: fixed
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.85
   axis: null
@@ -256,6 +274,8 @@ parts:
 - name: master_bedroom_door_01
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.6
   material: wood
@@ -276,7 +296,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -285,6 +305,8 @@ parts:
 - name: master_bedroom_door_02
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -306,7 +328,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.7
   latch: null
   closer: null
   break_force: null
@@ -315,6 +337,8 @@ parts:
 - name: master_bedroom_door_03
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -337,7 +361,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 4.2
   latch: null
   closer: null
   break_force: null
@@ -346,6 +370,8 @@ parts:
 - name: master_bedroom_door_04
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -367,7 +393,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.7
   latch: null
   closer: null
   break_force: null
@@ -376,6 +402,8 @@ parts:
 - name: master_bedroom_door_05
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -398,7 +426,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 4.3
   latch: null
   closer: null
   break_force: null
@@ -407,6 +435,8 @@ parts:
 - name: master_bedroom_door_06
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -429,7 +459,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.2
   latch: null
   closer: null
   break_force: null
@@ -438,6 +468,8 @@ parts:
 - name: master_bedroom_door_07
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -460,7 +492,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.2
   latch: null
   closer: null
   break_force: null
@@ -469,6 +501,8 @@ parts:
 - name: master_bedroom_door_08
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -491,7 +525,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.6
   latch: null
   closer: null
   break_force: null
@@ -500,6 +534,8 @@ parts:
 - name: master_bedroom_door_09
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.55
   material: wood
@@ -522,7 +558,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -531,6 +567,8 @@ parts:
 - name: master_bedroom_door_10
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -553,7 +591,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.2
   latch: null
   closer: null
   break_force: null
@@ -562,6 +600,8 @@ parts:
 - name: master_bedroom_door_11
   room: master_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -584,7 +624,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.3
   latch: null
   closer: null
   break_force: null
@@ -593,6 +633,8 @@ parts:
 - name: hall_door_01
   room: hall
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -613,7 +655,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -622,6 +664,8 @@ parts:
 - name: kitchen_door_01
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -644,7 +688,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.9
   latch: null
   closer: null
   break_force: null
@@ -653,6 +697,8 @@ parts:
 - name: kitchen_door_02
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -675,7 +721,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.9
   latch: null
   closer: null
   break_force: null
@@ -684,6 +730,8 @@ parts:
 - name: kitchen_drawer_01
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -704,7 +752,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -713,6 +761,8 @@ parts:
 - name: kitchen_drawer_02
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -733,7 +783,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -742,6 +792,8 @@ parts:
 - name: kitchen_drawer_03
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -762,7 +814,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -771,6 +823,8 @@ parts:
 - name: kitchen_drawer_04
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -791,7 +845,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -800,6 +854,8 @@ parts:
 - name: kitchen_door_03
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -822,7 +878,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.3
   latch: null
   closer: null
   break_force: null
@@ -831,6 +887,8 @@ parts:
 - name: kitchen_door_04
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -853,7 +911,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.3
   latch: null
   closer: null
   break_force: null
@@ -862,6 +920,8 @@ parts:
 - name: kitchen_door_05
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -883,7 +943,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -892,6 +952,8 @@ parts:
 - name: kitchen_door_06
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -913,7 +975,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -922,6 +984,8 @@ parts:
 - name: kitchen_door_07
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -943,7 +1007,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -952,6 +1016,8 @@ parts:
 - name: kitchen_door_08
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -973,7 +1039,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 4.1
   latch: null
   closer: null
   break_force: null
@@ -982,6 +1048,8 @@ parts:
 - name: kitchen_door_09
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1003,7 +1071,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 4.1
   latch: null
   closer: null
   break_force: null
@@ -1012,6 +1080,8 @@ parts:
 - name: kitchen_door_10
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: steel
@@ -1034,7 +1104,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -1043,6 +1113,8 @@ parts:
 - name: kitchen_drawer_05
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1063,7 +1135,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1072,6 +1144,8 @@ parts:
 - name: kitchen_drawer_06
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1092,7 +1166,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1101,6 +1175,8 @@ parts:
 - name: kitchen_drawer_07
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1121,7 +1197,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1130,6 +1206,8 @@ parts:
 - name: kitchen_drawer_08
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1150,7 +1228,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1159,6 +1237,8 @@ parts:
 - name: kitchen_drawer_09
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1179,7 +1259,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.8
   latch: null
   closer: null
   break_force: null
@@ -1188,6 +1268,8 @@ parts:
 - name: kitchen_drawer_10
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1208,7 +1290,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.8
   latch: null
   closer: null
   break_force: null
@@ -1217,6 +1299,8 @@ parts:
 - name: kitchen_drawer_11
   room: kitchen
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1237,7 +1321,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1246,6 +1330,8 @@ parts:
 - name: kitchen_door_11
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1268,7 +1354,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.4
   latch: null
   closer: null
   break_force: null
@@ -1277,6 +1363,8 @@ parts:
 - name: kitchen_door_12
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1299,7 +1387,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.4
   latch: null
   closer: null
   break_force: null
@@ -1308,6 +1396,8 @@ parts:
 - name: kitchen_door_13
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1330,7 +1420,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.7
   latch: null
   closer: null
   break_force: null
@@ -1339,6 +1429,8 @@ parts:
 - name: kitchen_door_14
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1361,7 +1453,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.7
   latch: null
   closer: null
   break_force: null
@@ -1370,6 +1462,8 @@ parts:
 - name: kitchen_door_15
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1391,7 +1485,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.0
   latch: null
   closer: null
   break_force: null
@@ -1400,6 +1494,8 @@ parts:
 - name: kitchen_door_16
   room: kitchen
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1421,7 +1517,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.0
   latch: null
   closer: null
   break_force: null
@@ -1430,6 +1526,8 @@ parts:
 - name: living_door_01
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1451,7 +1549,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1460,6 +1558,8 @@ parts:
 - name: living_drawer_01
   room: living
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.55
   material: wood
@@ -1479,7 +1579,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1488,6 +1588,8 @@ parts:
 - name: living_door_02
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1509,7 +1611,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1518,6 +1620,8 @@ parts:
 - name: living_drawer_02
   room: living
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.55
   material: wood
@@ -1537,7 +1641,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1546,6 +1650,8 @@ parts:
 - name: living_drawer_03
   room: living
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -1566,7 +1672,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1575,6 +1681,8 @@ parts:
 - name: living_door_03
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1597,7 +1705,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.4
   latch: null
   closer: null
   break_force: null
@@ -1606,6 +1714,8 @@ parts:
 - name: living_door_04
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1628,7 +1738,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.4
   latch: null
   closer: null
   break_force: null
@@ -1637,6 +1747,8 @@ parts:
 - name: living_door_05
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1659,7 +1771,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -1668,6 +1780,8 @@ parts:
 - name: living_door_06
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1690,7 +1804,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -1699,6 +1813,8 @@ parts:
 - name: living_flap_01
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -1718,7 +1834,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 4.0
   latch: null
   closer: null
   break_force: null
@@ -1727,6 +1843,8 @@ parts:
 - name: living_flap_02
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.7
   material: wood
@@ -1747,7 +1865,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1756,6 +1874,8 @@ parts:
 - name: living_flap_03
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.7
   material: wood
@@ -1776,7 +1896,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1785,6 +1905,8 @@ parts:
 - name: living_door_07
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1807,7 +1929,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1816,6 +1938,8 @@ parts:
 - name: living_door_08
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1838,7 +1962,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1847,6 +1971,8 @@ parts:
 - name: living_door_09
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1869,7 +1995,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1878,6 +2004,8 @@ parts:
 - name: living_door_10
   room: living
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1900,7 +2028,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1909,6 +2037,8 @@ parts:
 - name: kids_room_drawer_01
   room: kids_room
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.55
   material: wood
@@ -1928,7 +2058,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1937,6 +2067,8 @@ parts:
 - name: kids_room_door_01
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.6
   material: wood
@@ -1959,7 +2091,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1968,6 +2100,8 @@ parts:
 - name: kids_room_door_02
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -1990,7 +2124,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -1999,6 +2133,8 @@ parts:
 - name: kids_room_door_03
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -2021,7 +2157,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2030,6 +2166,8 @@ parts:
 - name: kids_room_door_04
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2052,7 +2190,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2061,6 +2199,8 @@ parts:
 - name: kids_room_door_05
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2083,7 +2223,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.0
   latch: null
   closer: null
   break_force: null
@@ -2092,6 +2232,8 @@ parts:
 - name: kids_room_door_06
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -2114,7 +2256,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 3.1
   latch: null
   closer: null
   break_force: null
@@ -2123,6 +2265,8 @@ parts:
 - name: kids_room_door_07
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2145,7 +2289,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -2154,6 +2298,8 @@ parts:
 - name: kids_room_drawer_02
   room: kids_room
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -2174,7 +2320,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2183,6 +2329,8 @@ parts:
 - name: kids_room_drawer_03
   room: kids_room
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.8
   material: wood
@@ -2203,7 +2351,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2212,6 +2360,8 @@ parts:
 - name: kids_room_door_08
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.45
   material: wood
@@ -2233,7 +2383,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -2242,6 +2392,8 @@ parts:
 - name: kids_room_door_09
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2264,7 +2416,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -2273,6 +2425,8 @@ parts:
 - name: kids_room_door_10
   room: kids_room
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2295,7 +2449,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2304,6 +2458,8 @@ parts:
 - name: guest_bedroom_drawer_01
   room: guest_bedroom
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2324,7 +2480,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2333,6 +2489,8 @@ parts:
 - name: guest_bedroom_drawer_02
   room: guest_bedroom
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2353,7 +2511,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2362,6 +2520,8 @@ parts:
 - name: guest_bedroom_drawer_03
   room: guest_bedroom
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.65
   material: wood
@@ -2382,7 +2542,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2391,6 +2551,8 @@ parts:
 - name: guest_bedroom_drawer_04
   room: guest_bedroom
   kind: slide
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.6
   material: wood
@@ -2411,7 +2573,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.0
   latch: null
   closer: null
   break_force: null
@@ -2420,6 +2582,8 @@ parts:
 - name: guest_bedroom_door_01
   room: guest_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -2442,7 +2606,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -2451,6 +2615,8 @@ parts:
 - name: guest_bedroom_door_02
   room: guest_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -2473,7 +2639,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 5.0
   latch: null
   closer: null
   break_force: null
@@ -2482,6 +2648,8 @@ parts:
 - name: guest_bedroom_door_03
   room: guest_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -2504,7 +2672,7 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.2
   latch: null
   closer: null
   break_force: null
@@ -2513,6 +2681,8 @@ parts:
 - name: guest_bedroom_door_04
   room: guest_bedroom
   kind: hinge
+  initial: closed
+  initial_value: 0
   status: needs_review
   confidence: 0.75
   material: wood
@@ -2535,9 +2705,33 @@ parts:
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
-  mass: estimate
+  mass: 2.2
   latch: null
   closer: null
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+# Static collision added by the owner (not in the source mesh). Box: centre and half-size, metres, manifest frame. Collision only.
+extra_collision:
+- name: master_bedroom_window_glass
+  reason: east window has a 110 mm sill and a lintel but no glass in the source mesh; owner asked for a pane so the house is closed (2026-12-22)
+  pos: [9.655, 4.33, 1.47]
+  size: [0.01, 2.08, 1.36]
+floor_exact:
+  note: low floor-level surfaces whose collision comes from the visual mesh (1 cm raster, 1 mm heights) instead of the 4 cm voxels
+    (decision 31, 2026-12-22). In each bbox (MuJoCo x0 y0 x1 y1) voxels below 0.16 m are removed in columns with nothing above them
+    (walls and jambs stay), and boxes from z = 0 to the visual height are added for every cell 5 mm..max_height above the floor.
+    Movable parts are left out of the raster. The kids_room gym bed is deliberately not listed (soft, not walkable, decision 32).
+  res_m: 0.01
+  max_height: 0.15
+  regions:
+  - {name: open_bathroom_floor, bbox: [0.26, 5.95, 1.88, 7.43]}
+  - {name: attached_toilet_floor, bbox: [7.53, 5.79, 9.57, 7.43]}
+  - {name: balcony_sill, bbox: [3.36, 1.98, 6.34, 2.22]}
+  - {name: door_04_frame_base_s, bbox: [6.36, 4.83, 6.55, 4.94]}
+  - {name: door_04_frame_base_n, bbox: [6.36, 5.75, 6.55, 5.87]}
+  - {name: door_05_frame_base_s, bbox: [7.35, 7.71, 7.54, 7.83]}
+  - {name: door_05_frame_base_n, bbox: [7.35, 8.55, 7.54, 8.67]}
+  - {name: door_06_frame_base_w, bbox: [7.73, 5.79, 7.85, 5.99]}
+  - {name: main_door_frame_base_w, bbox: [3.33, 10.79, 3.44, 11.03]}
+  - {name: main_door_frame_base_e, bbox: [4.40, 10.79, 4.53, 11.03]}

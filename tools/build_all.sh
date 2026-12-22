@@ -31,5 +31,6 @@ python tools/06_build_mjcf.py            # pass 1: full ranges
 python tools/validate.py --write-clamps  # finds first contact per joint, writes model/range_clamps.json + docs/validation.md
 python tools/06_build_mjcf.py            # pass 2: clamped ranges
 python tools/validate.py                 # must exit 0
+python tools/09_robot_scene.py           # model/scene_bhl_apartment.xml (needs model/bhl/: tools/bhl/setup_upstream.py)
 
 python tools/08_web_meta.py             # web/public/parts.json (frame offsets + part classes for the test page)
