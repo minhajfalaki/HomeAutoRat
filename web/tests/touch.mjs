@@ -2,7 +2,7 @@
 //   CHROME_PATH=<chrome executable>  BASE_URL=http://localhost:4173/  node tests/touch.mjs
 import { chromium } from 'playwright-core';
 const exe = process.env.CHROME_PATH;
-const URL_ = process.env.BASE_URL || 'http://localhost:4173/';
+const URL_ = (process.env.BASE_URL || 'http://localhost:4173/') + '?scene=test';
 const b = await chromium.launch({ executablePath: exe, headless: false, args: ['--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 412, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const pg = await ctx.newPage();

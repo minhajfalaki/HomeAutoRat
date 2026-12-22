@@ -6,7 +6,7 @@
     <position name="door_03_act" joint="door_03" kp="2664" kv="213.1" ctrllimited="true" ctrlrange="0 1.4826" forcelimited="true" forcerange="-170.5 170.5"/>
     <position name="door_04_act" joint="door_04" kp="2663" kv="213.1" ctrllimited="true" ctrlrange="0 1.2178" forcelimited="true" forcerange="-170.4 170.4"/>
     <position name="door_05_act" joint="door_05" kp="1787" kv="143" ctrllimited="true" ctrlrange="0 1.2884" forcelimited="true" forcerange="-114.4 114.4"/>
-    <position name="door_06_act" joint="door_06" kp="1787" kv="142.9" ctrllimited="true" ctrlrange="0 1.5355" forcelimited="true" forcerange="-114.4 114.4"/>
+    <position name="door_06_act" joint="door_06" kp="1787" kv="142.9" ctrllimited="true" ctrlrange="0 1.4649" forcelimited="true" forcerange="-114.4 114.4"/>
     <position name="balcony_slider_a_act" joint="balcony_slider_a" kp="1.563e+04" kv="1250" ctrllimited="true" ctrlrange="0 1.309" forcelimited="true" forcerange="-375.2 375.2"/>
     <position name="master_bedroom_door_02_act" joint="master_bedroom_door_02" kp="68.96" kv="5.516" ctrllimited="true" ctrlrange="0 1.7473" forcelimited="true" forcerange="-10 10"/>
     <position name="master_bedroom_door_03_act" joint="master_bedroom_door_03" kp="103.8" kv="8.303" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-10 10"/>

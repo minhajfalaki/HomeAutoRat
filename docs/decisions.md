@@ -101,3 +101,43 @@
     y 2.25-6.41, z 0.11-2.83), emitted by `tools/06_build_mjcf.py`; collision only (not openable, no visual change). validate: 0 penetrations.
 34. **Walker kick change (27) kept for now.** If the owner's manual test shows a problem with it, revert to the Phase 1 values
     (idle 1.0 s, |vx| < 0.2) in both `robot/walker.py` and `web/src/walk/walker.js`.
+
+## 2026-12-22: exact floor, doorways, feet, teleop (after the floor report gate)
+
+35. **Exact floor is manifest-driven.** `model/articulations.yaml` `floor_exact` lists the regions (bath and toilet floors,
+    balcony sill, 7 door-frame bases; not the gym bed). `tools/05b_boxes.py` clears the floor-level voxels there and emits boxes
+    from the static visual mesh at 1 cm (`tools/floor_raster.py`, shared with `tools/floor_scan.py`), heights 5-150 mm, merged into
+    rectangles. Listing regions rather than replacing all floor-level voxels keeps walls and furniture bases exactly as validated
+    in Step 1c-2. 49 boxes, 405 voxels removed, 0 added.
+36. **Door slabs clear the raised floors.** `tools/06_build_mjcf.py` lifts a part's collision slab to 3 mm above any exact floor
+    box its sweep crosses (full manifest range): door_01 and door_06 17 mm, `balcony_slider_a` 9.5 mm. A real door has an undercut;
+    without it, the leaves would hit the new 16 mm floors.
+37. **door_06 opens to 83.9 deg** (was 88): the automatic range clamp now meets the real 110 mm frame base. Starting state follows
+    (`initial:door_06`). No other clamp changed.
+38. **Doorways (step 5): measured, not changed.** The walking robot needs 0.644 m (0.322 m each side of its path, arms included).
+    door_01 gives 0.622 m, door_02 0.49 m (opens only 47.5 deg), door_05 0.595 m. The arms brush and slide; no tour fell.
+    The house is left as it is. Phase 3 has to expect contact in these doorways (or tuck the arms, which would be a policy
+    change and is out of scope).
+39. **Feet (step 6): no change.** Friction stays 1.0. Sinking (mean 1.4 mm, max 9 mm) and slip per stance (median 2.5-5.5 mm) on the
+    apartment floor and on an exact floor box match the upstream flat plane (`tools/foot_check.py`).
+40. **Python teleop mode.** `sim/server.py` defaults to `model/scene_bhl_apartment.xml`.
+    - It resets with `sim.scene.reset_scene` and steps through `robot.walker.Walker` when the scene has a free-joint root (the
+      robot). It stays house- and robot-agnostic: the root is found by structure, not by name.
+    - Joints in the robot's tree are not parts.
+    - New messages: `walk` / `stop` go to the Walker, and a 5 Hz `state` text message carries fallen, cmd, pos, yaw, tilt and
+      torso height. `hello` carries the robot's root and torso names.
+    - `--scene model/scene_test.xml` still serves the door test scene.
+41. **Browser teleop mode.** `web/src/sim.js` takes a scene key (`?scene=robot`, the default, or `?scene=test`).
+    - `web/scripts/sync-assets.mjs` copies `scene_bhl_apartment.xml` and `model/bhl` (with its LICENCE and ATTRIBUTION) to
+      `public/model/` (gitignored).
+    - `web/src/scene_files.js` applies the `initial:*` numerics at reset, as `sim/scene.py` does.
+    - Robot meshes are drawn from MuJoCo body poses (`web/src/robot_mesh.js`). Parts can't be clicked in the robot scene.
+    - The door tests now open `?scene=test`.
+42. **Follow camera (step 7).** F key or the Follow button. On, the camera moves behind the robot's heading (60 deg elevation,
+    3 m) and then follows by translation only, so the user can still orbit. The dollhouse cut drops to 1.3 m
+    (`web/config.json` `dollhouse.followClipY`) so walls don't hide the robot.
+43. **Teleop acceptance by scripted tours.** Pure pursuit at the keyboard command over fixed waypoints, spawn -> room -> spawn, in
+    all three back-ends: Python, through the server, and JS/WASM. Pass = no fall and every waypoint reached. Forward walking only:
+    sideways mode stalls on the 16 mm step edge and in the kids_room passage, and fell once (floor report section 7). The
+    attached_toilet route crosses the 0.64 m gap between the door_04 leaf and the bed 3 cm toward the bed: brushing the
+    passive leaf while walking west shuts the door.

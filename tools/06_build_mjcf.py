@@ -5,6 +5,9 @@ Units: metres, radians (ranges in the manifest are degrees). Z-up, origin as in 
 Positive joint value = opening for every part: the joint axis is the manifest axis times open_sign.
 Masses: the manifest's numeric `mass` (kg, owner-estimated ranges, docs/decisions.md 2026-12-22); a part without one falls back to
 volume of the slab x density (wood 600, glass 2500, steel 7850 kg/m3).
+Exact low floor: `floor_boxes` (from the manifest's `floor_exact`, tools/05b_boxes.py) are emitted as named world geoms
+floor_exact_<k>; a hinge or slide part whose slab would sweep through one over its travel has its slab bottom lifted to 3 mm above
+it (an undercut; house doors sit 2 mm above z = 0, so a 16 mm wet-room floor would otherwise stop them).
 Starting state: each joint's manifest `initial_value` (degrees / metres, clamped to the model range) is written as a custom numeric
 `initial:<joint>` (radians / metres). Loaders set qpos from it at reset (sim/scene.py); the MJCF pose itself stays closed = 0."""
 import json, math, yaml
@@ -59,6 +62,42 @@ for c, h in dv["static_boxes"]:
     if _hit(c, h): nsw += 1; continue
     L.append(f'    <geom type="box" pos="{vec(c)}" size="{vec(h)}" rgba="0.5 0.5 0.55 1" group="3"/>')
 
+FB = dv.get("floor_boxes") or []                      # exact low floor surfaces from the visual mesh (manifest `floor_exact`, decision 31)
+if FB: L.append("    <!-- exact low floor (wet-room floors, balcony sill, door-frame bases): visual-mesh heights, manifest floor_exact -->")
+nfb_hit = 0
+for k, (c, h) in enumerate(FB):                       # named floor_exact_<k>: tools that ask "is this the floor?" match the floor* prefix
+    if _hit(c, h): nfb_hit += 1                       # kept: the slider gets an undercut instead (reported below)
+    L.append(f'    <geom name="floor_exact_{k}" type="box" pos="{vec(c)}" size="{vec(h)}" rgba="0.55 0.62 0.5 1" group="3"/>')
+FBR = [(c[0] - h[0], c[1] - h[1], c[0] + h[0], c[1] + h[1], c[2] + h[2]) for c, h in FB]
+
+def _overlap(poly, r):        # convex polygon (k, 2) vs axis-aligned rectangle (x0, y0, x1, y1, top): separating-axis test, 1 mm tolerance
+    R = [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
+    axes = [(1, 0), (0, 1)] + [(poly[(k + 1) % len(poly)][1] - poly[k][1], poly[k][0] - poly[(k + 1) % len(poly)][0]) for k in range(len(poly))]
+    for a in axes:
+        nn = math.hypot(*a) or 1.0; a = (a[0] / nn, a[1] / nn)
+        pa = [x * a[0] + y * a[1] for x, y in poly]; ra = [x * a[0] + y * a[1] for x, y in R]
+        if max(pa) <= min(ra) + 0.001 or max(ra) <= min(pa) + 0.001: return False
+    return True
+
+def floor_under_travel(sc, sh, piv, jtype, ax, hi, n_s=61):
+    """Highest exact-floor top under a part's slab over its whole travel (vertical-axis hinges and horizontal slides)."""
+    best = 0.0
+    if not FBR or (jtype == "hinge" and abs(ax[2]) < 0.99): return best
+    rel = [(sc[0] - piv[0] + sx * sh[0], sc[1] - piv[1] + sy * sh[1]) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    lo_z = sc[2] - sh[2]
+    for k in range(n_s):
+        t = hi * k / (n_s - 1)
+        if jtype == "hinge":
+            a = t * (1 if ax[2] > 0 else -1); ca, sa = math.cos(a), math.sin(a)
+            poly = [(piv[0] + ca * x - sa * y, piv[1] + sa * x + ca * y) for x, y in rel]
+        else:
+            poly = [(piv[0] + x + ax[0] * t, piv[1] + y + ax[1] * t) for x, y in rel]
+        for r in FBR:
+            if r[4] > best and r[4] < lo_z + 0.05 and _overlap(poly, r): best = r[4]
+    return best
+UNDERCUT = 0.003                                      # clearance kept between a raised floor and a part sweeping over it
+undercut = []
+
 for e in man.get("extra_collision") or []:          # owner-added static collision (e.g. a missing window pane), manifest `extra_collision`
     L.append(f'    <geom name="{e["name"]}" type="box" pos="{vec(e["pos"])}" size="{vec(e["size"])}" rgba="0.6 0.8 0.9 0.3" group="3"/>')
 
@@ -108,7 +147,15 @@ for p in man["parts"]:
     if d is None or n in dropped: skipped.append(n); continue
     if "slab" not in d: skipped.append(n); continue
     piv = p["pivot"]; dens = DENS.get(p.get("material", "wood"), 600.0)
-    sc, sh = d["slab"]; vol = 8 * sh[0] * sh[1] * sh[2]
+    sc, sh = d["slab"]
+    if p["kind"] in ("hinge", "slide") and p.get("axis"):   # undercut: lift the slab bottom clear of any exact floor it sweeps over
+        _ax = [a * (p.get("open_sign") or 1) for a in p["axis"]]
+        _hi = math.radians(p["range"][1]) if p["kind"] == "hinge" else (round(0.8 * (d["measured_depth_m"] - SLAB_T - 0.004), 3) if d.get("measured_depth_m") else p["range"][1])
+        _fl = floor_under_travel(sc, sh, piv, p["kind"], _ax, _hi)
+        if _fl and sc[2] - sh[2] < _fl + UNDERCUT:
+            z0, z1 = _fl + UNDERCUT, sc[2] + sh[2]; undercut.append((n, round((z0 - (sc[2] - sh[2])) * 1000, 1)))
+            sc = [sc[0], sc[1], (z0 + z1) / 2]; sh = [sh[0], sh[1], (z1 - z0) / 2]; d["slab"] = [sc, sh]
+    vol = 8 * sh[0] * sh[1] * sh[2]
     mass = float(p["mass"]) if isinstance(p.get("mass"), (int, float)) else max(vol * dens, 0.05)
     I = [mass / 12 * ((2 * sh[1]) ** 2 + (2 * sh[2]) ** 2), mass / 12 * ((2 * sh[0]) ** 2 + (2 * sh[2]) ** 2), mass / 12 * ((2 * sh[0]) ** 2 + (2 * sh[1]) ** 2)]
     rel = [sc[i] - piv[i] for i in range(3)]
@@ -191,6 +238,7 @@ A += ['  </actuator>', '</mujoco>']
 print(f"contact exclusions between adjacent cabinet fronts: {nexcl}")
 print(f"parts left out of the MJCF because their front overlapped a better-scored one: {dropped}")
 print(f"static boxes removed from the balcony slider path: {nsw}")
+print(f"exact floor boxes: {len(FB)} ({nfb_hit} under the slider path); parts lifted clear of a raised floor (mm): {undercut}")
 print(f"handle boxes dropped (overlapped a neighbouring part): {nh}")
 print(f"slab overlaps resolved: {ncut}; cell walls kept {nwall}, dropped {ndrop} (they ran into another part's front)")
 print(f"starting state: {sum(1 for _, v in initial if v > 0)} of {len(initial)} joints start open (custom numerics initial:<joint>)")

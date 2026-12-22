@@ -1,4 +1,18 @@
-# Test page (Step 1d)
+# Apartment viewer
+
+`index.html` has two scenes:
+- `?scene=robot` (default, SPEC_NAV Phase 2): Berkeley Humanoid Lite in the apartment (`model/scene_bhl_apartment.xml`), doors in their
+  starting state (`initial:*` numerics). Drive with W/S, A/D, Q/E (Space stop, R reset), or the Sticks button. F or the Follow
+  button toggles the follow camera (behind the robot, dollhouse cut at `dollhouse.followClipY`). `?physics=remote` drives the
+  Python server instead (`sim/README.md`).
+- `?scene=test` (Step 1d): the door test page below. All parts start closed.
+
+```
+CHROME_PATH=<chrome> BASE_URL=http://localhost:4173/ node tests/apartment_robot.mjs local|remote   # real browser: drive + follow camera
+node tests/tour_headless.mjs [NAME ...]    # room tours in Node with the JS Walker + WASM (routes from tools/tour_walk.py --export-routes)
+```
+
+## Test page (Step 1d): `?scene=test`
 
 Static three.js + MuJoCo WASM page: press and hold a door, cupboard door or drawer to open it, release to stop, press again for the other direction.
 

@@ -15,7 +15,8 @@ into connected regions (8-connected, regions under 25 cm2 dropped as edge sliver
 import json, sys
 from pathlib import Path
 import numpy as np
-import trimesh
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from floor_raster import floor_triangles, height_map
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull
@@ -33,31 +34,11 @@ if CACHE.exists() and "--rescan" not in sys.argv and CACHE.stat().st_mtime > GLB
     hm = np.load(CACHE)["hm"]; print("height map from cache", CACHE.relative_to(ROOT), "(--rescan to rebuild)")
 else:
     hm = None
-mesh = trimesh.load(GLB).to_geometry() if hm is None else None
 fl_c, fl_h = man_frame["floor"]
 x0, y0 = fl_c[0] - fl_h[0], fl_c[1] - fl_h[1]
 W, H = int(round(2 * fl_h[0] / RES)), int(round(2 * fl_h[1] / RES))
 if hm is None:
-    hm = np.full((H, W), np.nan)
-    V = mesh.vertices
-    P = np.stack([V[:, 0] - X0, Z0 - V[:, 2], V[:, 1]], 1)            # glTF Y-up -> MuJoCo Z-up (manifest frame)
-    T = P[mesh.faces]
-    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a2 = np.linalg.norm(n, axis=1)
-    keep = (n[:, 2] / (a2 + 1e-12) > 0.95) & (np.abs(T[:, :, 2].mean(1)) < 0.25) & (np.ptp(T[:, :, 2], 1) < 0.003)
-    T = T[keep]
-    for t in T:                                                        # max-height rasterisation, cell centres
-        i0, i1 = max(int((t[:, 0].min() - x0) / RES), 0), min(int((t[:, 0].max() - x0) / RES) + 1, W)
-        j0, j1 = max(int((t[:, 1].min() - y0) / RES), 0), min(int((t[:, 1].max() - y0) / RES) + 1, H)
-        if i1 <= i0 or j1 <= j0: continue
-        gx, gy = np.meshgrid(x0 + (np.arange(i0, i1) + .5) * RES, y0 + (np.arange(j0, j1) + .5) * RES)
-        a, b, c = t[:, :2]; v0, v1 = c - a, b - a; px, py = gx - a[0], gy - a[1]
-        d00, d01, d11 = v0 @ v0, v0 @ v1, v1 @ v1; den = d00 * d11 - d01 * d01
-        if abs(den) < 1e-14: continue
-        d20, d21 = px * v0[0] + py * v0[1], px * v1[0] + py * v1[1]
-        u = (d11 * d20 - d01 * d21) / den; v = (d00 * d21 - d01 * d20) / den
-        ins = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
-        z = float(t[:, 2].mean()); sub = hm[j0:j1, i0:i1]; cur = sub[ins]
-        sub[ins] = np.where(np.isnan(cur) | (cur < z), z, cur)
+    hm = height_map(floor_triangles(GLB, X0, Z0), x0, y0, W, H, RES)
 
 blocked = np.zeros((H, W), bool)                                   # any scene geom (doors at their starting state) rising above 0.15 m
 sys.path.insert(0, str(ROOT))
@@ -82,11 +63,11 @@ for g in range(mm.ngeom):
         inside &= (bx - ax) * (gy - ay) - (by - ay) * (gx - ax) >= -RES * 0.71 * np.hypot(bx - ax, by - ay)
     blocked[j0:j1, i0:i1] |= inside
 coll = np.zeros((H, W))                                            # collision height of low boxes (what the robot actually steps on)
-for c, h in man_frame["static_boxes"]:
+for c, h in man_frame["static_boxes"] + man_frame.get("floor_boxes", []):
     top = c[2] + h[2]
     if c[2] - h[2] > 0.01 or top > 0.15: continue
-    i0, i1 = max(int((c[0] - h[0] - x0) / RES), 0), min(int(np.ceil((c[0] + h[0] - x0) / RES)), W)
-    j0, j1 = max(int((c[1] - h[1] - y0) / RES), 0), min(int(np.ceil((c[1] + h[1] - y0) / RES)), H)
+    i0, i1 = max(int(np.ceil((c[0] - h[0] - x0) / RES - 0.5 - 1e-6)), 0), min(int(np.floor((c[0] + h[0] - x0) / RES - 0.5 + 1e-6)) + 1, W)   # cells whose
+    j0, j1 = max(int(np.ceil((c[1] - h[1] - y0) / RES - 0.5 - 1e-6)), 0), min(int(np.floor((c[1] + h[1] - y0) / RES - 0.5 + 1e-6)) + 1, H)   # centre is inside
     coll[j0:j1, i0:i1] = np.maximum(coll[j0:j1, i0:i1], top)
 
 walk = ~blocked & ~np.isnan(hm)

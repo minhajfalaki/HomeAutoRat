@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <link rel="icon" href="data:," />
-  <title>Apartment sim: door and drawer test</title>
+  <title>Apartment sim: Berkeley Humanoid Lite</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e23; color: #e9edf2;
       font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -36,13 +36,30 @@
     #loading .bar { width: min(320px, 70vw); height: 6px; background: rgba(255,255,255,.14); border-radius: 3px; overflow: hidden; }
     #loading .bar i { display: block; height: 100%; width: 0; background: #ffb13b; transition: width .15s; }
     #err { color: #ff8b8b; max-width: 80vw; text-align: center; }
+    /* robot scene (default): robot HUD, Follow / Sticks / Reset, sticks; the door page (?scene=test) keeps its own HUD and Close all */
+    .robot-only { display: none; } body.robot .robot-only { display: block; } body.robot button.robot-only { display: inline-block; }
+    body.robot .test-only { display: none !important; }
+    #hud .rstate { font-weight: 650; } #hud .rstate.fallen { color: #ff8b6b; } #hud .rline { font-variant-numeric: tabular-nums; }
+    #hud .keys { opacity: .65; font-size: 12px; margin-top: 4px; }
+    button.off { background: #4a505b; }
+    .stick { position: fixed; bottom: calc(24px + env(safe-area-inset-bottom)); width: 140px; height: 140px; border-radius: 50%; display: none !important;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); touch-action: none; z-index: 2; }
+    .stick i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255,255,255,.35); }
+    .stick span { position: absolute; left: 0; right: 0; bottom: -20px; text-align: center; font-size: 11px; opacity: .7; }
+    #stickL { left: 24px; } #stickR { right: 24px; } body.robot.touch .stick, body.robot.sticks .stick { display: block !important; }
+    #attr { position: fixed; left: 12px; bottom: 8px; font-size: 11px; opacity: .55; pointer-events: none; }
   </style>
 </head>
 <body oncontextmenu="return false">
   <canvas id="view"></canvas>
-  <div id="hud" class="panel idle"><div class="name">Press and hold a door or drawer</div>
-    <div class="val"></div><div class="bar"><i></i></div><div class="state"></div><div id="simstat" class="hint"></div></div>
-  <div id="side" class="panel"><label>Physics source <select id="source"><option value="local">Local (WASM)</option><option value="remote">Remote (Python)</option></select></label><span id="fps">-- fps</span><button id="closeAll" type="button">Close all</button></div>
+  <div id="hud" class="panel idle"><div class="name test-only">Press and hold a door or drawer</div>
+    <div class="val test-only"></div><div class="bar test-only"><i></i></div><div class="state test-only"></div>
+    <div class="robot-only"><div class="rstate" id="rst">starting…</div><div class="rline" id="rcmd"></div><div class="rline" id="rpos"></div>
+      <div class="keys">W/S forward/back · A/D sideways · Q/E turn · Space stop · R reset · F follow · hold keys</div></div>
+    <div id="simstat" class="hint"></div></div>
+  <div id="side" class="panel"><label>Physics source <select id="source"><option value="local">Local (WASM)</option><option value="remote">Remote (Python)</option></select></label><span id="fps">-- fps</span><button id="closeAll" type="button" class="test-only">Close all</button><button id="follow" type="button" class="robot-only">Follow</button><button id="sticks" type="button" class="robot-only off">Sticks</button><button id="reset" type="button" class="robot-only">Reset</button></div>
+  <div id="stickL" class="stick"><i></i><span>move</span></div><div id="stickR" class="stick"><i></i><span>turn</span></div>
+  <div id="attr" class="robot-only">Robot: Berkeley Humanoid Lite (HybridRobotics), CC BY-SA 4.0 · policy: MIT · MuJoCo WASM + onnxruntime-web</div>
   <div id="loading"><div id="loadmsg">Loading apartment…</div><div class="bar"><i></i></div><div id="err"></div></div>
   <script type="module" src="./src/main.js"></script>
 </body>

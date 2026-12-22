@@ -2,7 +2,7 @@
 //   CHROME_PATH=<chrome executable>  BASE_URL=http://localhost:4173/  node tests/interaction.mjs <part> [<part> ...]
 import { chromium } from 'playwright-core';
 const exe = process.env.CHROME_PATH;
-const URL_ = process.env.BASE_URL || 'http://localhost:4173/';
+const URL_ = (process.env.BASE_URL || 'http://localhost:4173/') + '?scene=test';
 const b = await chromium.launch({ executablePath: exe, headless: false, args: ['--ignore-gpu-blocklist'] });
 const pg = await b.newPage({ viewport: { width: 1280, height: 800 } });
 pg.on('pageerror', e => console.log('[pageerror]', e.message));

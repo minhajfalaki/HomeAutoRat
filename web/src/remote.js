@@ -1,7 +1,8 @@
 // Remote physics source: a Python MuJoCo server (sim/server.py) steps the scene; this page only applies the poses it streams.
 // Exposes the same interface as sim.js (parts, byName, bodyPose, q, frac, setCtrl, spawn, timestep) so scene/interact/hud are unchanged.
-// Protocol: first text message {type:'hello', bodies, parts, spawn, ...}; then binary Float32 frames
-//   [simTime, 7 floats per body (x y z qw qx qy qz), one qpos per part]. Commands go back as JSON.
+// Protocol: first text message {type:'hello', bodies, parts, spawn, robot, ...}; then binary Float32 frames
+//   [simTime, 7 floats per body (x y z qw qx qy qz), one qpos per part]; with a robot also text {type:'state', ...} (~5 Hz).
+// Commands go back as JSON (walk / stop / reset / set_part).
 
 export function connectRemote(url, onStatus = () => {}) {
   return new Promise((resolve) => {
@@ -17,6 +18,7 @@ export function connectRemote(url, onStatus = () => {}) {
       ws.onmessage = (ev) => {
         if (typeof ev.data === 'string') {
           const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') { if (sim) sim.robotState = msg; return; }
           if (msg.type !== 'hello') return;
           if (!sim) sim = build(msg, ws, stat);
           else sim._rebind(ws);
@@ -53,6 +55,7 @@ function build(hello, ws0, stat) {
 
   const sim = {
     parts, byName, spawn: hello.spawn, timestep: hello.timestep, remote: true, url: stat.url,
+    robot: hello.robot ?? null, robotState: null,
     get status() { return stat.state; },
     time: () => simTime,
     get frames() { return frames; },
@@ -65,6 +68,11 @@ function build(hello, ws0, stat) {
       return [src[o], src[o + 1], src[o + 2], src[o + 3], src[o + 4], src[o + 5], src[o + 6]];
     },
     endSetup() { rest = false; },
+    /** current world pose of any streamed body by name (MuJoCo frame), or null before the first frame */
+    poseByName(name) {
+      const i = bodyIndex.get(name); if (i === undefined || !cur) return null; const o = 1 + 7 * i;
+      return [cur[o], cur[o + 1], cur[o + 2], cur[o + 3], cur[o + 4], cur[o + 5], cur[o + 6]];
+    },
     settled: () => true,       // the page never steps in remote mode
     step() {}, forward() {}, ncon: () => 0,
     send,                      // walk / goal / stop / reset commands

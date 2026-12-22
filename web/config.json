@@ -18,7 +18,8 @@
   "sunIntensity": 1.2,
   "dollhouse": {
     "clipY": 2.5,
-    "whenCameraAbove": 2.8
+    "whenCameraAbove": 2.8,
+    "followClipY": 1.3
   },
   "physicsTimestep": 0.004,
   "maxPixelRatioTouch": 1.5

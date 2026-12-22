@@ -2,7 +2,7 @@
 //   CHROME_PATH=<chrome executable>  BASE_URL=http://localhost:4173/  node tests/frames.mjs
 import { chromium } from 'playwright-core';
 const exe = process.env.CHROME_PATH;
-const URL_ = process.env.BASE_URL || 'http://localhost:4173/';
+const URL_ = (process.env.BASE_URL || 'http://localhost:4173/') + '?scene=test';
 const b = await chromium.launch({ executablePath: exe, headless: false, args: ['--ignore-gpu-blocklist'] });
 const pg = await b.newPage({ viewport: { width: 800, height: 600 } });
 await pg.goto(URL_); await pg.waitForFunction(() => window.__apt, null, { timeout: 120000 });
