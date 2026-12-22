@@ -3,7 +3,10 @@ model/apartment_test_actuators.xml, model/scene_test.xml (includes both).
 python tools/06_build_mjcf.py
 Units: metres, radians (ranges in the manifest are degrees). Z-up, origin as in the manifest `frame`.
 Positive joint value = opening for every part: the joint axis is the manifest axis times open_sign.
-Masses are placeholders: volume of the slab x density (wood 600, glass 2500, steel 7850 kg/m3)."""
+Masses: the manifest's numeric `mass` (kg, owner-estimated ranges, docs/decisions.md 2026-12-22); a part without one falls back to
+volume of the slab x density (wood 600, glass 2500, steel 7850 kg/m3).
+Starting state: each joint's manifest `initial_value` (degrees / metres, clamped to the model range) is written as a custom numeric
+`initial:<joint>` (radians / metres). Loaders set qpos from it at reset (sim/scene.py); the MJCF pose itself stays closed = 0."""
 import json, math, yaml
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; M = ROOT / "model"
@@ -95,14 +98,15 @@ for n in list(HB):
     if any(all(min(hi[k], b[1][k]) - max(lo[k], b[0][k]) > 0.0005 for k in range(3)) for b in others(n)): dv["parts"][n].pop("handle"); HB.pop(n); nh += 1
 ACT_WN = 25.0                                  # test actuator bandwidth, rad/s
 ACT_AMAX = {"hinge": 40.0, "slide": 15.0}       # force cap = effective inertia x this acceleration (rad/s^2, m/s^2): forcelimited, so holding at a stop never builds up
-joints = []; excl = []; n_parts = 0; skipped = []
+joints = []; excl = []; n_parts = 0; skipped = []; initial = []
 for p in man["parts"]:
     n = p["name"]; d = dv["parts"].get(n)
     if p["kind"] == "fixed" and n != "main_door" and not n.startswith("balcony_slider_b"): continue
     if d is None or n in dropped: skipped.append(n); continue
     if "slab" not in d: skipped.append(n); continue
     piv = p["pivot"]; dens = DENS.get(p.get("material", "wood"), 600.0)
-    sc, sh = d["slab"]; vol = 8 * sh[0] * sh[1] * sh[2]; mass = max(vol * dens, 0.05)
+    sc, sh = d["slab"]; vol = 8 * sh[0] * sh[1] * sh[2]
+    mass = float(p["mass"]) if isinstance(p.get("mass"), (int, float)) else max(vol * dens, 0.05)
     I = [mass / 12 * ((2 * sh[1]) ** 2 + (2 * sh[2]) ** 2), mass / 12 * ((2 * sh[0]) ** 2 + (2 * sh[2]) ** 2), mass / 12 * ((2 * sh[0]) ** 2 + (2 * sh[1]) ** 2)]
     rel = [sc[i] - piv[i] for i in range(3)]
     L.append(f'    <body name="{n}" pos="{vec(piv)}">')
@@ -124,6 +128,9 @@ for p in man["parts"]:
             Ieff = mass + p["armature"]
         kp_ = Ieff * ACT_WN ** 2; kv_ = 2 * Ieff * ACT_WN
         joints.append((n, jtype, hi, kp_, kv_, max(Ieff * ACT_AMAX[jtype], 10.0)))
+        iv = p.get("initial_value") or 0.0
+        iv = math.radians(iv) if jtype == "hinge" else float(iv)
+        initial.append((n, min(max(iv, 0.0), hi)))
     L.append(f'      <inertial pos="{vec(rel)}" mass="{mass:.6g}" diaginertia="{vecg(I)}"/>')
     col = {"wood": "0.7 0.5 0.3 1", "glass": "0.6 0.8 0.9 0.5", "steel": "0.75 0.75 0.78 1"}.get(p.get("material", "wood"), "0.7 0.5 0.3 1")
     L.append("      " + box("", sc, sh, col, piv))
@@ -165,6 +172,10 @@ for i, a in enumerate(slab_ids):
 if any(p["name"] == "balcony_slider_a" for p in man["parts"]) and any(p["name"] == "balcony_slider_b" for p in man["parts"]):
     L.append('    <exclude body1="balcony_slider_a" body2="balcony_slider_b"/>')
 L.append("  </contact>")
+L.append("  <custom>")
+for n, v in initial:
+    L.append(f'    <numeric name="initial:{n}" data="{f(v)}"/>')
+L.append("  </custom>")
 L.append("</mujoco>")
 (M / "apartment.xml").write_text("\n".join(L) + "\n", encoding="utf-8")
 
@@ -179,4 +190,5 @@ print(f"parts left out of the MJCF because their front overlapped a better-score
 print(f"static boxes removed from the balcony slider path: {nsw}")
 print(f"handle boxes dropped (overlapped a neighbouring part): {nh}")
 print(f"slab overlaps resolved: {ncut}; cell walls kept {nwall}, dropped {ndrop} (they ran into another part's front)")
+print(f"starting state: {sum(1 for _, v in initial if v > 0)} of {len(initial)} joints start open (custom numerics initial:<joint>)")
 print(f"wrote apartment.xml: {n_parts} bodies, {len(joints)} joints, {len(dv['static_boxes'])} static boxes; skipped {skipped}")

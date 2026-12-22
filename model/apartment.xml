@@ -4605,55 +4605,55 @@
     <geom type="box" pos="7.63 10.627 2.38" size="0.28 0.14 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <body name="door_01" pos="1.7852 6.0458 0">
       <joint name="door_01" type="hinge" axis="0 0 1" limited="true" range="0 1.5708" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.3121 1.0395" mass="30.0167" diaginertia="11.726 10.7739 0.959765"/>
+      <inertial pos="0 0.3121 1.0395" mass="15.6" diaginertia="6.09414 5.59929 0.4988"/>
       <geom type="box" pos="0 0.3121 1.0395" size="0.0195 0.3091 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0012 0.4915 1.0201" size="0.0697 0.0663 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_01_handle" pos="0.001 0.511 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_02" pos="3.0987 7.5011 0">
       <joint name="door_02" type="hinge" axis="0 0 -1" limited="true" range="0 0.8295" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.4 0 1.0395" mass="38.543" diaginertia="13.8342 15.8532 2.02877"/>
+      <inertial pos="-0.4 0 1.0395" mass="20" diaginertia="7.17858 8.22624 1.05273"/>
       <geom type="box" pos="-0.4 0 1.0395" size="0.3969 0.0195 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.6314 0.0014 1.0201" size="0.0628 0.0732 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_02_handle" pos="-0.6527 0.0045 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_03" pos="3.0987 5.877 0">
       <joint name="door_03" type="hinge" axis="0 0 1" limited="true" range="0 1.4826" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.4 0 1.0395" mass="38.543" diaginertia="13.8342 15.8532 2.02877"/>
+      <inertial pos="-0.4 0 1.0395" mass="20" diaginertia="7.17858 8.22624 1.05273"/>
       <geom type="box" pos="-0.4 0 1.0395" size="0.3969 0.0195 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.6321 -0.0015 1.0201" size="0.0628 0.0732 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_03_handle" pos="-0.6548 0.0038 1.0244" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_04" pos="6.4562 5.7395 0">
       <joint name="door_04" type="hinge" axis="0 0 1" limited="true" range="0 1.2178" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.3999 1.0395" mass="38.543" diaginertia="15.8532 13.8342 2.02877"/>
+      <inertial pos="0 -0.3999 1.0395" mass="20" diaginertia="8.22624 7.17858 1.05273"/>
       <geom type="box" pos="0 -0.3999 1.0395" size="0.0195 0.3969 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0006 -0.63 1.0201" size="0.0697 0.0628 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_04_handle" pos="0.0005 -0.651 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_05" pos="7.4471 7.8395 0">
       <joint name="door_05" type="hinge" axis="0 0 -1" limited="true" range="0 1.2884" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.3501 1.0395" mass="33.7069" diaginertia="13.4477 12.0984 1.35792"/>
+      <inertial pos="0 0.3501 1.0395" mass="17.5" diaginertia="6.98183 6.28125 0.705009"/>
       <geom type="box" pos="0 0.3501 1.0395" size="0.0195 0.3471 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0001 0.5528 1.0201" size="0.0697 0.0628 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_05_handle" pos="0 0.5705 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_06" pos="7.8487 5.877 0">
       <joint name="door_06" type="hinge" axis="0 0 1" limited="true" range="0 1.5355" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.35 0 1.0395" mass="33.7069" diaginertia="12.0984 13.4477 1.35792"/>
+      <inertial pos="0.35 0 1.0395" mass="17.5" diaginertia="6.28125 6.98183 0.705009"/>
       <geom type="box" pos="0.35 0 1.0395" size="0.3471 0.0195 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.5536 -0.0013 1.0201" size="0.0628 0.0732 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="door_06_handle" pos="0.5676 -0.0088 1.0266" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="main_door" pos="3.4487 10.9143 0">
-      <inertial pos="0.4748 0 1.0396" mass="45.116" diaginertia="16.1964 19.5384 3.35308"/>
+      <inertial pos="0.4748 0 1.0396" mass="23.7" diaginertia="8.50816 10.2638 1.76141"/>
       <geom type="box" pos="0.4748 0 1.0396" size="0.4718 0.0192 1.0376" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.7522 0.0002 1.0201" size="0.0697 0.0732 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="main_door_handle" pos="0.7735 0 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="balcony_slider_a" pos="4.13 2.1315 0">
       <joint name="balcony_slider_a" type="slide" axis="1 0 0" limited="true" range="0 1.309" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.0222 1.175" mass="315.409" diaginertia="135.359 190.43 55.1487"/>
+      <inertial pos="0 0.0222 1.175" mass="25" diaginertia="10.7288 15.0939 4.37121"/>
       <geom type="box" pos="0 0.0222 1.175" size="0.724 0.0192 1.1345" rgba="0.6 0.8 0.9 0.5" group="3"/>
     </body>
     <body name="balcony_slider_b" pos="5.6067 2.0755 0">
@@ -4662,87 +4662,87 @@
     </body>
     <body name="master_bedroom_door_02" pos="8.9833 3.0199 0.075">
       <joint name="master_bedroom_door_02" type="hinge" axis="0 0 -1" limited="true" range="0 1.7473" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1674 0.3827" mass="2.0984" diaginertia="0.119745 0.100851 0.018962"/>
+      <inertial pos="0.01 -0.1674 0.3827" mass="2.7" diaginertia="0.154075 0.129765 0.0243983"/>
       <geom type="box" pos="0.01 -0.1674 0.3827" size="0.007 0.1645 0.3797" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="master_bedroom_door_03" pos="8.9833 3.0199 0.8004">
       <joint name="master_bedroom_door_03" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1674 0.6428" mass="3.33207" diaginertia="0.433712 0.403711 0.03011"/>
+      <inertial pos="0.01 -0.1674 0.6428" mass="4.2" diaginertia="0.546684 0.508868 0.0379529"/>
       <geom type="box" pos="0.01 -0.1674 0.6428" size="0.007 0.1645 0.6029" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0209 -0.3069 0.7463" size="0.007 0.007 0.0209" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_03_handle" pos="-0.0104 -0.3104 0.7324" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_04" pos="8.9833 2.3364 0.075">
       <joint name="master_bedroom_door_04" type="hinge" axis="0 0 1" limited="true" range="0 1.812" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1709 0.3827" mass="2.14305" diaginertia="0.123124 0.102997 0.0201968"/>
+      <inertial pos="0.01 0.1709 0.3827" mass="2.7" diaginertia="0.155122 0.129765 0.0254457"/>
       <geom type="box" pos="0.01 0.1709 0.3827" size="0.007 0.168 0.3797" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="master_bedroom_door_05" pos="8.9833 2.3364 0.8004">
       <joint name="master_bedroom_door_05" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1709 0.6428" mass="3.40297" diaginertia="0.44426 0.4123 0.0320707"/>
+      <inertial pos="0.01 0.1709 0.6428" mass="4.3" diaginertia="0.561368 0.520984 0.0405246"/>
       <geom type="box" pos="0.01 0.1709 0.6428" size="0.007 0.168 0.6029" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0209 0.3103 0.7463" size="0.007 0.004 0.0209" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_05_handle" pos="-0.0104 0.3104 0.7324" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_06" pos="8.9833 5.727 2.055">
       <joint name="master_bedroom_door_06" type="hinge" axis="0 0 -1" limited="true" range="0 1.4669" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1813 0.3" mass="1.7763" diaginertia="0.0709885 0.0522575 0.0187891"/>
+      <inertial pos="0.01 -0.1813 0.3" mass="2.2" diaginertia="0.0879215 0.0647225 0.0232709"/>
       <geom type="box" pos="0.01 -0.1813 0.3" size="0.007 0.178 0.297" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0139 -0.3252 0.0637" size="0.007 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_06_handle" pos="-0.0104 -0.3252 0.0636" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_07" pos="8.9833 5.002 2.055">
       <joint name="master_bedroom_door_07" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1813 0.3" mass="1.78129" diaginertia="0.0712938 0.0524043 0.0189477"/>
+      <inertial pos="0.01 0.1813 0.3" mass="2.2" diaginertia="0.0880522 0.0647225 0.0234016"/>
       <geom type="box" pos="0.01 0.1813 0.3" size="0.007 0.1785 0.297" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0144 0.3231 0.0637" size="0.0075 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_07_handle" pos="-0.0104 0.3231 0.0636" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_08" pos="9.1298 4.957 2.09">
       <joint name="master_bedroom_door_08" type="hinge" axis="0 0 -1" limited="true" range="0 1.359" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.2325 0.2825" mass="2.15528" diaginertia="0.0939634 0.0561589 0.0378749"/>
+      <inertial pos="0.01 -0.2325 0.2825" mass="2.6" diaginertia="0.113352 0.0677467 0.04569"/>
       <geom type="box" pos="0.01 -0.2325 0.2825" size="0.007 0.2295 0.2795" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0174 -0.4305 0.067" size="0.0105 0.0139 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_08_handle" pos="-0.0139 -0.4305 0.067" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_09" pos="9.1298 3.062 2.09">
       <joint name="master_bedroom_door_09" type="hinge" axis="0 0 1" limited="true" range="0 1.5748" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.7125 0.2825" mass="6.66306" diaginertia="1.29155 0.173615 1.11815"/>
+      <inertial pos="0.01 0.7125 0.2825" mass="5" diaginertia="0.969184 0.130282 0.839065"/>
       <geom type="box" pos="0.01 0.7125 0.2825" size="0.007 0.7095 0.2795" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0169 0.474 0.067" size="0.011 0.0488 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_09_handle" pos="-0.0139 0.5124 0.067" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_10" pos="8.9833 3.062 2.055">
       <joint name="master_bedroom_door_10" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1875 0.3" mass="1.84116" diaginertia="0.0750269 0.0541658 0.0209213"/>
+      <inertial pos="0.01 -0.1875 0.3" mass="2.2" diaginertia="0.0896495 0.0647225 0.0249988"/>
       <geom type="box" pos="0.01 -0.1875 0.3" size="0.007 0.1845 0.297" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0139 -0.349 0.0637" size="0.007 0.007 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_10_handle" pos="-0.0104 -0.349 0.0636" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="master_bedroom_door_11" pos="8.9833 2.297 2.055">
       <joint name="master_bedroom_door_11" type="hinge" axis="0 0 1" limited="true" range="0 1.6179" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.19 0.3" mass="1.86611" diaginertia="0.0766212 0.0548997 0.0217825"/>
+      <inertial pos="0.01 0.19 0.3" mass="2.3" diaginertia="0.0944365 0.0676645 0.0268471"/>
       <geom type="box" pos="0.01 0.19 0.3" size="0.007 0.187 0.297" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0139 0.3497 0.0637" size="0.007 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="master_bedroom_door_11_handle" pos="-0.0104 0.3515 0.0636" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_01" pos="7.4231 9.3647 0.1017">
       <joint name="kitchen_door_01" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1911 -0.01 0.3734" mass="2.33974" diaginertia="0.107039 0.134567 0.0276035"/>
+      <inertial pos="0.1911 -0.01 0.3734" mass="2.9" diaginertia="0.13267 0.166789 0.0342132"/>
       <geom type="box" pos="0.1911 -0.01 0.3734" size="0.188 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.3325 0.0179 0.657" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_01_handle" pos="0.3325 0.0184 0.6568" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_02" pos="8.1902 9.3647 0.1017">
       <joint name="kitchen_door_02" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1909 -0.01 0.3734" mass="2.33974" diaginertia="0.107039 0.134567 0.0276035"/>
+      <inertial pos="-0.1909 -0.01 0.3734" mass="2.9" diaginertia="0.13267 0.166789 0.0342132"/>
       <geom type="box" pos="-0.1909 -0.01 0.3734" size="0.188 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.3323 0.0179 0.657" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_02_handle" pos="-0.3323 0.0184 0.6569" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_drawer_01" pos="8.4393 9.3647 0.1951">
       <joint name="kitchen_drawer_01" type="slide" axis="0 1 0" limited="true" range="0 0.366" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 -0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 -0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0001 0.0179 0.0706" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_01_handle" pos="-0.0001 0.0184 0.0707" size="0.012" rgba="1 0.9 0 1"/>
@@ -4753,7 +4753,7 @@
     </body>
     <body name="kitchen_drawer_02" pos="8.4393 9.3647 0.3818">
       <joint name="kitchen_drawer_02" type="slide" axis="0 1 0" limited="true" range="0 0.366" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.01 -0.0001" mass="0.725851" diaginertia="0.00192404 0.0161991 0.0142988"/>
+      <inertial pos="0 -0.01 -0.0001" mass="2" diaginertia="0.00530147 0.0446348 0.0393987"/>
       <geom type="box" pos="0 -0.01 -0.0001" size="0.243 0.007 0.0889" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0001 0.0179 0.0707" size="0.0155 0.0051 0.0141" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_02_handle" pos="-0.0001 0.0184 0.0707" size="0.012" rgba="1 0.9 0 1"/>
@@ -4764,7 +4764,7 @@
     </body>
     <body name="kitchen_drawer_03" pos="8.4393 9.3647 0.5685">
       <joint name="kitchen_drawer_03" type="slide" axis="0 1 0" limited="true" range="0 0.366" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 -0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 -0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0001 0.0179 0.0707" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_03_handle" pos="-0.0001 0.0184 0.0709" size="0.012" rgba="1 0.9 0 1"/>
@@ -4775,7 +4775,7 @@
     </body>
     <body name="kitchen_drawer_04" pos="8.4393 9.3647 0.7552">
       <joint name="kitchen_drawer_04" type="slide" axis="0 1 0" limited="true" range="0 0.366" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 -0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 -0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0001 0.0179 0.0707" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_04_handle" pos="-0.0001 0.0184 0.0708" size="0.012" rgba="1 0.9 0 1"/>
@@ -4786,52 +4786,52 @@
     </body>
     <body name="kitchen_door_03" pos="8.6883 9.3647 0.1017">
       <joint name="kitchen_door_03" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.2184 -0.01 0.3734" mass="2.68199" diaginertia="0.122697 0.16417 0.0415613"/>
+      <inertial pos="0.2184 -0.01 0.3734" mass="3.3" diaginertia="0.15097 0.202 0.0511382"/>
       <geom type="box" pos="0.2184 -0.01 0.3734" size="0.2155 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.3873 0.0179 0.657" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_03_handle" pos="0.3873 0.0184 0.6568" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_04" pos="9.5652 9.3647 0.1017">
       <joint name="kitchen_door_04" type="hinge" axis="0 0 -1" limited="true" range="0 1.4453" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.2184 -0.01 0.3734" mass="2.68199" diaginertia="0.122697 0.16417 0.0415613"/>
+      <inertial pos="-0.2184 -0.01 0.3734" mass="3.3" diaginertia="0.15097 0.202 0.0511382"/>
       <geom type="box" pos="-0.2184 -0.01 0.3734" size="0.2155 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.3874 0.0179 0.657" size="0.0155 0.0051 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_04_handle" pos="-0.3874 0.0184 0.6569" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_05" pos="7.4231 9.1973 1.4715">
       <joint name="kitchen_door_05" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.3009 -0.01 0.4633" mass="4.60989" diaginertia="0.325792 0.462176 0.136534"/>
+      <inertial pos="0.3009 -0.01 0.4633" mass="5" diaginertia="0.353362 0.501287 0.148088"/>
       <geom type="box" pos="0.3009 -0.01 0.4633" size="0.298 0.007 0.4604" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_06" pos="8.355 9.1973 1.9013">
       <joint name="kitchen_door_06" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1632 -0.01 0.2484" mass="1.32393" diaginertia="0.0266195 0.0379662 0.0113899"/>
+      <inertial pos="-0.1632 -0.01 0.2484" mass="2" diaginertia="0.0402128 0.0573537 0.0172062"/>
       <geom type="box" pos="-0.1632 -0.01 0.2484" size="0.1605 0.007 0.2455" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_07" pos="8.3581 9.1973 1.9013">
       <joint name="kitchen_door_07" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1636 -0.01 0.2484" mass="1.32393" diaginertia="0.0266195 0.0379662 0.0113899"/>
+      <inertial pos="0.1636 -0.01 0.2484" mass="2" diaginertia="0.0402128 0.0573537 0.0172062"/>
       <geom type="box" pos="0.1636 -0.01 0.2484" size="0.1605 0.007 0.2455" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_08" pos="8.6883 9.1973 1.4715">
       <joint name="kitchen_door_08" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.2184 -0.01 0.4633" mass="3.33366" diaginertia="0.235598 0.287149 0.0516599"/>
+      <inertial pos="0.2184 -0.01 0.4633" mass="4.1" diaginertia="0.289757 0.353158 0.0635353"/>
       <geom type="box" pos="0.2184 -0.01 0.4633" size="0.2155 0.007 0.4604" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_09" pos="9.5652 9.1973 1.4715">
       <joint name="kitchen_door_09" type="hinge" axis="0 0 -1" limited="true" range="0 1.4453" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.2184 -0.01 0.4633" mass="3.33366" diaginertia="0.235598 0.287149 0.0516599"/>
+      <inertial pos="-0.2184 -0.01 0.4633" mass="4.1" diaginertia="0.289757 0.353158 0.0635353"/>
       <geom type="box" pos="-0.2184 -0.01 0.4633" size="0.2155 0.007 0.4604" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_10" pos="7.3921 10.2115 0.64">
       <joint name="kitchen_door_10" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.3828 0.01 0.603" mass="100.229" diaginertia="12.0291 16.8518 4.82598"/>
+      <inertial pos="-0.3828 0.01 0.603" mass="5" diaginertia="0.600082 0.840667 0.240748"/>
       <geom type="box" pos="-0.3828 0.01 0.603" size="0.38 0.007 0.6" rgba="0.75 0.75 0.78 1" group="3"/>
       <site name="kitchen_door_10_handle" pos="-0.71 -0.0134 0.2602" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_drawer_05" pos="7.6691 10.287 0.1951">
       <joint name="kitchen_drawer_05" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0001 -0.0179 0.0706" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_05_handle" pos="0.0001 -0.0179 0.0707" size="0.012" rgba="1 0.9 0 1"/>
@@ -4842,7 +4842,7 @@
     </body>
     <body name="kitchen_drawer_06" pos="7.6691 10.287 0.3818">
       <joint name="kitchen_drawer_06" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 -0.0001" mass="0.725851" diaginertia="0.00192404 0.0161991 0.0142988"/>
+      <inertial pos="0 0.01 -0.0001" mass="2" diaginertia="0.00530147 0.0446348 0.0393987"/>
       <geom type="box" pos="0 0.01 -0.0001" size="0.243 0.007 0.0889" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0001 -0.0179 0.0707" size="0.0155 0.0046 0.0141" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_06_handle" pos="0.0001 -0.0179 0.0707" size="0.012" rgba="1 0.9 0 1"/>
@@ -4853,7 +4853,7 @@
     </body>
     <body name="kitchen_drawer_07" pos="7.6691 10.287 0.5685">
       <joint name="kitchen_drawer_07" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0001 -0.0179 0.0707" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_07_handle" pos="0.0001 -0.0179 0.0709" size="0.012" rgba="1 0.9 0 1"/>
@@ -4864,7 +4864,7 @@
     </body>
     <body name="kitchen_drawer_08" pos="7.6691 10.287 0.7552">
       <joint name="kitchen_drawer_08" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="0.725034" diaginertia="0.00191758 0.0161766 0.0142827"/>
+      <inertial pos="0 0.01 0" mass="2" diaginertia="0.00528963 0.044623 0.0393987"/>
       <geom type="box" pos="0 0.01 0" size="0.243 0.007 0.0888" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0001 -0.0179 0.0707" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_08_handle" pos="0.0001 -0.0179 0.0708" size="0.012" rgba="1 0.9 0 1"/>
@@ -4875,7 +4875,7 @@
     </body>
     <body name="kitchen_drawer_09" pos="8.4115 10.287 0.2436">
       <joint name="kitchen_drawer_09" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="2.26446" diaginertia="0.0142871 0.195853 0.181639"/>
+      <inertial pos="0 0.01 0" mass="2.8" diaginertia="0.0176659 0.242171 0.224597"/>
       <geom type="box" pos="0 0.01 0" size="0.4905 0.007 0.1374" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0002 -0.0179 0.1193" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_09_handle" pos="0.0002 -0.0179 0.1193" size="0.012" rgba="1 0.9 0 1"/>
@@ -4886,7 +4886,7 @@
     </body>
     <body name="kitchen_drawer_10" pos="8.4115 10.287 0.5275">
       <joint name="kitchen_drawer_10" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="2.26446" diaginertia="0.0142871 0.195853 0.181639"/>
+      <inertial pos="0 0.01 0" mass="2.8" diaginertia="0.0176659 0.242171 0.224597"/>
       <geom type="box" pos="0 0.01 0" size="0.4905 0.007 0.1374" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0002 -0.0179 0.1193" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_10_handle" pos="0.0002 -0.0179 0.1193" size="0.012" rgba="1 0.9 0 1"/>
@@ -4897,7 +4897,7 @@
     </body>
     <body name="kitchen_drawer_11" pos="8.4115 10.287 0.759">
       <joint name="kitchen_drawer_11" type="slide" axis="0 -1 0" limited="true" range="0 0.402" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 0.01 0" mass="1.40087" diaginertia="0.00339664 0.115719 0.112368"/>
+      <inertial pos="0 0.01 0" mass="2" diaginertia="0.00484933 0.16521 0.160426"/>
       <geom type="box" pos="0 0.01 0" size="0.4905 0.007 0.085" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0002 -0.0179 0.0669" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_drawer_11_handle" pos="0.0002 -0.0179 0.067" size="0.012" rgba="1 0.9 0 1"/>
@@ -4908,50 +4908,50 @@
     </body>
     <body name="kitchen_door_11" pos="8.9085 10.287 0.1017">
       <joint name="kitchen_door_11" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1633 0.01 0.3734" mass="1.99749" diaginertia="0.0913821 0.108501 0.0171846"/>
+      <inertial pos="0.1633 0.01 0.3734" mass="2.4" diaginertia="0.109796 0.130365 0.0206474"/>
       <geom type="box" pos="0.1633 0.01 0.3734" size="0.1605 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.277 -0.0179 0.657" size="0.0155 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_11_handle" pos="0.277 -0.0179 0.6569" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_12" pos="9.5652 10.287 0.1017">
       <joint name="kitchen_door_12" type="hinge" axis="0 0 1" limited="true" range="0 1.4022" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1635 0.01 0.3734" mass="1.99749" diaginertia="0.0913821 0.108501 0.0171846"/>
+      <inertial pos="-0.1635 0.01 0.3734" mass="2.4" diaginertia="0.109796 0.130365 0.0206474"/>
       <geom type="box" pos="-0.1635 0.01 0.3734" size="0.1605 0.007 0.3704" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.2772 -0.0179 0.657" size="0.0153 0.0046 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_12_handle" pos="-0.2772 -0.0179 0.6569" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_13" pos="7.9183 10.4545 1.6514">
       <joint name="kitchen_door_13" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.2458 0.01 0.3735" mass="3.02506" diaginertia="0.138466 0.197959 0.0595916"/>
+      <inertial pos="0.2458 0.01 0.3735" mass="3.7" diaginertia="0.16936 0.242127 0.0728875"/>
       <geom type="box" pos="0.2458 0.01 0.3735" size="0.243 0.007 0.3705" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.4477 -0.0205 0.0584" size="0.0155 0.004 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_13_handle" pos="0.4477 -0.0106 0.0584" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_14" pos="8.9049 10.4545 1.6514">
       <joint name="kitchen_door_14" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.2458 0.01 0.3735" mass="3.02506" diaginertia="0.138466 0.197959 0.0595916"/>
+      <inertial pos="-0.2458 0.01 0.3735" mass="3.7" diaginertia="0.16936 0.242127 0.0728875"/>
       <geom type="box" pos="-0.2458 0.01 0.3735" size="0.243 0.007 0.3705" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.4476 -0.0205 0.0584" size="0.0153 0.004 0.014" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kitchen_door_14_handle" pos="-0.4476 -0.0106 0.0584" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kitchen_door_15" pos="8.9085 10.4996 1.4715">
       <joint name="kitchen_door_15" type="hinge" axis="0 0 -1" limited="true" range="0 1.7689" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1633 0.01 0.4633" mass="2.48285" diaginertia="0.175469 0.196748 0.0213601"/>
+      <inertial pos="0.1633 0.01 0.4633" mass="3" diaginertia="0.212017 0.237728 0.0258093"/>
       <geom type="box" pos="0.1633 0.01 0.4633" size="0.1605 0.007 0.4604" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kitchen_door_16" pos="9.5652 10.4996 1.4715">
       <joint name="kitchen_door_16" type="hinge" axis="0 0 1" limited="true" range="0 1.4453" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1635 0.01 0.4633" mass="2.48285" diaginertia="0.175469 0.196748 0.0213601"/>
+      <inertial pos="-0.1635 0.01 0.4633" mass="3" diaginertia="0.212017 0.237728 0.0258093"/>
       <geom type="box" pos="-0.1635 0.01 0.4633" size="0.1605 0.007 0.4604" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="living_door_01" pos="5.9709 4.6629 0.0882">
       <joint name="living_door_01" type="hinge" axis="0 0 1" limited="true" range="0 0.3883" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 -0.1729 0.2249" mass="1.26749" diaginertia="0.0330138 0.0208243 0.0122309"/>
+      <inertial pos="-0.01 -0.1729 0.2249" mass="2" diaginertia="0.0520931 0.0328591 0.0192993"/>
       <geom type="box" pos="-0.01 -0.1729 0.2249" size="0.007 0.17 0.2219" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="living_drawer_01" pos="5.9709 4.49 0.6526">
       <joint name="living_drawer_01" type="slide" axis="-1 0 0" limited="true" range="0 0.31" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 0" mass="0.621466" diaginertia="0.00843897 0.00246234 0.00599694"/>
+      <inertial pos="0.01 0 0" mass="2" diaginertia="0.0271583 0.00792429 0.0192993"/>
       <geom type="box" pos="0.01 0 0" size="0.007 0.17 0.1088" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.1962 0 -0.0898" size="0.1742 0.155 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
       <geom type="box" pos="0.1962 -0.151 -0.001" size="0.1742 0.004 0.0928" rgba="0.6 0.45 0.3 1" group="3"/>
@@ -4960,12 +4960,12 @@
     </body>
     <body name="living_door_02" pos="5.9709 3.9693 0.0882">
       <joint name="living_door_02" type="hinge" axis="0 0 -1" limited="true" range="0 0.001" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0.1725 0.275" mass="0.978151" diaginertia="0.0189854 0.00963383 0.00938348"/>
+      <inertial pos="-0.01 0.1725 0.275" mass="2" diaginertia="0.0388189 0.019698 0.0191862"/>
       <geom type="box" pos="-0.01 0.1725 0.275" size="0.007 0.1695 0.1717" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="living_drawer_02" pos="5.9709 4.1418 0.6526">
       <joint name="living_drawer_02" type="slide" axis="-1 0 0" limited="true" range="0 0.31" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 0" mass="0.619638" diaginertia="0.00837909 0.0024551 0.00594424"/>
+      <inertial pos="0.01 0 0" mass="2" diaginertia="0.0270451 0.00792429 0.0191862"/>
       <geom type="box" pos="0.01 0 0" size="0.007 0.1695 0.1088" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.1962 0 -0.0898" size="0.1742 0.1545 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
       <geom type="box" pos="0.1962 -0.1505 -0.001" size="0.1742 0.004 0.0928" rgba="0.6 0.45 0.3 1" group="3"/>
@@ -4974,7 +4974,7 @@
     </body>
     <body name="living_drawer_03" pos="5.9554 4.137 0.19">
       <joint name="living_drawer_03" type="slide" axis="-1 0 0" limited="true" range="0 0.322" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 -0.0393" mass="0.186455" diaginertia="0.0014316 9.16153e-05 0.00134608"/>
+      <inertial pos="0.01 0 -0.0393" mass="2" diaginertia="0.015356 0.000982708 0.0144387"/>
       <geom type="box" pos="0.01 0 -0.0393" size="0.007 0.147 0.0377" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="living_drawer_03_handle" pos="-0.7204 0 0.085" size="0.012" rgba="1 0.9 0 1"/>
       <geom type="box" pos="0.2029 0 -0.058" size="0.1809 0.132 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
@@ -4984,59 +4984,59 @@
     </body>
     <body name="living_door_03" pos="5.9554 3.9667 0.0882">
       <joint name="living_door_03" type="hinge" axis="0 0 -1" limited="true" range="0 1.4669" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.2489 0.3381" mass="2.7698" diaginertia="0.159548 0.103721 0.0559177"/>
+      <inertial pos="0.01 -0.2489 0.3381" mass="3.4" diaginertia="0.195849 0.12732 0.0686403"/>
       <geom type="box" pos="0.01 -0.2489 0.3381" size="0.007 0.246 0.3351" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.02 -0.4621 0.625" size="0.004 0.0105 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="living_door_03_handle" pos="-0.0095 -0.4621 0.625" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_04" pos="5.9554 2.969 0.0882">
       <joint name="living_door_04" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.2487 0.3381" mass="2.76417" diaginertia="0.158997 0.10351 0.0555776"/>
+      <inertial pos="0.01 0.2487 0.3381" mass="3.4" diaginertia="0.195571 0.12732 0.0683618"/>
       <geom type="box" pos="0.01 0.2487 0.3381" size="0.007 0.2455 0.3351" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.02 0.4659 0.625" size="0.004 0.0105 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="living_door_04_handle" pos="-0.0095 0.4659 0.625" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_05" pos="5.9554 2.9663 0.0882">
       <joint name="living_door_05" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1944 0.8513" mass="5.4583" diaginertia="1.37601 1.30938 0.0668119"/>
+      <inertial pos="0.01 -0.1944 0.8513" mass="5" diaginertia="1.26048 1.19944 0.0612021"/>
       <geom type="box" pos="0.01 -0.1944 0.8513" size="0.007 0.1915 0.8483" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="living_door_05_handle" pos="-0.027 -0.3602 0.9563" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_06" pos="5.9554 2.1856 0.0882">
       <joint name="living_door_06" type="hinge" axis="0 0 1" limited="true" range="0 1.7042" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1947 0.8513" mass="5.4583" diaginertia="1.37601 1.30938 0.0668119"/>
+      <inertial pos="0.01 0.1947 0.8513" mass="5" diaginertia="1.26048 1.19944 0.0612021"/>
       <geom type="box" pos="0.01 0.1947 0.8513" size="0.007 0.1915 0.8483" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="living_door_06_handle" pos="-0.027 0.36 0.9563" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_07" pos="6.0337 3.662 1.7414">
       <joint name="living_door_07" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1725 0.2084" mass="1.16979" diaginertia="0.0276537 0.01647 0.0112219"/>
+      <inertial pos="0.01 -0.1725 0.2084" mass="2" diaginertia="0.0472796 0.0281588 0.0191862"/>
       <geom type="box" pos="0.01 -0.1725 0.2084" size="0.007 0.1695 0.2054" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0216 -0.3108 0.0529" size="0.004 0.0105 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="living_door_07_handle" pos="-0.0111 -0.3108 0.053" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_08" pos="6.0337 2.969 1.7414">
       <joint name="living_door_08" type="hinge" axis="0 0 1" limited="true" range="0 1.661" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1727 0.2084" mass="1.16979" diaginertia="0.0276537 0.01647 0.0112219"/>
+      <inertial pos="0.01 0.1727 0.2084" mass="2" diaginertia="0.0472796 0.0281588 0.0191862"/>
       <geom type="box" pos="0.01 0.1727 0.2084" size="0.007 0.1695 0.2054" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0216 0.3125 0.0529" size="0.004 0.0105 0.0105" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="living_door_08_handle" pos="-0.0111 0.3125 0.053" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_09" pos="5.9554 2.9663 1.7935">
       <joint name="living_door_09" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.1944 0.1823" mass="1.15369" diaginertia="0.0264659 0.012382 0.0141216"/>
+      <inertial pos="0.01 -0.1944 0.1823" mass="2" diaginertia="0.0458805 0.021465 0.0244808"/>
       <geom type="box" pos="0.01 -0.1944 0.1823" size="0.007 0.1915 0.1793" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="living_door_09_handle" pos="-0.0095 -0.3614 0.0426" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="living_door_10" pos="5.9554 2.1856 1.7935">
       <joint name="living_door_10" type="hinge" axis="0 0 1" limited="true" range="0 1.7042" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.1947 0.1823" mass="1.15369" diaginertia="0.0264659 0.012382 0.0141216"/>
+      <inertial pos="0.01 0.1947 0.1823" mass="2" diaginertia="0.0458805 0.021465 0.0244808"/>
       <geom type="box" pos="0.01 0.1947 0.1823" size="0.007 0.1915 0.1793" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="living_door_10_handle" pos="-0.0095 0.36 0.0426" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_drawer_01" pos="2.6408 8.8507 0.1273">
       <joint name="kids_room_drawer_01" type="slide" axis="-1 0 0" limited="true" range="0 0.414" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 -0.0034" mass="1.19498" diaginertia="0.0563108 0.0038431 0.0525067"/>
+      <inertial pos="0.01 0 -0.0034" mass="2" diaginertia="0.0942454 0.00643207 0.0878787"/>
       <geom type="box" pos="0.01 0 -0.0034" size="0.007 0.363 0.098" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.2551 0 -0.0825" size="0.2331 0.348 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
       <geom type="box" pos="0.2551 -0.344 -0.001" size="0.2331 0.004 0.0854" rgba="0.6 0.45 0.3 1" group="3"/>
@@ -5045,51 +5045,51 @@
     </body>
     <body name="kids_room_door_01" pos="0.2439 8.167 0">
       <joint name="kids_room_door_01" type="hinge" axis="0 0 -1" limited="true" range="0 0.3667" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0.14 0.3575" mass="1.63183" diaginertia="0.078567 0.0683843 0.010236"/>
+      <inertial pos="-0.01 0.14 0.3575" mass="2" diaginertia="0.0962928 0.0838128 0.0125453"/>
       <geom type="box" pos="-0.01 0.14 0.3575" size="0.007 0.137 0.3545" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_01_handle" pos="1.102 0.21 0.0475" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_02" pos="2.3085 7.3652 0.096">
       <joint name="kids_room_door_02" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 -0.1395 0.3487" mass="1.58552" diaginertia="0.0730082 0.0631869 0.00987316"/>
+      <inertial pos="-0.01 -0.1395 0.3487" mass="2" diaginertia="0.0920938 0.079705 0.0124542"/>
       <geom type="box" pos="-0.01 -0.1395 0.3487" size="0.007 0.1365 0.3457" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0209 -0.2546 0.6556" size="0.004 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kids_room_door_02_handle" pos="0.0105 -0.2545 0.6555" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_03" pos="2.3085 6.8002 0.096">
       <joint name="kids_room_door_03" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0.1395 0.3487" mass="1.58552" diaginertia="0.0730082 0.0631869 0.00987316"/>
+      <inertial pos="-0.01 0.1395 0.3487" mass="2" diaginertia="0.0920938 0.079705 0.0124542"/>
       <geom type="box" pos="-0.01 0.1395 0.3487" size="0.007 0.1365 0.3457" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0209 0.2546 0.6556" size="0.004 0.0105 0.0139" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kids_room_door_03_handle" pos="0.0105 0.2547 0.6555" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_04" pos="0.245 9.5344 0">
       <joint name="kids_room_door_04" type="hinge" axis="0 0 1" limited="true" range="0 1.7257" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.05 -0.01 0.3575" mass="0.559826" diaginertia="0.0234603 0.0238634 0.000421363"/>
+      <inertial pos="0.05 -0.01 0.3575" mass="2" diaginertia="0.0838128 0.0852528 0.00150533"/>
       <geom type="box" pos="0.05 -0.01 0.3575" size="0.047 0.007 0.3545" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_04_handle" pos="0.1025 1.0612 0.445" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_05" pos="0.8 9.5344 0.025">
       <joint name="kids_room_door_05" type="hinge" axis="0 0 -1" limited="true" range="0 0.2373" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.2175 -0.01 0.345" mass="2.46486" diaginertia="0.0961403 0.133903 0.0378432"/>
+      <inertial pos="-0.2175 -0.01 0.345" mass="3" diaginertia="0.117013 0.162974 0.0460593"/>
       <geom type="box" pos="-0.2175 -0.01 0.345" size="0.2145 0.007 0.342" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_05_handle" pos="-0.3015 0.0408 -0.0023" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_06" pos="1.9876 8.1533 0.0053">
       <joint name="kids_room_door_06" type="hinge" axis="0 0 -1" limited="true" range="0 0.7119" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.2197 -0.01 0.3522" mass="2.54022" diaginertia="0.103294 0.142941 0.0397301"/>
+      <inertial pos="-0.2197 -0.01 0.3522" mass="3.1" diaginertia="0.126056 0.17444 0.0484853"/>
       <geom type="box" pos="-0.2197 -0.01 0.3522" size="0.2165 0.007 0.3492" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_06_handle" pos="-0.3208 0.002 0.6556" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_07" pos="3.15 8.4991 0.215">
       <joint name="kids_room_door_07" type="hinge" axis="0 0 -1" limited="true" range="0 0.001" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.265 -0.01 1.2247" mass="9.79169" diaginertia="4.0382 4.26209 0.224207"/>
+      <inertial pos="-0.265 -0.01 1.2247" mass="5" diaginertia="2.06205 2.17638 0.114488"/>
       <geom type="box" pos="-0.265 -0.01 1.2247" size="0.262 0.007 1.1123" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_07_handle" pos="-0.229 -0.001 1.5603" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_drawer_02" pos="2.6207 10.3957 0.1273">
       <joint name="kids_room_drawer_02" type="slide" axis="-1 0 0" limited="true" range="0 0.1063" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 0" mass="1.27253" diaginertia="0.0635349 0.00438215 0.0591944"/>
+      <inertial pos="0.01 0 0" mass="2" diaginertia="0.0998561 0.00688731 0.0930342"/>
       <geom type="box" pos="0.01 0 0" size="0.007 0.3735 0.1014" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0136 0.0003 0.0114" size="0.0046 0.0667 0.0075" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kids_room_drawer_02_handle" pos="-0.0136 -0.0054 0.0133" size="0.012" rgba="1 0.9 0 1"/>
@@ -5100,7 +5100,7 @@
     </body>
     <body name="kids_room_drawer_03" pos="2.6207 9.6181 0.1273">
       <joint name="kids_room_drawer_03" type="slide" axis="-1 0 0" limited="true" range="0 0.43" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 0" mass="1.33215" diaginertia="0.0724527 0.00458747 0.0679087"/>
+      <inertial pos="0.01 0 0" mass="2" diaginertia="0.108775 0.00688731 0.101953"/>
       <geom type="box" pos="0.01 0 0" size="0.007 0.391 0.1014" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.0136 0 0.0114" size="0.0046 0.0667 0.0075" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kids_room_drawer_03_handle" pos="-0.0136 0 0.0141" size="0.012" rgba="1 0.9 0 1"/>
@@ -5111,24 +5111,24 @@
     </body>
     <body name="kids_room_door_08" pos="2.659 9.687 0.2681">
       <joint name="kids_room_door_08" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.2189 1.1234" mass="8.13142" diaginertia="3.5289 3.40258 0.126593"/>
+      <inertial pos="0.01 -0.2189 1.1234" mass="5" diaginertia="2.16992 2.09224 0.0778417"/>
       <geom type="box" pos="0.01 -0.2189 1.1234" size="0.007 0.216 1.1204" rgba="0.7 0.5 0.3 1" group="3"/>
     </body>
     <body name="kids_room_door_09" pos="2.6312 9.247 0.75">
       <joint name="kids_room_door_09" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 -0.3725 0.8825" mass="10.9192" diaginertia="3.31233 2.81558 0.497111"/>
+      <inertial pos="0.01 -0.3725 0.8825" mass="5" diaginertia="1.51675 1.28928 0.227632"/>
       <geom type="box" pos="0.01 -0.3725 0.8825" size="0.007 0.3695 0.8795" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_09_handle" pos="-0.0024 -0.6806 0.2121" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_10" pos="2.6207 8.447 0.105">
       <joint name="kids_room_door_10" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.095 0.1112" mass="0.334506" diaginertia="0.00224944 0.00131115 0.000949218"/>
+      <inertial pos="0.01 0.095 0.1112" mass="2" diaginertia="0.0134493 0.0078393 0.00567533"/>
       <geom type="box" pos="0.01 0.095 0.1112" size="0.007 0.092 0.1082" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_10_handle" pos="-1.2709 0.1325 0.0075" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="guest_bedroom_drawer_01" pos="2.2908 4.9045 0.16">
       <joint name="guest_bedroom_drawer_01" type="slide" axis="1 0 0" limited="true" range="0 0.316" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0 0" mass="0.748994" diaginertia="0.0224047 0.0014925 0.0209367"/>
+      <inertial pos="-0.01 0 0" mass="2" diaginertia="0.0598262 0.00398533 0.0559062"/>
       <geom type="box" pos="-0.01 0 0" size="0.007 0.2895 0.077" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0212 0.0125 -0.0013" size="0.004 0.0767 0.007" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_drawer_01_handle" pos="0.0212 0.0126 -0.0012" size="0.012" rgba="1 0.9 0 1"/>
@@ -5139,7 +5139,7 @@
     </body>
     <body name="guest_bedroom_drawer_02" pos="2.2907 4.312 0.16">
       <joint name="guest_bedroom_drawer_02" type="slide" axis="1 0 0" limited="true" range="0 0.316" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0 0" mass="0.768398" diaginertia="0.0241118 0.00153116 0.0226058"/>
+      <inertial pos="-0.01 0 0" mass="2" diaginertia="0.0627587 0.00398533 0.0588387"/>
       <geom type="box" pos="-0.01 0 0" size="0.007 0.297 0.077" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0213 0.0017 -0.0013" size="0.004 0.0802 0.007" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_drawer_02_handle" pos="0.0213 0.0017 -0.0012" size="0.012" rgba="1 0.9 0 1"/>
@@ -5150,7 +5150,7 @@
     </body>
     <body name="guest_bedroom_drawer_03" pos="2.2908 3.722 0.16">
       <joint name="guest_bedroom_drawer_03" type="slide" axis="1 0 0" limited="true" range="0 0.316" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.01 0 0" mass="0.742526" diaginertia="0.0218545 0.00147961 0.0203992"/>
+      <inertial pos="-0.01 0 0" mass="2" diaginertia="0.0588653 0.00398533 0.0549453"/>
       <geom type="box" pos="-0.01 0 0" size="0.007 0.287 0.077" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.0212 -0.0081 -0.0013" size="0.004 0.0802 0.007" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_drawer_03_handle" pos="0.0212 -0.0081 -0.0012" size="0.012" rgba="1 0.9 0 1"/>
@@ -5161,7 +5161,7 @@
     </body>
     <body name="guest_bedroom_drawer_04" pos="1.1925 2.7618 0.65">
       <joint name="guest_bedroom_drawer_04" type="slide" axis="0 1 0" limited="true" range="0 0.422" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0 -0.01 0" mass="0.715394" diaginertia="0.0022554 0.013733 0.011501"/>
+      <inertial pos="0 -0.01 0" mass="2" diaginertia="0.00630533 0.0383928 0.0321528"/>
       <geom type="box" pos="0 -0.01 0" size="0.2195 0.007 0.097" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0 0.014 -0.0065" size="0.0139 0.007 0.0174" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_drawer_04_handle" pos="0.0001 0.0105 -0.0048" size="0.012" rgba="1 0.9 0 1"/>
@@ -5172,28 +5172,28 @@
     </body>
     <body name="guest_bedroom_door_01" pos="2.505 2.8107 0.08">
       <joint name="guest_bedroom_door_01" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1612 -0.01 1.01" mass="5.34596" diaginertia="1.80711 1.85151 0.0445728"/>
+      <inertial pos="0.1612 -0.01 1.01" mass="5" diaginertia="1.69016 1.73169 0.0416883"/>
       <geom type="box" pos="0.1612 -0.01 1.01" size="0.158 0.007 1.007" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.3091 0.0139 1.1703" size="0.0174 0.007 0.0174" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_door_01_handle" pos="0.3109 0.0105 1.1703" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="guest_bedroom_door_02" pos="3.15 2.8107 0.08">
       <joint name="guest_bedroom_door_02" type="hinge" axis="0 0 -1" limited="true" range="0 1.6179" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1613 -0.01 1.01" mass="5.36288" diaginertia="1.81283 1.85765 0.0449968"/>
+      <inertial pos="-0.1613 -0.01 1.01" mass="5" diaginertia="1.69016 1.73195 0.0419521"/>
       <geom type="box" pos="-0.1613 -0.01 1.01" size="0.1585 0.007 1.007" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.2452 0.0139 1.1703" size="0.0174 0.007 0.0174" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_door_02_handle" pos="-0.2469 0.0105 1.1703" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="guest_bedroom_door_03" pos="2.505 2.8107 2.105">
       <joint name="guest_bedroom_door_03" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.1612 -0.01 0.345" mass="1.81561" diaginertia="0.0708166 0.0858953 0.0151379"/>
+      <inertial pos="0.1612 -0.01 0.345" mass="2.2" diaginertia="0.0858095 0.104081 0.0183429"/>
       <geom type="box" pos="0.1612 -0.01 0.345" size="0.158 0.007 0.342" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.3161 0.0139 0.066" size="0.0174 0.007 0.0174" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_door_03_handle" pos="0.3144 0.0105 0.0642" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="guest_bedroom_door_04" pos="3.15 2.8107 2.105">
       <joint name="guest_bedroom_door_04" type="hinge" axis="0 0 -1" limited="true" range="0 1.6179" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.1613 -0.01 0.345" mass="1.82136" diaginertia="0.0710407 0.0862632 0.0152819"/>
+      <inertial pos="-0.1613 -0.01 0.345" mass="2.2" diaginertia="0.0858095 0.104197 0.0184589"/>
       <geom type="box" pos="-0.1613 -0.01 0.345" size="0.1585 0.007 0.342" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.2522 0.0139 0.066" size="0.0174 0.007 0.0174" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="guest_bedroom_door_04_handle" pos="-0.2504 0.0105 0.0642" size="0.012" rgba="1 0.9 0 1"/>
@@ -5635,4 +5635,84 @@
     <exclude body1="guest_bedroom_door_03" body2="guest_bedroom_door_04"/>
     <exclude body1="balcony_slider_a" body2="balcony_slider_b"/>
   </contact>
+  <custom>
+    <numeric name="initial:door_01" data="1.5708"/>
+    <numeric name="initial:door_02" data="0.8295"/>
+    <numeric name="initial:door_03" data="1.4826"/>
+    <numeric name="initial:door_04" data="1.2178"/>
+    <numeric name="initial:door_05" data="1.2884"/>
+    <numeric name="initial:door_06" data="1.5355"/>
+    <numeric name="initial:balcony_slider_a" data="1.309"/>
+    <numeric name="initial:master_bedroom_door_02" data="0"/>
+    <numeric name="initial:master_bedroom_door_03" data="0"/>
+    <numeric name="initial:master_bedroom_door_04" data="0"/>
+    <numeric name="initial:master_bedroom_door_05" data="0"/>
+    <numeric name="initial:master_bedroom_door_06" data="0"/>
+    <numeric name="initial:master_bedroom_door_07" data="0"/>
+    <numeric name="initial:master_bedroom_door_08" data="0"/>
+    <numeric name="initial:master_bedroom_door_09" data="0"/>
+    <numeric name="initial:master_bedroom_door_10" data="0"/>
+    <numeric name="initial:master_bedroom_door_11" data="0"/>
+    <numeric name="initial:kitchen_door_01" data="0"/>
+    <numeric name="initial:kitchen_door_02" data="0"/>
+    <numeric name="initial:kitchen_drawer_01" data="0"/>
+    <numeric name="initial:kitchen_drawer_02" data="0"/>
+    <numeric name="initial:kitchen_drawer_03" data="0"/>
+    <numeric name="initial:kitchen_drawer_04" data="0"/>
+    <numeric name="initial:kitchen_door_03" data="0"/>
+    <numeric name="initial:kitchen_door_04" data="0"/>
+    <numeric name="initial:kitchen_door_05" data="0"/>
+    <numeric name="initial:kitchen_door_06" data="0"/>
+    <numeric name="initial:kitchen_door_07" data="0"/>
+    <numeric name="initial:kitchen_door_08" data="0"/>
+    <numeric name="initial:kitchen_door_09" data="0"/>
+    <numeric name="initial:kitchen_door_10" data="0"/>
+    <numeric name="initial:kitchen_drawer_05" data="0"/>
+    <numeric name="initial:kitchen_drawer_06" data="0"/>
+    <numeric name="initial:kitchen_drawer_07" data="0"/>
+    <numeric name="initial:kitchen_drawer_08" data="0"/>
+    <numeric name="initial:kitchen_drawer_09" data="0"/>
+    <numeric name="initial:kitchen_drawer_10" data="0"/>
+    <numeric name="initial:kitchen_drawer_11" data="0"/>
+    <numeric name="initial:kitchen_door_11" data="0"/>
+    <numeric name="initial:kitchen_door_12" data="0"/>
+    <numeric name="initial:kitchen_door_13" data="0"/>
+    <numeric name="initial:kitchen_door_14" data="0"/>
+    <numeric name="initial:kitchen_door_15" data="0"/>
+    <numeric name="initial:kitchen_door_16" data="0"/>
+    <numeric name="initial:living_door_01" data="0"/>
+    <numeric name="initial:living_drawer_01" data="0"/>
+    <numeric name="initial:living_door_02" data="0"/>
+    <numeric name="initial:living_drawer_02" data="0"/>
+    <numeric name="initial:living_drawer_03" data="0"/>
+    <numeric name="initial:living_door_03" data="0"/>
+    <numeric name="initial:living_door_04" data="0"/>
+    <numeric name="initial:living_door_05" data="0"/>
+    <numeric name="initial:living_door_06" data="0"/>
+    <numeric name="initial:living_door_07" data="0"/>
+    <numeric name="initial:living_door_08" data="0"/>
+    <numeric name="initial:living_door_09" data="0"/>
+    <numeric name="initial:living_door_10" data="0"/>
+    <numeric name="initial:kids_room_drawer_01" data="0"/>
+    <numeric name="initial:kids_room_door_01" data="0"/>
+    <numeric name="initial:kids_room_door_02" data="0"/>
+    <numeric name="initial:kids_room_door_03" data="0"/>
+    <numeric name="initial:kids_room_door_04" data="0"/>
+    <numeric name="initial:kids_room_door_05" data="0"/>
+    <numeric name="initial:kids_room_door_06" data="0"/>
+    <numeric name="initial:kids_room_door_07" data="0"/>
+    <numeric name="initial:kids_room_drawer_02" data="0"/>
+    <numeric name="initial:kids_room_drawer_03" data="0"/>
+    <numeric name="initial:kids_room_door_08" data="0"/>
+    <numeric name="initial:kids_room_door_09" data="0"/>
+    <numeric name="initial:kids_room_door_10" data="0"/>
+    <numeric name="initial:guest_bedroom_drawer_01" data="0"/>
+    <numeric name="initial:guest_bedroom_drawer_02" data="0"/>
+    <numeric name="initial:guest_bedroom_drawer_03" data="0"/>
+    <numeric name="initial:guest_bedroom_drawer_04" data="0"/>
+    <numeric name="initial:guest_bedroom_door_01" data="0"/>
+    <numeric name="initial:guest_bedroom_door_02" data="0"/>
+    <numeric name="initial:guest_bedroom_door_03" data="0"/>
+    <numeric name="initial:guest_bedroom_door_04" data="0"/>
+  </custom>
 </mujoco>

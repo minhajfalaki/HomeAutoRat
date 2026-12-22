@@ -1,4 +1,4 @@
-"""Fetch the upstream Berkeley Humanoid Lite submodules over HTTPS and rebuild the work/bhl_run mirror.
+"""Fetch the upstream Berkeley Humanoid Lite submodules over HTTPS, rebuild the work/bhl_run mirror and the model/bhl robot copy.
 
     uv run python tools/bhl/setup_upstream.py
 
@@ -41,7 +41,31 @@ def build_mirror():
     print("mirror ready:", MIRROR)
 
 
+MODEL_COPY = ROOT / "model" / "bhl"
+ATTRIBUTION = """# Attribution
+
+Robot model (berkeley_humanoid_lite.xml, assets/merged/*.stl): Berkeley Humanoid Lite, HybridRobotics, CC BY-SA 4.0 (see LICENCE).
+Source: https://github.com/HybridRobotics/Berkeley-Humanoid-Lite (assets submodule, commit pinned by third_party/).
+Copied unmodified by tools/bhl/setup_upstream.py; only the folder layout differs (the MJCF says meshdir="assets",
+files "merged/*.stl"; upstream keeps them in meshes/). This folder is generated and gitignored.
+"""
+
+
+def build_model_copy():
+    """model/bhl/: the robot MJCF + meshes that model/scene_bhl_apartment.xml attaches. Own folder, own licence (CC BY-SA 4.0)."""
+    if MODEL_COPY.exists():
+        shutil.rmtree(MODEL_COPY)
+    (MODEL_COPY / "assets/merged").mkdir(parents=True)
+    shutil.copy2(ASSETS / "mjcf/berkeley_humanoid_lite.xml", MODEL_COPY)
+    for f in (ASSETS / "meshes").glob("*.stl"):
+        shutil.copy2(f, MODEL_COPY / "assets/merged")
+    shutil.copy2(UP / "source/berkeley_humanoid_lite_assets/LICENCE", MODEL_COPY / "LICENCE")
+    (MODEL_COPY / "ATTRIBUTION.md").write_text(ATTRIBUTION, encoding="utf-8")
+    print("robot copy ready:", MODEL_COPY)
+
+
 if __name__ == "__main__":
     if "--mirror-only" not in sys.argv:
         fetch()
     build_mirror()
+    build_model_copy()
