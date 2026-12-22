@@ -7,7 +7,8 @@
 
 export const CMD_LIMIT = [0.4, 0.3, 1.2];             // |vx| m/s, |vy| m/s, |wz| rad/s  (robot/walker.py CMD_LIMIT)
 export const CMD_RATE = [0.8, 0.8, 2.5];              // max change per second
-export const KICK_IDLE_S = 1.0, KICK_S = 0.3, KICK_VX = 0.4;
+export const KICK_IDLE_S = 0.2, KICK_S = 0.3, KICK_VX = 0.4;   // robot/walker.py (idle 1.0 -> 0.2 on 2026-12-22)
+export const KICK_VX_MIN = -0.35, KICK_VX_BELOW = 0.35;        // kick only if the new command's vx lies in this open interval
 export const STANDING_HEIGHT = 0.627, FALL_FRACTION = 0.6, FALL_TILT_DEG = 45;
 
 const OBJ = { body: 1, joint: 3, sensor: 20, actuator: 19 };   // mjtObj
@@ -151,12 +152,12 @@ export class Walker {
     const step = CMD_RATE.map((r) => r * this.policyDt);
     // Two policy quirks, measured on the Python walker (docs/decisions.md items 17 and 18): a command that ramps up slowly after
     // ~1 s standing never starts walking, so an axis leaving zero jumps to its target; and sideways/turn commands from a settled
-    // stand do nothing, so leaving idle without a forward part first sends a 0.3 s forward step.
+    // stand do nothing (nor slow |vx| <= 0.3 ones), so leaving idle (>= 0.2 s) with |vx| < 0.35 first sends a 0.3 s forward step.
     const prev = this.cmd;
     this.cmd = prev.map((c, i) => (Math.abs(c) < 0.05 && Math.abs(this.targetCmd[i]) > 0.05) ? this.targetCmd[i] : c + clip(this.targetCmd[i] - c, -step[i], step[i]));
     const moving = this.cmd.some((c) => Math.abs(c) > 0.05);
     if (!moving) this.idleT += this.policyDt;
-    else { if (this.idleT >= KICK_IDLE_S) this.kickT = Math.abs(this.cmd[0]) < 0.2 ? KICK_S : 0; this.idleT = 0; }
+    else { if (this.idleT >= KICK_IDLE_S) this.kickT = (this.cmd[0] > KICK_VX_MIN && this.cmd[0] < KICK_VX_BELOW) ? KICK_S : 0; this.idleT = 0; }
     let cmdIn = this.cmd;
     if (this.kickT > 0) { cmdIn = [KICK_VX, 0, 0]; this.kickT -= this.policyDt; }
     const d = this.d, gyro = Array.from(d.sensordata.subarray(this.gyroSl, this.gyroSl + 3)), quat = Array.from(d.sensordata.subarray(this.quatSl, this.quatSl + 4));
