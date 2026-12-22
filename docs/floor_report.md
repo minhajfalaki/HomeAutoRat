@@ -1,6 +1,6 @@
 # Floor report (SPEC_NAV Phase 2, step 4)
 
-Dec 22, 2026 · branch `phase-2-apartment-walking` · **status: waiting for owner review (gate).** Steps 5 (doorway widths), 6 (foot
+Dec 22, 2026 · branch `phase-2-apartment-walking` · **status: approved by owner 2026-12-22 (decisions 30-34).** Steps 5 (doorway widths), 6 (foot
 friction) and 7 (follow camera) have not started.
 
 Coordinates are the MuJoCo frame of `model/articulations.yaml` (metres, Z up). Heights are above the main floor (z = 0).

@@ -88,3 +88,15 @@
     over each change, in the apartment and on a bench with the true height; `tools/floor_walk_sweep.py` repeats the bench cases at
     6 approach distances. Results: `docs/floor_report.md`.
 29. **`pillow`** added in a `tools` dependency group (default group) for the GIF recordings.
+
+## 2026-12-22: floor report gate (owner)
+
+30. **Floor report approved.** Steps 5-7 may start.
+31. **Exact floor collision: yes.** Change the Step 1 collision scripts (`tools/05b_boxes.py` / `tools/06_build_mjcf.py`) to emit exact
+    boxes for floor-level surfaces under 15 cm (wet-room floors, balcony sill, platform) from the visual mesh instead of 4 cm voxels;
+    then re-run `tools/validate.py`, `tools/09_robot_scene.py`, `tools/floor_scan.py`, `tools/floor_walk.py` and update the floor report.
+32. **kids_room platform is a gym bed**, not solid: not walkable for now (an obstacle in Phase 3, left out of the "every room" drive).
+    Walking on soft surfaces is a possible later challenge.
+33. **Window glass: open question**, asked the owner what it is for (containment only, not an openable window). Not done.
+34. **Walker kick change (27) kept for now.** If the owner's manual test shows a problem with it, revert to the Phase 1 values
+    (idle 1.0 s, |vx| < 0.2) in both `robot/walker.py` and `web/src/walk/walker.js`.
