@@ -97,6 +97,7 @@
     then re-run `tools/validate.py`, `tools/09_robot_scene.py`, `tools/floor_scan.py`, `tools/floor_walk.py` and update the floor report.
 32. **kids_room platform is a gym bed**, not solid: not walkable for now (an obstacle in Phase 3, left out of the "every room" drive).
     Walking on soft surfaces is a possible later challenge.
-33. **Window glass: open question**, asked the owner what it is for (containment only, not an openable window). Not done.
+33. **Window glass added** (owner): manifest `extra_collision` entry `master_bedroom_window_glass` (2 cm static box, x 9.645-9.665,
+    y 2.25-6.41, z 0.11-2.83), emitted by `tools/06_build_mjcf.py`; collision only (not openable, no visual change). validate: 0 penetrations.
 34. **Walker kick change (27) kept for now.** If the owner's manual test shows a problem with it, revert to the Phase 1 values
     (idle 1.0 s, |vx| < 0.2) in both `robot/walker.py` and `web/src/walk/walker.js`.

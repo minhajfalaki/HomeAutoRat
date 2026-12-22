@@ -13,7 +13,7 @@ Coordinates are the MuJoCo frame of `model/articulations.yaml` (metres, Z up). H
 | 2 | attached_toilet raised floor | **+16 mm** | nothing: flat | yes | **pass** as modelled; same bench as #1 |
 | 3 | balcony sill (slider opening) | **19 / 26 / 19 mm**, 13 cm deep | one **40 mm** box, 8 cm deep | yes, 3 crossings | **fail** as modelled: out 3/3, back 1/3 (2 falls); bench at the true profile: **pass**, 6/6 round trips; bench at the 40 mm box: **fail**, 1/6 (5 falls) |
 | 4 | kids_room storage platform | **+54 mm** (front edge 26-47 mm) | 80 mm (boxes 0-40 mm at the edge, 40-80 mm on top) | yes | **fail**: falls on the way up, also on the bench at the true 54 mm |
-| 5 | master_bedroom east window sill | 110 mm | boxes up to 120 mm | no: not reachable | n/a: behind full-height curtains (collision 0.08-2.04 m). The window has **no glass** in the model |
+| 5 | master_bedroom east window sill | 110 mm | boxes up to 120 mm | no: not reachable | n/a: behind full-height curtains (collision 0.08-2.04 m). The window had **no glass** in the model; a collision pane was added after the gate (decision 33) |
 | 6 | door-frame bases (door_04, door_05, door_06, main_door) | 110 mm, 6-10 cm wide blocks at the jamb sides | nothing | no: beside the doorway, not across it | n/a here; they narrow the doorways (step 5) |
 
 - **Rugs: none.** No walkable surface in the model is 5-15 mm thick other than the two wet-room floors.

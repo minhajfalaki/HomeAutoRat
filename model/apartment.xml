@@ -4603,6 +4603,7 @@
     <geom type="box" pos="0.65 10.467 2.38" size="0.02 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="0.61 10.507 2.38" size="0.06 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="7.63 10.627 2.38" size="0.28 0.14 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom name="master_bedroom_window_glass" type="box" pos="9.655 4.33 1.47" size="0.01 2.08 1.36" rgba="0.6 0.8 0.9 0.3" group="3"/>
     <body name="door_01" pos="1.7852 6.0458 0">
       <joint name="door_01" type="hinge" axis="0 0 1" limited="true" range="0 1.5708" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
       <inertial pos="0 0.3121 1.0395" mass="15.6" diaginertia="6.09414 5.59929 0.4988"/>

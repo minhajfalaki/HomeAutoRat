@@ -59,6 +59,9 @@ for c, h in dv["static_boxes"]:
     if _hit(c, h): nsw += 1; continue
     L.append(f'    <geom type="box" pos="{vec(c)}" size="{vec(h)}" rgba="0.5 0.5 0.55 1" group="3"/>')
 
+for e in man.get("extra_collision") or []:          # owner-added static collision (e.g. a missing window pane), manifest `extra_collision`
+    L.append(f'    <geom name="{e["name"]}" type="box" pos="{vec(e["pos"])}" size="{vec(e["size"])}" rgba="0.6 0.8 0.9 0.3" group="3"/>')
+
 def lohi(c, h): return [c[i] - h[i] for i in range(3)], [c[i] + h[i] for i in range(3)]
 # resolve overlaps between slabs of different parts (outlines from detection can overlap by a few cm): cut both at the middle of the overlap
 slab_ids = [n for n, d in dv["parts"].items() if d.get("slab")]

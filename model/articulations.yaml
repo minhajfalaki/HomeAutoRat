@@ -2711,3 +2711,9 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
+# Static collision added by the owner (not in the source mesh). Box: centre and half-size, metres, manifest frame. Collision only.
+extra_collision:
+- name: master_bedroom_window_glass
+  reason: east window has a 110 mm sill and a lintel but no glass in the source mesh; owner asked for a pane so the house is closed (2026-12-22)
+  pos: [9.655, 4.33, 1.47]
+  size: [0.01, 2.08, 1.36]
