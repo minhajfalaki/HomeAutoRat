@@ -3,3 +3,6 @@ dist/
 # copied from ../assets and ../model by scripts/sync-assets.mjs (single source of truth stays there)
 public/apartment_visual.glb
 public/model/
+# Berkeley Humanoid Lite robot + policy copied from third_party by scripts/sync-bhl.mjs (CC BY-SA 4.0 / MIT, see ATTRIBUTION.md there)
+public/bhl/
+public/ort/

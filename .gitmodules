@@ -1,0 +1,3 @@
+[submodule "third_party/Berkeley-Humanoid-Lite"]
+	path = third_party/Berkeley-Humanoid-Lite
+	url = https://github.com/HybridRobotics/Berkeley-Humanoid-Lite.git
