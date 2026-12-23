@@ -146,3 +146,17 @@
 
 44. **Teleop accepted by the owner's manual test:** all rooms (gym bed excluded) in both modes, browser (local WASM) and Python
     (`?physics=remote`), no falls. No problem reported with the widened start-up kick, so decision 34 stands (no revert).
+
+## 2026-12-23: Phase 3 doorway rule (owner, before Phase 3 starts)
+
+45. **Doorways get a smaller inflation, and arm contact is allowed there.** Decided by the owner on 2026-12-23.
+    - **Why:** the spec's inflation (robot radius 0.308 m with arms + 0.05 m) needs about 0.72 m of clear width. door_01 (0.622 m),
+      door_05 (0.595 m) and door_02 (0.49 m) would make the open bathroom, kitchen and kids room unreachable (decision 38).
+    - **Doorway zones:** found from the manifest and scene, never from names or coordinates written into `nav/`. Each door joint
+      (hinge or slide, excluding cupboards and drawers) gets a zone covering its opening plus, for a hinge, its leaf's sweep around
+      the pivot. The sweep covers the 0.64 m gap between the open door_04 leaf and the bed.
+    - **Inflation inside a zone:** the robot's half-width without its arms, plus a small margin, instead of the full radius. The
+      exact value is measured from the robot model, not tuned per house. Outside the zones the spec's inflation is unchanged.
+    - **Contacts:** inside a zone, contact between an arm geom and a door leaf, jamb or wall is allowed and reported separately.
+      Every other contact still counts against the zero-contact rule: legs, feet or torso anywhere, and arms outside the zones.
+    - **Unchanged:** the robot, the policy and the house geometry.
