@@ -11,3 +11,5 @@ tools/env.sh
 .venv/
 # MuJoCo writes warnings here (e.g. the empty-prefix attach warning)
 MUJOCO_LOG.TXT
+# camera-sim visual meshes and textures, generated from assets/apartment_visual.glb by tools/06c_visual_mjcf.py (~150 MB)
+assets/mjvis/

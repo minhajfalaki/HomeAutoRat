@@ -365,3 +365,34 @@
     - `tools/04_rename.py` rewrites `model/articulations.yaml` and keeps only its first comment line, so the comment that
       decision 60 put in the file had already been lost. The note is now data, in a `removed_parts` section, which Step 1
       ignores.
+
+66. **Camera textures: realism over feature count** (phase-4 prep, 2026-12-24; review gate pending). Surfaces get only the detail
+    the real flat has, at its real strength, so the camera sim is not easier than reality:
+    - Wall, ceiling, trim and matte-finish paint: the fine texture of a photographed painted wall (Poly Haven beige_wall_001,
+      CC0), detail below 4 cm only, at the photo's own amplitude (2% RMS luminance), 1024 px per metre. No stains or patches.
+    - Replaced textures keep the old texture's strength: luminance contrast (std / mean) matched to the old floor (0.046) and door
+      (0.088) textures. The first try used the sources' own contrast; the floor then read 3x more veined to a human.
+    - Average colour kept by construction: baseColorFactor = old mean / texture mean (linear light), or the gain baked into a
+      per-material copy where glTF's factor limit of 1 would clip. Largest CIEDE2000 0.90 (limit 3).
+    - Floor tile: 3 x 3 different tiles from ambientCG Marble014 (CC0), 2 mm grout, 1138 px/m. The old UVs x 2/3 keep every
+      grout line where it was (old texture = 2 x 2 tiles per UV unit).
+    - Hard surfaces are left as they are: glass (BLEND), metal (metallic >= 0.5), glossy plain surfaces (roughness <= 0.25, no
+      texture). Listed in docs/textures.md.
+67. **Camera scene = generated visual MJCF** (2026-12-24). `apartment.xml` was collision only, so the MuJoCo renderer saw grey
+    boxes. `tools/06c_visual_mjcf.py` writes `model/apartment_cam.xml`: a copy of apartment.xml plus one mesh geom per GLB node and
+    material (group 1, no contact, no mass; movable parts' meshes inside their bodies) with UVs and materials, from the committed
+    visual GLB. `apartment.xml`, the collision data and the manifest are untouched. Meshes and texture PNGs go to `assets/mjvis/`
+    (about 150 MB, gitignored, rebuilt by build_all). `model/scene_cam.xml` adds a mocap stereo rig: RealSense D435i depth
+    imagers, 1280 x 720, vertical FOV 58 deg, baseline 50 mm (Intel RealSense D400 Series datasheet 337029-017, p.39; the implied
+    horizontal FOV is 89 deg against the datasheet's 87 +- 3). Lights: one per lamp fitting in the GLB (58); the renderer switches
+    on the 8 nearest to the camera (fixed-function limit) plus 0.5 ambient. The baked lightmap (UV1) is not used, so lighting is
+    the same before and after. Robot camera at 0.80 m (the top of Berkeley Humanoid Lite), 20 deg down.
+68. **GLB budget kept: 14.43 MB** (limit 15). Textures get their own WebP quality from materials.yaml (`webp_quality`; read by
+    tools/03c_compress.sh): q72 kept only half of the paint detail, so paint is q92 (56 KB); floor q65, oak q60, plank q65. The plank
+    texture is a 4-plank band (2048 x 1050, cut on plank joints so it still tiles) instead of a square: same px/m, half the bytes.
+69. **Left for the owner** (2026-12-24): the mattress and the black sofa (Material_29 / 30) carry baked-shading UV atlases at
+    275-282 px/m, not tiling textures; a weave would need a re-bake of the atlas, which changes their look. The balcony brick
+    (970 px/m) and Pine (874 px/m, low horizontal furniture surfaces) keep their own textures, a little under the 1000 px/m
+    target. The balcony looks out at nothing (black): no scenery outside the apartment, so outward balcony views stay weak.
+70. **No photos used** (2026-12-24): raw/photos/ does not exist, so step (a) of the texture order was skipped; every texture is
+    CC0 (Poly Haven, ambientCG) and none is procedural.

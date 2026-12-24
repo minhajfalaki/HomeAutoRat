@@ -232,3 +232,31 @@ Acceptance checklist, updated as evidence appears. Commands run from the repo ro
     or out of the kids room; 4 pass, and pair_025's one counted tick is on a hall wall.
   - Walked / A* median 1.019, p90 1.194; 3.55 s/m; final error at most 0.30 m, heading at most 10.6 deg.
 - Not checked: real-GPU frame rate; a human clicking goals in the viewer.
+
+# Phase 4 prep: realistic textures for the camera (gate: owner review)
+
+Goal: surfaces look to a camera like the real flat and to a human like the model as it was. Decisions 66-70.
+
+- Hand-edited: `model/materials.yaml` (sources with licence, tileable textures in metres, per-material treatment, rules for the
+  rest). Generated: `docs/textures.md` (every material: texture, ΔE2000, px/m, or why it was left; hard surfaces).
+- Build (in `tools/build_all.sh`): `10_textures.py` (fetch CC0 sources, build textures, colour plan) -> `10b_apply_textures.cjs`
+  (UVs + materials on the articulated GLB) -> `03c_compress.sh` -> `assets/apartment_visual.glb`; then `06c_visual_mjcf.py` ->
+  `model/apartment_cam.xml`, `model/scene_cam.xml`. Collision is still built from the untextured articulated GLB; geometry of the
+  visual GLB checked identical (same vertex positions and triangle area on every primitive).
+- Camera evaluation: `tools/cam_paths.py` (200 poses along the re-planned nav_eval paths), `tools/cam_eval.py` (ORB, 4x4 grid,
+  OpenCV SGBM valid and correct share, per room and per material), `tools/cam_compare.py` -> `docs/camera_eval.md`.
+
+| all 200 views | before | after |
+|---|---|---|
+| ORB keypoints, median (p10) | 964 (279) | 963 (278) |
+| 4x4 grid coverage, mean | 0.615 | 0.621 |
+| SGBM valid | 82% | 87% |
+| SGBM correct (within 1 px) | 68% | 81% |
+| weak views (grid < 0.5 or SGBM correct < 60%) | 69 | 34 |
+
+The gain is in stereo: painted walls went from 37% to 87% correct disparities. ORB counts do not change, because real paint
+and low-contrast porcelain give block matching something to work with but give FAST no corners; the camera sim stays as hard as
+the real flat for feature tracking.
+
+Renders (`docs/renders/textures/`): `view_*.jpg` / `all_views.jpg` (MuJoCo, robot camera in grey with ORB keypoints, and eye
+height in colour, before over after) and `viewer_*.jpg` / `viewer_all.jpg` (the web viewer, three.js, at eye height, before | after).
