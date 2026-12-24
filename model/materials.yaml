@@ -1,0 +1,109 @@
+# Surface textures, for the camera (phase-4 prep). Hand-edited, like articulations.yaml; read by tools/10_textures.py.
+# Goal: surfaces look to a camera like the real flat and to a human like the model as it was. Average colour is kept (CIEDE2000
+# < 3 against the material as it was; the tool sets baseColorFactor, or bakes a gain into a per-material copy, to hit it), sizes
+# are real-world metres, and only natural detail is added (paint texture, grout, wood grain). Nothing is added to glass,
+# mirrors, metal or glossy plain surfaces: they stay hard for the camera, as they are, and are listed in docs/textures.md.
+# Texture sources, in the order of preference: (a) owner's photos in raw/photos/ - none present on 2026-12-24, so not used;
+# (b) CC0 PBR textures (Poly Haven, ambientCG), downloaded by the tool into raw/textures_src/ (gitignored); (c) procedural - not used.
+schema: 1
+
+sources:            # downloaded colour (albedo) maps; size_m = the real-world extent of the full image, from the library's metadata
+  ph_beige_wall_001:
+    library: Poly Haven
+    url: https://polyhaven.com/a/beige_wall_001
+    licence: CC0 1.0 (https://polyhaven.com/license)
+    file: Diffuse 4k jpg
+    size_m: [3.0, 3.0]
+  acg_Marble014:
+    library: ambientCG
+    url: https://ambientcg.com/view?id=Marble014
+    licence: CC0 1.0 (https://docs.ambientcg.com/license/)
+    file: 4K-JPG Color
+    size_m: null    # not published; set by the tile size below (one 600 mm tile = one third of the image)
+  ph_oak_veneer_01:
+    library: Poly Haven
+    url: https://polyhaven.com/a/oak_veneer_01
+    licence: CC0 1.0 (https://polyhaven.com/license)
+    file: Diffuse 4k jpg
+    size_m: [1.83, 1.83]
+  ph_laminate_floor_02:
+    library: Poly Haven
+    url: https://polyhaven.com/a/laminate_floor_02
+    licence: CC0 1.0 (https://polyhaven.com/license)
+    file: Diffuse 4k jpg
+    size_m: [1.7, 1.7]
+
+textures:           # tileable textures made from the sources (work/tex/out/, then embedded in the GLB; capped at 2048 px)
+  paint:            # fine texture of a painted wall: the source's detail below highpass_m, at its photographed amplitude; no stains,
+    source: ph_beige_wall_001   # no low-frequency patches (those would show as repetition, and lighting supplies them anyway)
+    kind: detail
+    size_m: 1.0     # one tile = 1.0 m -> 1024 px/m
+    px: 1024
+    highpass_m: 0.04
+    amplitude: 1.0  # x the source's own contrast
+    webp_quality: 92   # the GLB's default q72 keeps only half of this low-contrast detail; q92 keeps 94%
+  floor_tile_600:   # 600 x 600 mm marble-look porcelain, 2 mm grout, 3 x 3 different tiles (each a different third of the source,
+    source: acg_Marble014       # turned by a random multiple of 90 deg) -> repeats every 1.8 m, 1138 px/m
+    kind: tiles
+    grid: [3, 3]
+    tile_m: 0.6
+    grout_m: 0.002
+    grout_tone: 0.82   # grout luminance relative to the tile's mean
+    px: 2048
+    seed: 7
+    contrast_cv: 0.046   # luminance contrast (std / mean, linear) of the old floor texture: same strength of veining as before
+    webp_quality: 65   # GLB size budget (15 MB)
+  oak:              # oak veneer, grain along the image's v axis
+    source: ph_oak_veneer_01
+    kind: colour
+    size_m: 1.83
+    px: 2048
+    contrast_cv: 0.088   # as the old door textures (0.088 / 0.087); the teak ceiling had 0.158
+    webp_quality: 60   # GLB size budget
+  plank_200:        # wood-look plank, about 200 mm wide planks at the source's real scale; planks run along u
+    source: ph_laminate_floor_02
+    kind: colour
+    size_m: 1.7
+    height_m: 0.85  # keep a band of 4 planks (cut on plank joints, so it still tiles): half the pixels for the same px/m
+    px: 2048
+    webp_quality: 65   # GLB size budget
+
+# Explicit treatments, by the exact glTF material name. uv: box = world-space box projection with the texture's size in metres
+# (vertical faces: u horizontal, v up); keep = the material's own UV0 times `scale` (keeps an existing tile grid in place;
+# `auto` = scaled so one repeat is the texture's real size, measured from the old UVs).
+materials:
+  "Apartment / warm chalk paint#64__1s": {texture: paint, uv: box, class: wall paint}
+  "Corridor / almost-white pale blue matte#60": {texture: paint, uv: box, class: wall paint}
+  "PaletteMaterial001/6#7__1s": {texture: paint, uv: box, class: 'wall paint (teal accent panel, kids room)'}
+  "PaletteMaterial001/50#51": {texture: paint, uv: box, class: ceiling paint}
+  "PaletteMaterial001/51#52__1s": {texture: paint, uv: box, class: ceiling paint}
+  "PaletteMaterial001/46#47": {texture: paint, uv: box, class: 'enamel paint (window frames, sills, skirting)'}
+  "Apartment / warm ivory porcelain tile 600x600#63": {texture: floor_tile_600, uv: keep, scale: 0.666667, class: floor tile,
+    note: 'old texture = 2 x 2 tiles per UV unit (1.2 m); the new one is 3 x 3, so UV x 2/3 keeps every grout line where it was'}
+  "Balcony / natural wood-look plank tile 200x1200#65__1s": {texture: plank_200, uv: keep, scale: auto, class: floor tile (wood-look),
+    note: 'old UVs: about 1.2 m per unit, planks along u; auto = one repeat per 1.7 m along u and per the band height across'}
+  "Apartment doors / smoked oak grain#61__1s": {texture: oak, uv: box, class: door veneer}
+  "Neighbour doors / natural oak grain#62__1s": {texture: oak, uv: box, class: door veneer (main door)}
+  "Balcony / teak wood slat ceiling#76__1s": {texture: oak, uv: box, class: wood slat ceiling}
+  # left as they are, on purpose
+  "Mattress_Material#125__1s": {leave: 'baked-shading UV atlas (275 px/m), not a tiling texture: a weave would need a re-bake of the atlas; owner decision'}
+  "Material_29#102__1s": {leave: 'baked-shading UV atlas (282 px/m, black sofa): as above'}
+  "Material_30#103__1s": {leave: 'baked-shading UV atlas (282 px/m, black sofa): as above'}
+  "PaletteMaterial001/54#55": {leave: 'light fitting: lit diffuser colour (red channel at 1)'}
+  "PaletteMaterial001/57#58": {leave: 'light fitting: lit diffuser colour (red channel at 1)'}
+  "PaletteMaterial003/1#71": {leave: 'light fitting: lit diffuser colour (red channel at 1)'}
+  "False ceiling / cove light wash#73": {leave: 'light effect (a gradient strip), not a surface'}
+  "False ceiling / cove upstand (lit)#72": {leave: 'light effect (a gradient strip), not a surface'}
+
+# Every other material, first rule that matches. area_m2 = total surface area of the material in the apartment.
+rules:
+  - {if: {alpha: BLEND}, hard: glass}
+  - {if: {metallic_min: 0.5}, hard: metal (specular)}
+  - {if: {roughness_max: 0.25, textured: false}, hard: glossy plain surface}
+  - {if: {area_max_m2: 0.5}, leave: 'small part (knob, handle, fitting, trim)'}
+  - {if: {textured: true}, leave: has its own texture}
+  - {if: {textured: false}, texture: paint, uv: box, class: 'matte finish (laminate or painted fronts, upholstery panels, planters)'}
+
+targets:
+  delta_e_max: 3.0
+  texel_px_per_m: {floor_and_lower_wall: 1000, other: 500}
