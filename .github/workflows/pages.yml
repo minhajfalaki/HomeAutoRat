@@ -1,0 +1,61 @@
+# Builds the web viewer (web/) and publishes it on GitHub Pages on every push to main (owner decision, docs/decisions.md 64).
+# One-time setup by the owner: repository Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# The published site is static: the robot walks with in-browser physics (MuJoCo WASM + ONNX). ?physics=remote needs the
+# Python server (sim/server.py) on the viewer's own machine and does not work from Pages.
+# Nothing from raw/ or work/ is used: the build reads only tracked files (assets/, model/, web/) and the Berkeley Humanoid
+# Lite submodule (CC BY-SA 4.0 robot, MIT policy), which keeps its LICENCE and ATTRIBUTION.md in its own folders.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fetches the submodule (and its nested ones over HTTPS) and builds model/bhl/; standard library only.
+      - name: Robot assets (Berkeley Humanoid Lite)
+        run: python3 tools/bhl/setup_upstream.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: web
+
+      - name: Build (copies assets/ and model/ into public/, then vite build)
+        run: npm run build
+        working-directory: web
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

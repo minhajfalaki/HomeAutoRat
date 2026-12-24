@@ -1,4 +1,4 @@
-# DRAFT manifest (review gate 2). Hand-edit this file only. Frame: see `frame`. Every part is status: needs_review until approved.
+# Manifest. Hand-edit this file only. Frame: see `frame`. All parts and door swings approved by the owner as they are, 2026-12-24 (decision 64).
 schema: 1
 units: metres / degrees
 frame:
@@ -15,7 +15,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [1.7852, 6.0458, 0.0]
@@ -37,8 +37,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.55-0.57 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: door_02
@@ -47,7 +47,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [3.0987, 7.5011, 0.0]
@@ -69,8 +69,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (6 handle parts at 0.68-0.71 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: door_03
@@ -79,7 +79,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [3.0987, 5.877, 0.0]
@@ -101,8 +101,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (5 handle parts at 0.69-0.71 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: door_04
@@ -111,7 +111,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [6.4562, 5.7395, 0.0]
@@ -133,8 +133,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.69-0.71 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: door_05
@@ -143,7 +143,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [7.4471, 7.8395, 0.0]
@@ -165,8 +165,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.61-0.62 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: door_06
@@ -175,7 +175,7 @@ parts:
   passage: true
   initial: open
   initial_value: 90
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [0, 0, 1]
   pivot: [7.8487, 5.877, 0.0]
@@ -197,8 +197,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (5 handle parts at 0.60-0.62 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: numbering is provisional, west to east; room names not yet supplied
   source: work/doors_found.json (Step 1a/1b)
 - name: main_door
@@ -207,7 +207,7 @@ parts:
   passage: true
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: null
   pivot: [3.4487, 10.9143, 0.0]
@@ -228,8 +228,8 @@ parts:
   break_force: null
   hinge: {status: proven, evidence: 'pivot found from the leaf''s open pose; handle is on the opposite edge (4 handle parts at 0.81-0.83 m from
       the pivot, hinge hardware at the pivot)'}
-  swing: {status: needs_review, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven
-      from geometry; owner floor-plan photo needed}
+  swing: {status: approved, proposed: as found open in the source (the side the open leaf lay on), note: swing direction cannot be proven from
+      geometry; owner floor-plan photo needed}
   notes: 'main entrance door: kept as its own node with no joint (kind: fixed); flip to hinge to make it openable. numbering is provisional, west
     to east; room names not yet supplied; open pose/hinge kept for later: hinge_if_enabled below'
   source: work/doors_found.json (Step 1a/1b)
@@ -244,7 +244,7 @@ parts:
   passage: true
   initial: open
   initial_value: 1.309
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: [1, 0, 0]
   pivot: [4.13, 2.1315, 0.0]
@@ -271,7 +271,7 @@ parts:
   kind: fixed
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.85
   axis: null
   pivot: [5.6067, 2.0755, 0.0]
@@ -285,7 +285,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.6
   material: wood
   axis: [0, 0, 1]
@@ -316,7 +316,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -348,7 +348,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -381,7 +381,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -413,7 +413,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -446,7 +446,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: -1
@@ -479,7 +479,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: 1
@@ -512,7 +512,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: -1
@@ -545,7 +545,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.55
   material: wood
   open_sign: 1
@@ -578,7 +578,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: -1
@@ -611,7 +611,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: 1
@@ -644,7 +644,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   axis: [0, 0, 1]
@@ -675,7 +675,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -708,7 +708,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -741,7 +741,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, 1.0, 0.0]
@@ -772,7 +772,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, 1.0, 0.0]
@@ -803,7 +803,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, 1.0, 0.0]
@@ -834,7 +834,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, 1.0, 0.0]
@@ -865,7 +865,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -898,7 +898,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -931,7 +931,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -963,7 +963,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -995,7 +995,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -1027,7 +1027,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -1059,7 +1059,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -1091,7 +1091,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: steel
   open_sign: 1
@@ -1124,7 +1124,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1155,7 +1155,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1186,7 +1186,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1217,7 +1217,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1248,7 +1248,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1279,7 +1279,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1310,7 +1310,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [0.0, -1.0, 0.0]
@@ -1341,7 +1341,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -1374,7 +1374,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -1407,7 +1407,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -1440,7 +1440,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -1473,7 +1473,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -1505,7 +1505,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -1537,7 +1537,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: 1
@@ -1569,7 +1569,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.55
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -1600,7 +1600,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -1632,7 +1632,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.55
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -1663,7 +1663,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -1694,7 +1694,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -1727,7 +1727,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -1760,7 +1760,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -1793,7 +1793,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -1826,7 +1826,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   axis: null
@@ -1856,7 +1856,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.7
   material: wood
   axis: null
@@ -1887,7 +1887,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.7
   material: wood
   axis: null
@@ -1918,7 +1918,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -1951,7 +1951,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -1984,7 +1984,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -2017,7 +2017,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -2050,7 +2050,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.55
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -2081,7 +2081,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.6
   material: wood
   open_sign: -1
@@ -2114,7 +2114,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: 1
@@ -2147,7 +2147,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -2180,7 +2180,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: 1
@@ -2213,7 +2213,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: -1
@@ -2246,7 +2246,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   open_sign: -1
@@ -2279,7 +2279,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -2310,7 +2310,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.8
   material: wood
   axis: [-1.0, 0.0, 0.0]
@@ -2341,7 +2341,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.45
   material: wood
   open_sign: -1
@@ -2373,7 +2373,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: -1
@@ -2406,7 +2406,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   open_sign: 1
@@ -2439,7 +2439,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   axis: [1.0, 0.0, 0.0]
@@ -2470,7 +2470,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   axis: [1.0, 0.0, 0.0]
@@ -2501,7 +2501,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.65
   material: wood
   axis: [1.0, 0.0, 0.0]
@@ -2532,7 +2532,7 @@ parts:
   kind: slide
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.6
   material: wood
   axis: [0.0, 1.0, 0.0]
@@ -2563,7 +2563,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: 1
@@ -2596,7 +2596,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: -1
@@ -2629,7 +2629,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: 1
@@ -2662,7 +2662,7 @@ parts:
   kind: hinge
   initial: closed
   initial_value: 0
-  status: needs_review
+  status: approved
   confidence: 0.75
   material: wood
   open_sign: -1
@@ -2724,11 +2724,14 @@ floor_exact:
   - name: main_door_frame_base_e
     bbox: [4.4, 10.79, 4.53, 11.03]
 nav_tight_passages:
-  note: navigation only (Step 1 ignores this). Boxes (MuJoCo x0 y0 x1 y1) where the robot's centre may use the doorway-zone
-    rules (smaller inflation, arm contact allowed), for gaps narrower than the robot's arm span that the house is meant to be
-    walked through (decision 61, 2026-12-24).
+  note: navigation only (Step 1 ignores this). Boxes (MuJoCo x0 y0 x1 y1) where the robot's centre may use the doorway-zone rules (smaller inflation,
+    arm contact allowed), for gaps narrower than the robot's arm span that the house is meant to be walked through (decision 61, 2026-12-24).
   regions:
   - name: kids_room_entry
-    reason: the neck just inside door_02, between the wall corner at (2.0, 8.1) and the bed and cabinet; 0.286 m clearance against
-      the 0.3205 m needed with arms out. Owner chose to let the arms brush here so the kids room is reachable (2026-12-24)
+    reason: the neck just inside door_02, between the wall corner at (2.0, 8.1) and the bed and cabinet; 0.286 m clearance against the 0.3205
+      m needed with arms out. Owner chose to let the arms brush here so the kids room is reachable (2026-12-24)
     bbox: [1.9, 8.1, 2.5, 8.5]
+removed_parts:
+- {name: kids_room_door_07, date: '2026-12-24', reason: 'the fixed south end panel of the kids room built-in cabinet, not a door (owner). The
+    detector took its inner face (y 8.499, facing north) as a cupboard front, so its cell was built in door_02''s swing and clamped door_02 at
+    47.5 deg (decision 60). Kept as data, not a comment, because tools/04_rename.py rewrites this file and keeps only its first line of comments.'}

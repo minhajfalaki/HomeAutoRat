@@ -12,6 +12,14 @@ CHROME_PATH=<chrome> BASE_URL=http://localhost:4173/ node tests/apartment_robot.
 node tests/tour_headless.mjs [NAME ...]    # room tours in Node with the JS Walker + WASM (routes from tools/tour_walk.py --export-routes)
 ```
 
+## Published on GitHub Pages
+
+`.github/workflows/pages.yml` builds this folder and publishes `dist/` on every push to main (decision 64):
+`tools/bhl/setup_upstream.py` fetches the robot submodule, then `npm ci` and `npm run build`. One-time setup: repository
+Settings > Pages > Source: "GitHub Actions". The site is https://minhajfalaki.github.io/HomeAutoRat/ (`walk.html` and
+`?scene=test` too). Physics runs in the browser; `?physics=remote` needs the Python server on the viewer's own machine.
+The build uses only tracked files and the submodule, never `raw/` or `work/`.
+
 ## Test page (Step 1d): `?scene=test`
 
 Static three.js + MuJoCo WASM page: press and hold a door, cupboard door or drawer to open it, release to stop, press again for the other direction.
