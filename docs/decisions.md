@@ -346,3 +346,22 @@
       elbow contact in 8 runs against 0, and 0 falls. That gap is recorded as open, not closed.
     - Still open for later phases: elbow brushes on walls and cupboard doors outside the zones, door_05 and pair_004 getting
       stuck, and the balcony sill crossing that fell once at about 30 deg off square.
+63. **The nav_eval 95% target is not pursued for now** (owner, 2026-12-24: "We dont need to meet the 95% target now"). The
+    SPEC_NAV checklist item stays recorded as not met (91%, 8 runs with counted elbow contact, 0 falls; decision 62).
+64. **Gate 3 (SPEC.md, before deploying) answered** (owner, 2026-12-24):
+    - **Publishing:** the web viewer goes on GitHub Pages through a GitHub Actions workflow that rebuilds the site on every
+      push to main. The owner sets Settings > Pages > Source to "GitHub Actions" once. The repository was already public.
+    - **Browsers:** Chrome only. Firefox, Safari, Android Chrome and iOS Safari stay recorded as not tested; no Playwright
+      Firefox or WebKit download.
+    - **Parts:** all 84 manifest parts, and the 7 house doors' swing directions, are approved as they are, after the owner used the house through SPEC_NAV Phases 2
+      and 3.
+65. **build_all.sh runs end to end; the removed panel is kept as data** (2026-12-24).
+    - `tools/build_all.sh` takes two interpreters: `PY` for the MuJoCo steps (default `python`) and `PY_GEOM` for 05b_boxes,
+      which needs scipy (default `PY`). On this machine `tools/env.sh` sets `PY_GEOM="py -3.12"`, because the project venv
+      has no scipy. It also prints a timestamp at each stage.
+    - `REBUILD_BASE=1 bash tools/build_all.sh` ran from the raw GLB: 6.5 min, exit 0, and every collision and MJCF output
+      byte-identical to the committed ones. The visual GLB had identical content in another node order (Blender does not
+      keep object order between runs), so the committed GLB was kept instead of adding 13 MB to the history for no change.
+    - `tools/04_rename.py` rewrites `model/articulations.yaml` and keeps only its first comment line, so the comment that
+      decision 60 put in the file had already been lost. The note is now data, in a `removed_parts` section, which Step 1
+      ignores.

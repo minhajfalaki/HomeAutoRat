@@ -121,20 +121,21 @@ Left: all closed (page start). Right: many parts opened through the actuators.
 | Pressing a part never also rotates the camera | **pass** (mouse and emulated touch; camera position identical before/after each press; drag on empty space still orbits, 2-finger pinch zooms) | `docs/web_tests.md`, `web/tests/touch.mjs` |
 | Balcony door slides and stops at both limits | **pass** (`balcony_slider_a`, 0 to 1.309 m) | `docs/web_tests.md` |
 | Visual follows physics (frames) | **pass**: collision slab vs visual centre median 6 mm over 78 parts at q=0 and half-open; worst 8 cm (`kids_room_door_07`, handle/bbox difference, same when closed) | `web/tests/frames.mjs` |
-| Tested in Chrome, Firefox, Safari, Android Chrome, iOS Safari | **partly**: Chromium on Windows (mouse, emulated touch) only. Firefox, Safari, real Android and iOS **not tested** (not installed / no devices) | - |
+| Tested in Chrome, Firefox, Safari, Android Chrome, iOS Safari | **partly**: Chromium on Windows (mouse, emulated touch) only. Firefox, Safari, real Android and iOS **not tested**: owner chose Chrome only at gate 3 (decision 64, 2026-12-24) | - |
 | >= 55 fps laptop | **pass** on this laptop's GPU: 138-144 fps idle and while holding | `docs/web_tests.md` |
 | >= 30 fps mid-range phone | **not verified**. Emulated only: 4x CPU slowdown gave 35 fps min while a door moved (68 idle); a 6x run was noisy (12-14 fps). A real phone's GPU against 634k triangles is the open question | `docs/web_tests.md` |
 | First load < 10 s on a typical mobile connection | **fails at 10 Mbps, passes at 20 Mbps** (throttled, gzip as on Pages): 7.5 s at 20 Mbps, 13.7 s at 10 Mbps (15.7 s with 4x CPU), 1.2 s unthrottled. 15.6 MB transferred, 13.7 MB of it the GLB | `docs/web_tests.md` |
-| `build_all.sh` rebuilds everything | not done; script gained one line (`tools/08_web_meta.py`), still never run end to end | - |
-| Deployed to GitHub Pages | **not done: waiting for gate 3** | - |
+| `build_all.sh` rebuilds everything | **pass** (2026-12-24): `REBUILD_BASE=1 bash tools/build_all.sh` ran from `raw/apartment_walkthrough.glb` to the end in 6.5 min, exit 0: 77 joints, 0 closed-pose penetrations, 0/77 joints hitting after clamps. Collision data, MJCF, clamps and validation came out byte-identical to the committed ones. The GLB had the same 210 nodes, transforms, materials and 633,687 triangles in a different order (Blender's object order), so the committed GLB was kept | `tools/build_all.sh` (now takes `PY` and `PY_GEOM`: 05b needs scipy) |
+| Deployed to GitHub Pages | **workflow ready, live after merge**: `.github/workflows/pages.yml` builds `web/` on every push to main (decision 64). Checked locally from a fresh clone: the robot assets come from the submodule, the build is 115 MB, and served under `/HomeAutoRat/` the robot page, the door page (`tests/interaction.mjs` ALL PASSED) and `walk.html` all work in Chrome. No `raw/` data in the repository or its history (`git rev-list --all --objects`) | `web/README.md` |
+| Manifest lists every movable part, owner set each to `approved` | **done**: all 84 parts and the 7 door swings approved by the owner as they are, 2026-12-24 (decision 64). The 5 parts with no pivot stay fixed | `model/articulations.yaml` |
 
 ### Owner manual test (desktop browser)
 The owner opened the page in a desktop web browser (browser name and version not given) and confirmed that open and close work. The only issue reported was the washed-out cream colours, fixed above by turning the baked emissive texture off. This is the owner's check; it does not cover Firefox, Safari, Android Chrome or iOS Safari, and phone fps is still unmeasured.
 
 ### Open for the owner at gate 3
 - Load size: **owner decision: the 10 s load target is dropped for now; the GLB is not shrunk.** The check above stays recorded as failing at 10 Mbps. To get under 10 s at 10 Mbps the GLB would need to shrink to roughly 8 MB (smaller textures/lightmap, or a lighter mobile variant). Revisit later if wanted.
-- Which browsers/devices will you test on, or may I install Playwright Firefox/WebKit (large downloads) for desktop coverage?
-- Deployment details when approved: repo/branch name for Pages and whether `.github/workflows` may be added.
+- Which browsers/devices will you test on, or may I install Playwright Firefox/WebKit (large downloads) for desktop coverage? **Answered 2026-12-24: Chrome only.**
+- Deployment details when approved: repo/branch name for Pages and whether `.github/workflows` may be added. **Answered 2026-12-24: GitHub Actions on main** (decision 64).
 
 
 ---
