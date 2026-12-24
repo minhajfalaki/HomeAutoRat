@@ -10,6 +10,7 @@ import { createInteraction } from './interact.js';
 import { createHud } from './hud.js';
 import { connectRemote } from './remote.js';
 import { createRobotMeshes, loadRobotModel } from './robot_mesh.js';
+import { createNav } from './nav.js';
 import { Walker, ortSession, CMD_LIMIT } from './walk/walker.js';
 import { createControls } from './walk/controls.js';
 
@@ -54,6 +55,7 @@ async function main() {
   // ---- robot: meshes, driver (local walker or remote commands), controls, follow camera
   let robot = null;
   if (hasRobot) robot = await setupRobot({ sim, view });
+  const nav = hasRobot ? createNav({ sim, view, canvas }) : null;   // Python mode only (null in the browser-only mode)
   T.ready = performance.now() - T.start;
   const ui = hasRobot ? null : createInteraction({ canvas, sim, view, config, partsMeta: meta.parts, hud });
   $('loading').remove();
@@ -89,13 +91,14 @@ async function main() {
     view.render();
     hud.tick();
     robot?.hud(now);
+    nav?.hud();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame((t) => { last = t; frame(t); });
 
   // read-only debug/test hooks
   window.__apt = {
-    sim, view, ui, hud, config, timings: T, robot,
+    sim, view, ui, hud, config, timings: T, robot, nav,
     state: () => Object.fromEntries(sim.parts.map((p) => [p.name, { q: sim.q(p), ctrl: p.ctrl, frac: sim.frac(p) }])),
     screenOf: (name) => view.project(sim.byName.get(name), 'centre'),
     /** test helper: orbit the camera to the first angle (8 azimuths x 3 elevations) from which the part's centre is the first thing hit */
@@ -165,17 +168,18 @@ async function setupRobot({ sim, view }) {
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) setFollow(!follow); });
   $('sticks').onclick = (e) => { document.body.classList.toggle('sticks'); e.target.classList.toggle('off', !document.body.classList.contains('sticks')); };
 
-  let lastSent = '', lastSentT = 0;
+  let lastSent = 'stop', lastSentT = 0;
   const st = $('rst'), cmdEl = $('rcmd'), posEl = $('rpos');
   const api = {
     walker, meshes, controls, setFollow, get follow() { return follow; },
-    /** keyboard / sticks -> walk(); remote: sent when it changes and re-sent every 0.5 s */
+    /** keyboard / sticks -> walk(); remote: sent when it changes and re-sent every 0.5 s while moving. 'stop' is sent once, when
+     *  the keys are released: the server cancels a navigation goal on stop, so it must not be repeated while the robot navigates */
     command() {
       const a = controls.axes(), moving = a.x || a.y || a.w;
       const v = [a.x * CMD_LIMIT[0], a.y * CMD_LIMIT[1], a.w * CMD_LIMIT[2]];
       if (walker) { if (moving) walker.walk(...v); else walker.stop(); return; }
       const key = moving ? v.map((x) => x.toFixed(3)).join(',') : 'stop', now = performance.now();
-      if (key !== lastSent || now - lastSentT > 500) {
+      if (key !== lastSent || (moving && now - lastSentT > 500)) {
         sim.send(moving ? { type: 'walk', vx: v[0], vy: v[1], wz: v[2] } : { type: 'stop' }); lastSent = key; lastSentT = now;
       }
     },

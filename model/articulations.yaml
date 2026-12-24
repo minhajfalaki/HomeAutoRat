@@ -6,11 +6,13 @@ frame:
   note: X = x_gltf - X0; Y = Y0 - z_gltf; Z = y_gltf (glTF Y-up -> MuJoCo Z-up, metres)
 conventions: {kind: hinge | slide | fixed, axis: 'in the part''s local frame (part axes = world axes, origin at pivot), Z-up', open_sign: '+1/-1:
     a positive joint value always means opening (for every part)', range: 'degrees for hinge, metres for slide', status: needs_review | approved,
-  confidence: '0..1, detector''s own estimate'}
+  confidence: '0..1, detector''s own estimate', passage: 'true on a door the robot can walk through (house doors, the balcony slider), never on
+    cupboard doors or drawers; nav gives each one a doorway zone (decision 46)'}
 parts:
 - name: door_01
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -42,6 +44,7 @@ parts:
 - name: door_02
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -73,6 +76,7 @@ parts:
 - name: door_03
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -104,6 +108,7 @@ parts:
 - name: door_04
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -135,6 +140,7 @@ parts:
 - name: door_05
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -166,6 +172,7 @@ parts:
 - name: door_06
   room: unassigned
   kind: hinge
+  passage: true
   initial: open
   initial_value: 90
   status: needs_review
@@ -197,6 +204,7 @@ parts:
 - name: main_door
   room: unassigned
   kind: fixed
+  passage: true
   initial: closed
   initial_value: 0
   status: needs_review
@@ -233,6 +241,7 @@ parts:
 - name: balcony_slider_a
   room: balcony
   kind: slide
+  passage: true
   initial: open
   initial_value: 1.309
   status: needs_review
@@ -1584,7 +1593,8 @@ parts:
   closer: null
   break_force: null
   source: island:Apartment_108 (window living_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner
+    review: the carcass is on the +x side'
 - name: living_door_02
   room: living
   kind: hinge
@@ -1646,7 +1656,8 @@ parts:
   closer: null
   break_force: null
   source: island:Apartment_108 (window living_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner
+    review: the carcass is on the +x side'
 - name: living_drawer_03
   room: living
   kind: slide
@@ -2063,7 +2074,8 @@ parts:
   closer: null
   break_force: null
   source: island+depth:Apartment_44 (window nw_w)
-  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner review: the carcass is on the +x side'
+  notes: 'drawer: wide low front; slide range assumes 0.45 m depth (checked at the collision step); opening direction flipped to -x after owner
+    review: the carcass is on the +x side'
 - name: kids_room_door_01
   room: kids_room
   kind: hinge
@@ -2261,39 +2273,6 @@ parts:
   closer: null
   break_force: null
   source: island+depth:Apartment_39 (window nw_s)
-  notes: hinge side inferred from handle position
-- name: kids_room_door_07
-  room: kids_room
-  kind: hinge
-  initial: closed
-  initial_value: 0
-  status: needs_review
-  confidence: 0.65
-  material: wood
-  open_sign: -1
-  axis: [0, 0, 1]
-  pivot: [3.15, 8.4991, 0.215]
-  closed_dir: [-1.0, 0.0]
-  open_dir: [0.0, 1.0]
-  range: [0, 110]
-  size_wh_m: [0.53, 2.34]
-  front:
-    centre: [2.885, 8.4991, 1.385]
-    outward: [0.0, 1.0, 0.0]
-    bottom_z: 0.215
-    top_z: 2.555
-  handle_site: [2.921, 8.4981, 1.7753]
-  handle_count: 2
-  damping: 0.5
-  frictionloss: 0.0
-  armature: 0.01
-  stiffness: 0.0
-  springref: 0.0
-  mass: 5.0
-  latch: null
-  closer: null
-  break_force: null
-  source: depth:Apartment_44 (window nw_s)
   notes: hinge side inferred from handle position
 - name: kids_room_drawer_02
   room: kids_room
@@ -2711,27 +2690,45 @@ parts:
   break_force: null
   source: depth:Apartment_28 (window wbed_s)
   notes: hinge side inferred from handle position; pair of doors split at the middle between two handles (no groove found)
-# Static collision added by the owner (not in the source mesh). Box: centre and half-size, metres, manifest frame. Collision only.
 extra_collision:
 - name: master_bedroom_window_glass
   reason: east window has a 110 mm sill and a lintel but no glass in the source mesh; owner asked for a pane so the house is closed (2026-12-22)
   pos: [9.655, 4.33, 1.47]
   size: [0.01, 2.08, 1.36]
 floor_exact:
-  note: low floor-level surfaces whose collision comes from the visual mesh (1 cm raster, 1 mm heights) instead of the 4 cm voxels
-    (decision 31, 2026-12-22). In each bbox (MuJoCo x0 y0 x1 y1) voxels below 0.16 m are removed in columns with nothing above them
-    (walls and jambs stay), and boxes from z = 0 to the visual height are added for every cell 5 mm..max_height above the floor.
-    Movable parts are left out of the raster. The kids_room gym bed is deliberately not listed (soft, not walkable, decision 32).
+  note: low floor-level surfaces whose collision comes from the visual mesh (1 cm raster, 1 mm heights) instead of the 4 cm voxels (decision 31,
+    2026-12-22). In each bbox (MuJoCo x0 y0 x1 y1) voxels below 0.16 m are removed in columns with nothing above them (walls and jambs stay),
+    and boxes from z = 0 to the visual height are added for every cell 5 mm..max_height above the floor. Movable parts are left out of the raster.
+    The kids_room gym bed is deliberately not listed (soft, not walkable, decision 32).
   res_m: 0.01
   max_height: 0.15
   regions:
-  - {name: open_bathroom_floor, bbox: [0.26, 5.95, 1.88, 7.43]}
-  - {name: attached_toilet_floor, bbox: [7.53, 5.79, 9.57, 7.43]}
-  - {name: balcony_sill, bbox: [3.36, 1.98, 6.34, 2.22]}
-  - {name: door_04_frame_base_s, bbox: [6.36, 4.83, 6.55, 4.94]}
-  - {name: door_04_frame_base_n, bbox: [6.36, 5.75, 6.55, 5.87]}
-  - {name: door_05_frame_base_s, bbox: [7.35, 7.71, 7.54, 7.83]}
-  - {name: door_05_frame_base_n, bbox: [7.35, 8.55, 7.54, 8.67]}
-  - {name: door_06_frame_base_w, bbox: [7.73, 5.79, 7.85, 5.99]}
-  - {name: main_door_frame_base_w, bbox: [3.33, 10.79, 3.44, 11.03]}
-  - {name: main_door_frame_base_e, bbox: [4.40, 10.79, 4.53, 11.03]}
+  - name: open_bathroom_floor
+    bbox: [0.26, 5.95, 1.88, 7.43]
+  - name: attached_toilet_floor
+    bbox: [7.53, 5.79, 9.57, 7.43]
+  - name: balcony_sill
+    bbox: [3.36, 1.98, 6.34, 2.22]
+  - name: door_04_frame_base_s
+    bbox: [6.36, 4.83, 6.55, 4.94]
+  - name: door_04_frame_base_n
+    bbox: [6.36, 5.75, 6.55, 5.87]
+  - name: door_05_frame_base_s
+    bbox: [7.35, 7.71, 7.54, 7.83]
+  - name: door_05_frame_base_n
+    bbox: [7.35, 8.55, 7.54, 8.67]
+  - name: door_06_frame_base_w
+    bbox: [7.73, 5.79, 7.85, 5.99]
+  - name: main_door_frame_base_w
+    bbox: [3.33, 10.79, 3.44, 11.03]
+  - name: main_door_frame_base_e
+    bbox: [4.4, 10.79, 4.53, 11.03]
+nav_tight_passages:
+  note: navigation only (Step 1 ignores this). Boxes (MuJoCo x0 y0 x1 y1) where the robot's centre may use the doorway-zone
+    rules (smaller inflation, arm contact allowed), for gaps narrower than the robot's arm span that the house is meant to be
+    walked through (decision 61, 2026-12-24).
+  regions:
+  - name: kids_room_entry
+    reason: the neck just inside door_02, between the wall corner at (2.0, 8.1) and the bed and cabinet; 0.286 m clearance against
+      the 0.3205 m needed with arms out. Owner chose to let the arms brush here so the kids room is reachable (2026-12-24)
+    bbox: [1.9, 8.1, 2.5, 8.5]

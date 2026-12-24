@@ -87,9 +87,9 @@ Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_af
 - Manifest field `depth_m` (optional) overrides the ray-cast cabinet depth. Model now has 78 joints; 0 closed-pose penetrations; 30 joints are range-clamped.
 
 ## Open issues (to resolve with the owner)
-- **Blocked joints:** `living_door_02`, `kids_room_door_07` and `kids_room_door_10` can barely move (range under 0.06 deg: something static or a neighbouring front is in the way, or the part is mis-detected). Needs a visual check, then fix, retype or remove.
+- **Blocked joints:** `living_door_02`, `kids_room_door_07` and `kids_room_door_10` can barely move (range under 0.06 deg: something static or a neighbouring front is in the way, or the part is mis-detected). Needs a visual check, then fix, retype or remove. *2026-12-24: `kids_room_door_07` was the cabinet's fixed end panel and is removed (decision 60).*
 - **Static parts with no pivots:** `master_bedroom_door_01`, `hall_door_01` and `living_flap_01..03` are left fixed (no hinge/axis in the manifest) and are not in the MJCF. Pivots need to be decided before they can be articulated.
-- Door swing directions and `door_02` (limited to 47.5 deg) / `door_04` (69.8 deg) are still `needs_review`.
+- Door swing directions and `door_04` (69.8 deg) are still `needs_review`. `door_02` was limited to 47.5 deg by the mis-detected `kids_room_door_07` cell; it now opens 83.9 deg, held by its own frame (decision 60, 2026-12-24).
 
 ## Step 1d: press-and-hold test page (review gate 3, before deploying)
 
@@ -141,7 +141,7 @@ The owner opened the page in a desktop web browser (browser name and version not
 
 # SPEC_NAV: walking and navigation
 
-Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-22.
+Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-23.
 
 | item | status | evidence |
 |---|---|---|
@@ -153,10 +153,10 @@ Acceptance checklist, updated as evidence appears. Commands run from the repo ro
 | Same ONNX policy walks in the browser with keyboard and phone joystick | **pass in automated tests; owner to try it** | `web/walk.html`. Node: `web/tests/walk_parity.mjs` (observation builder vs Python 1.2e-7; targets vs upstream 3e-5 with upstream's own previous action: onnxruntime-web and native ORT differ by that much on identical input, decisions item 20) and `web/tests/walk_headless.mjs` (60 s random commands, seeds 0-5, no fall, 11x real time). Chrome (software GL): `web/tests/walk_browser.mjs` holds W, S, A, D, Q after 1.5 s standing: all move, no fall. Phone sticks are built but untested on a real phone |
 | Robot reaches every room and the balcony by teleop | **done: owner-tested 2026-12-22, all rooms in both modes, no falls**; automated tours pass (gym bed excluded, decision 32) | 7 tours (balcony, guest_bedroom, open_bathroom, kids_room, master_bedroom, attached_toilet, kitchen), spawn -> room -> spawn, no falls in each: Python `tools/tour_walk.py`; Python mode through `sim/server.py` `tools/tour_remote.py`; browser mode's JS Walker + WASM `web/tests/tour_headless.mjs`. Viewer: `web/tests/apartment_robot.mjs local` / `remote` (W 2.5 s >= 1 m, Q 2 s >= 2.1 rad, follow camera on the robot). Arm contact in narrow doorways; `docs/floor_report.md` sections 5, 7 |
 | `docs/floor_report.md` lists every step and doorway | **done** (steps approved 2026-12-22; doorways added after) | `docs/floor_report.md`: 6 height changes, exact collision floor (section 4), 7 doorways vs robot width (section 5), foot sink/slip (section 6) |
-| Clicking a goal makes the robot walk there and turn | not started | Phase 3 |
-| Unreachable goals reported within 2 s | not started | Phase 3 |
-| `nav_eval.py` >= 95% success, 0 contacts, 0 falls | not started | Phase 3 |
-| No room names or coordinates from this apartment in `nav/`, `robot/`, `sim/` | holds so far | `robot/` and `sim/` read only a scene file and joint/sensor names; `sim/scene.py` reads the scene's `initial:<joint>` numerics. Apartment routes live in `tools/floor_walk.py` and `tools/tour_walk.py`; `sim/server.py` finds the robot as the scene's free-joint root |
+| Clicking a goal makes the robot walk there and turn | **pass in automated test (Remote mode); owner to try it** | `web/tests/nav_remote.mjs`: G, press and drag on the floor to (4.2, 2.6) heading 90 deg; arrived 0.06-0.19 m from the goal, heading within 4 deg, no fall; overlays toggle; no page errors. Remote (Python) mode only; the browser's local mode has no navigation |
+| Unreachable goals reported within 2 s | **pass** | `tools/nav_eval.py`: 6/6 unreachable cases (closed doors, goal inside the bed, the kids room, 2 random pairs) reported in at most 1.2 s wall (map rebuild for a changed door state included; under 12-worker load), robot not moved; browser 0.22-0.32 s |
+| `nav_eval.py` >= 95% success, 0 contacts, 0 falls | **not met: 91% (91/100) on reachable random pairs, 108/118 on all reachable cases; counted contacts in 8 runs; 0 falls** (2026-12-24 run, after decisions 60-61). Owner approved the gate with these results on 2026-12-24 (decision 62) | `work/nav_eval/summary.md`; failure plots and GIFs in `docs/renders/nav_eval/`. After the owner's margin 0.02 m, 2.5 cm cells and 0.4 m/s (decisions 56-58). Failures: elbow brushes outside doorway zones x8 (1 cm spare when turning on the spot), ankle on the door_02 leaf in the tight opening, arm jammed in door_05 and on the way to the toilet x2, one fall on the balcony sill |
+| No room names or coordinates from this apartment in `nav/`, `robot/`, `sim/` | holds | `nav/` is numpy-only and takes boxes, doors and a robot footprint; `sim/nav_bridge.py` reads the scene and the manifest's `passage: true` parts (decision 46). Apartment cases live in `tools/nav_eval.py`, routes in `tools/floor_walk.py` and `tools/tour_walk.py`; `sim/server.py` finds the robot as the scene's free-joint root |
 
 ## Phase 1 notes
 
@@ -184,3 +184,50 @@ Acceptance checklist, updated as evidence appears. Commands run from the repo ro
   `state` message; the browser (`web/index.html`, default `?scene=robot`) loads the same scene + `model/bhl` in WASM and applies
   `initial:*`; follow camera (F key / Follow button). The door test page is `?scene=test` (door tests updated).
 - Not checked: real-GPU frame rate in the apartment viewer (headless Chrome renders in software, ~2 fps); phone sticks on a phone.
+
+## Phase 3 notes (navigation; gate: owner review of the first nav_eval results; approved 2026-12-24)
+
+- `nav/` (numpy only, house-agnostic):
+  - `grid.py`: oriented-box rasterising, conservative.
+  - `costmap.py`: distance field, zone-aware inflation, costs, components.
+  - `zones.py`: doorway zones.
+  - `navmap.py`: static raster once, movable parts per state, LRU cache by quantised joint state.
+  - `planner.py`: A*, shortcut, resample, snapping.
+  - `follower.py`: pure pursuit, arrival, step-up starts, stall recovery.
+  - `watchdog.py`, `pose.py` (`GroundTruthPose`), `navigator.py`.
+  The robot is reached only through `walk(vx, vy, wz)`.
+- `sim/nav_bridge.py` builds the map from the MuJoCo scene and `model/articulations.yaml`, and measures the robot footprint from
+  the model (decision 47). Map: 237 x 262 cells of 5 cm, 7 doorway zones, r_full 0.351 m, r_zone 0.189 m, built in about 3 s.
+- `sim/server.py`: the `goal` message drives the Navigator; it sends `nav`, `nav_path` and `nav_grid`. `web/src/nav.js` adds goal
+  mode (G), the grid, inflation and zone overlays, path, look-ahead and the status line.
+- First `tools/nav_eval.py` results (2026-12-23; 5 cm cells, margin 0.05 m, 0.3 m/s): 65/69 reachable pairs, 2 runs with counted
+  contacts, 0 falls; 31 of 100 pairs unreachable across the dining-table split (decision 54).
+- After the owner's answers (decisions 56-58: margin 0.02 m outside zones, 2.5 cm cells, 0.4 m/s, steps crossed at top speed),
+  seed 0, 100 pairs + 20 named and doorway cases, 12 workers, 148 s:
+  - Unreachable: 6/6 reported in at most 1.2 s. 98 of 100 pairs are now reachable.
+  - Reachable pairs: 88/98 (90%). All reachable cases: 102/114.
+  - Falls 1 (balcony sill, about 30 deg off square at 0.4 m/s). Counted contacts in 9 runs (68 ticks), almost all elbow brushes
+    on walls and cupboard doors. Allowed arm contacts in doorway zones: 24 runs, 841 ticks.
+  - Walked / A* length: median 1.01, p90 1.22. About 3.6 sim s per metre.
+  - Final position error at most 0.23 m, heading at most 10.3 deg. 34 stall restarts (decision 52).
+  - Every sill and raised-floor case passes. The kids room stays cut off: it connects only at r_full 0.30 m, below the robot's
+    0.3005 m arm span.
+- After decision 60 (kids_room_door_07 removed, door_02 opens 83.9 deg; 2026-12-24), same seed and settings, 156 s:
+  - The free space changed, so the random pairs were drawn again: 97 reachable, 3 unreachable, which can't be compared one to one
+    with the run above.
+  - Reachable pairs: 83/97 (86%). All reachable cases: 98/113. Unreachable 7/7, reported in at most 0.70 s.
+  - Falls 1 (pair_003, the same sill crossing). Stuck 2 (door_door_05, pair_004). Counted contacts in 13 runs (77 ticks): 12
+    are elbow brushes on walls or cupboard doors of 1-13 ticks, and pair_004 is a 37-tick ankle contact while stuck.
+  - None is at door_02. The door_02 doorway case now passes with no contact (before: a counted ankle contact on the leaf).
+  - Walked / A* median 1.016, p90 1.206; 3.59 s/m; final error at most 0.27 m, heading at most 11.8 deg; 31 restarts.
+  - The kids room interior is still cut off, now by a 0.58-0.62 m gap between the bed's foot corner and the cabinet.
+- Decision 61 (2026-12-24): a tight passage just inside door_02 (house data, `nav_tight_passages`) uses the doorway rules, so
+  the kids room is reachable. `room_hall_to_kids` arrives (6 allowed arm-contact ticks, none counted), and
+  `door_kids_room_entry_tight` passes. Full run, same seed:
+  - All 100 random pairs reachable (the kids room joined the rest). Reachable pairs 91/100 (91%); all reachable cases
+    108/118 (92%). Unreachable 3/3, reported in at most 0.43 s.
+  - Falls 0 (the sill crossing fell in the last draw; this draw's pairs differ). Stuck 2 (door_door_05, pair_004).
+  - Counted contacts in 8 runs (28 ticks), all elbow brushes on walls of 1-8 ticks, none in the kids room. 5 runs go into
+    or out of the kids room; 4 pass, and pair_025's one counted tick is on a hall wall.
+  - Walked / A* median 1.019, p90 1.194; 3.55 s/m; final error at most 0.30 m, heading at most 10.6 deg.
+- Not checked: real-GPU frame rate; a human clicking goals in the viewer.

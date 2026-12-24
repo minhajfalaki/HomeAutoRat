@@ -487,13 +487,6 @@
    "status": "needs_review",
    "confidence": 0.8
   },
-  "kids_room_door_07": {
-   "cls": "door",
-   "kind": "hinge",
-   "room": "kids_room",
-   "status": "needs_review",
-   "confidence": 0.65
-  },
   "kids_room_drawer_02": {
    "cls": "drawer",
    "kind": "slide",

@@ -193,7 +193,7 @@ that gives the most room:
 | doorway | open at | leaf | nearest obstacle (- / + side of the centre) | straight corridor | margin each side for 0.322 m |
 |---|---|---|---|---|---|
 | door_01 (open_bathroom) | 90 deg | 0.62 m | 0.293 m (its own leaf) / 0.330 m | **0.622 m** | **-0.011 m** |
-| door_02 (kids_room) | 47.5 deg | 0.80 m | 0.143 m (leaf) / 0.348 m | **0.490 m** (path 0.10 m off centre) | **-0.077 m** |
+| door_02 (kids_room) | 83.9 deg (was 47.5, decision 60) | 0.80 m | limited by the hinge-side frame | **0.701 m** (path 0.003 m off centre; was 0.490 m) | +0.028 m (was -0.077 m) |
 | door_03 (guest_bedroom) | 84.9 deg | 0.80 m | 0.357 / 0.388 m | 0.746 m | +0.051 m |
 | door_04 (master_bedroom) | 69.8 deg | 0.80 m | 0.287 / 0.412 m | 0.699 m | +0.027 m |
 | door_05 (kitchen) | 73.8 deg | 0.70 m | 0.257 / 0.337 m | **0.595 m** | **-0.025 m** |
@@ -203,7 +203,8 @@ that gives the most room:
 - **door_01:** the owner's figure checks out. It is 0.293 m from the door centre to the open leaf and 0.330 m to the other jamb,
   against 0.322 m needed, so it is 1 cm short on the leaf side even on a perfect line. Either forearm brushes the leaf or the
   jamb on every pass: this is the bath_step contact.
-- **door_02 and door_05** are tighter still: door_02 can only open 47.5 deg (furniture behind it), and door_05's corridor is 0.595 m.
+- **door_05** is tighter still: its corridor is 0.595 m. (door_02 was too, at 47.5 deg, until 2026-12-24: the "furniture" behind it was a
+  mis-detected cupboard cell, removed in decision 60. It now opens 83.9 deg and has 2.8 cm to spare each side.)
   The robot gets through all three because the arms are compliant: they brush and slide, and no tour fell. Phase 3 rule:
   contact is expected in these three doorways unless the arms are tucked.
 - **Below 0.15 m** only the feet and shins count (0.254 m walking), so the floor-level frame bases never block the feet.
