@@ -1,8 +1,9 @@
 // Remote physics source: a Python MuJoCo server (sim/server.py) steps the scene; this page only applies the poses it streams.
 // Exposes the same interface as sim.js (parts, byName, bodyPose, q, frac, setCtrl, spawn, timestep) so scene/interact/hud are unchanged.
 // Protocol: first text message {type:'hello', bodies, parts, spawn, robot, ...}; then binary Float32 frames
-//   [simTime, 7 floats per body (x y z qw qx qy qz), one qpos per part]; with a robot also text {type:'state', ...} (~5 Hz).
-// Commands go back as JSON (walk / stop / reset / set_part).
+//   [simTime, 7 floats per body (x y z qw qx qy qz), one qpos per part]; with a robot also text {type:'state', ...} (~5 Hz)
+//   and the navigation messages nav / nav_path / nav_grid (handed to sim.onNav, set by nav.js).
+// Commands go back as JSON (walk / stop / reset / set_part / goal / nav_grid).
 
 export function connectRemote(url, onStatus = () => {}) {
   return new Promise((resolve) => {
@@ -19,6 +20,7 @@ export function connectRemote(url, onStatus = () => {}) {
         if (typeof ev.data === 'string') {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'state') { if (sim) sim.robotState = msg; return; }
+          if (typeof msg.type === 'string' && msg.type.startsWith('nav')) { if (sim) sim.onNav?.(msg); return; }   // navigation (nav.js)
           if (msg.type !== 'hello') return;
           if (!sim) sim = build(msg, ws, stat);
           else sim._rebind(ws);
@@ -55,7 +57,7 @@ function build(hello, ws0, stat) {
 
   const sim = {
     parts, byName, spawn: hello.spawn, timestep: hello.timestep, remote: true, url: stat.url,
-    robot: hello.robot ?? null, robotState: null,
+    robot: hello.robot ?? null, robotState: null, onNav: null,
     get status() { return stat.state; },
     time: () => simTime,
     get frames() { return frames; },

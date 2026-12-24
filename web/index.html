@@ -48,6 +48,12 @@
     .stick span { position: absolute; left: 0; right: 0; bottom: -20px; text-align: center; font-size: 11px; opacity: .7; }
     #stickL { left: 24px; } #stickR { right: 24px; } body.robot.touch .stick, body.robot.sticks .stick { display: block !important; }
     #attr { position: fixed; left: 12px; bottom: 8px; font-size: 11px; opacity: .55; pointer-events: none; }
+    /* navigation (Python mode only) */
+    .nav-only { display: none !important; } body.nav .nav-only { display: block !important; } body.nav button.nav-only { display: inline-block !important; }
+    #navpanel { right: 12px; top: 64px; padding: 8px 10px; pointer-events: auto; font-size: 13px; }
+    #navpanel label { display: inline-block; margin-left: 8px; } #navpanel input { vertical-align: middle; }
+    #hud .rline.nav-arrived { color: #6be38f; } #hud .rline.nav-unreachable, #hud .rline.nav-stuck, #hud .rline.nav-fell { color: #ff8b6b; }
+    #hud .rline.nav-walking, #hud .rline.nav-planning { color: #8fc3ff; }
   </style>
 </head>
 <body oncontextmenu="return false">
@@ -55,9 +61,14 @@
   <div id="hud" class="panel idle"><div class="name test-only">Press and hold a door or drawer</div>
     <div class="val test-only"></div><div class="bar test-only"><i></i></div><div class="state test-only"></div>
     <div class="robot-only"><div class="rstate" id="rst">starting…</div><div class="rline" id="rcmd"></div><div class="rline" id="rpos"></div>
-      <div class="keys">W/S forward/back · A/D sideways · Q/E turn · Space stop · R reset · F follow · hold keys</div></div>
+      <div class="rline nav-only" id="rnav"></div>
+      <div class="keys">W/S forward/back · A/D sideways · Q/E turn · Space stop · R reset · F follow · hold keys</div>
+      <div class="keys nav-only">G goal mode: tap the floor for a goal, drag to give it a heading · Space stops it</div></div>
     <div id="simstat" class="hint"></div></div>
   <div id="side" class="panel"><label>Physics source <select id="source"><option value="local">Local (WASM)</option><option value="remote">Remote (Python)</option></select></label><span id="fps">-- fps</span><button id="closeAll" type="button" class="test-only">Close all</button><button id="follow" type="button" class="robot-only">Follow</button><button id="sticks" type="button" class="robot-only off">Sticks</button><button id="reset" type="button" class="robot-only">Reset</button></div>
+  <div id="navpanel" class="panel nav-only"><button id="navgoal" type="button" class="nav-only off">Goal</button>
+    <label><input type="checkbox" id="nav_grid" /> grid</label><label><input type="checkbox" id="nav_infl" /> inflation</label>
+    <label><input type="checkbox" id="nav_path" /> path</label><label><input type="checkbox" id="nav_look" /> look-ahead</label></div>
   <div id="stickL" class="stick"><i></i><span>move</span></div><div id="stickR" class="stick"><i></i><span>turn</span></div>
   <div id="attr" class="robot-only">Robot: Berkeley Humanoid Lite (HybridRobotics), CC BY-SA 4.0 · policy: MIT · MuJoCo WASM + onnxruntime-web</div>
   <div id="loading"><div id="loadmsg">Loading apartment…</div><div class="bar"><i></i></div><div id="err"></div></div>

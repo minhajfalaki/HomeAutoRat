@@ -2,7 +2,7 @@
   <!-- GENERATED test actuators. Used only by the web test page and validate.py; a robot scene leaves this file out so parts are passive. -->
   <actuator>
     <position name="door_01_act" joint="door_01" kp="1268" kv="101.4" ctrllimited="true" ctrlrange="0 1.5708" forcelimited="true" forcerange="-81.13 81.13"/>
-    <position name="door_02_act" joint="door_02" kp="2664" kv="213.1" ctrllimited="true" ctrlrange="0 0.8295" forcelimited="true" forcerange="-170.5 170.5"/>
+    <position name="door_02_act" joint="door_02" kp="2664" kv="213.1" ctrllimited="true" ctrlrange="0 1.4649" forcelimited="true" forcerange="-170.5 170.5"/>
     <position name="door_03_act" joint="door_03" kp="2664" kv="213.1" ctrllimited="true" ctrlrange="0 1.4826" forcelimited="true" forcerange="-170.5 170.5"/>
     <position name="door_04_act" joint="door_04" kp="2663" kv="213.1" ctrllimited="true" ctrlrange="0 1.2178" forcelimited="true" forcerange="-170.4 170.4"/>
     <position name="door_05_act" joint="door_05" kp="1787" kv="143" ctrllimited="true" ctrlrange="0 1.2884" forcelimited="true" forcerange="-114.4 114.4"/>
@@ -65,7 +65,6 @@
     <position name="kids_room_door_04_act" joint="kids_room_door_04" kp="10.44" kv="0.8353" ctrllimited="true" ctrlrange="0 1.7257" forcelimited="true" forcerange="-10 10"/>
     <position name="kids_room_door_05_act" joint="kids_room_door_05" kp="123.9" kv="9.914" ctrllimited="true" ctrlrange="0 0.2373" forcelimited="true" forcerange="-10 10"/>
     <position name="kids_room_door_06_act" joint="kids_room_door_06" kp="130.3" kv="10.42" ctrllimited="true" ctrlrange="0 0.7119" forcelimited="true" forcerange="-10 10"/>
-    <position name="kids_room_door_07_act" joint="kids_room_door_07" kp="297.6" kv="23.81" ctrllimited="true" ctrlrange="0 0.001" forcelimited="true" forcerange="-19.04 19.04"/>
     <position name="kids_room_drawer_02_act" joint="kids_room_drawer_02" kp="1256" kv="100.5" ctrllimited="true" ctrlrange="0 0.1063" forcelimited="true" forcerange="-30.15 30.15"/>
     <position name="kids_room_drawer_03_act" joint="kids_room_drawer_03" kp="1256" kv="100.5" ctrllimited="true" ctrlrange="0 0.43" forcelimited="true" forcerange="-30.15 30.15"/>
     <position name="kids_room_door_08_act" joint="kids_room_door_08" kp="205" kv="16.4" ctrllimited="true" ctrlrange="0 1.9199" forcelimited="true" forcerange="-13.12 13.12"/>

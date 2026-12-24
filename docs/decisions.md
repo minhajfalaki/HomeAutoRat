@@ -146,3 +146,203 @@
 
 44. **Teleop accepted by the owner's manual test:** all rooms (gym bed excluded) in both modes, browser (local WASM) and Python
     (`?physics=remote`), no falls. No problem reported with the widened start-up kick, so decision 34 stands (no revert).
+
+## 2026-12-23: Phase 3 doorway rule (owner, before Phase 3 starts)
+
+45. **Doorways get a smaller inflation, and arm contact is allowed there.** Decided by the owner on 2026-12-23.
+    - **Why:** the spec's inflation (robot radius 0.308 m with arms + 0.05 m) needs about 0.72 m of clear width. door_01 (0.622 m),
+      door_05 (0.595 m) and door_02 (0.49 m) would make the open bathroom, kitchen and kids room unreachable (decision 38).
+    - **Doorway zones:** found from the manifest and scene, never from names or coordinates written into `nav/`. Each door joint
+      (hinge or slide, excluding cupboards and drawers) gets a zone covering its opening plus, for a hinge, its leaf's sweep around
+      the pivot. The sweep covers the 0.64 m gap between the open door_04 leaf and the bed.
+    - **Inflation inside a zone:** the robot's half-width without its arms, plus a small margin, instead of the full radius. The
+      exact value is measured from the robot model, not tuned per house. Outside the zones the spec's inflation is unchanged.
+    - **Contacts:** inside a zone, contact between an arm geom and a door leaf, jamb or wall is allowed and reported separately.
+      Every other contact still counts against the zero-contact rule: legs, feet or torso anywhere, and arms outside the zones.
+    - **Unchanged:** the robot, the policy and the house geometry.
+
+## 2026-12-23: Phase 3 navigation (nav/, sim/nav_bridge.py, tools/nav_eval.py)
+
+46. **Which doors get a doorway zone: an explicit manifest field, `passage: true`.** No existing field told room doors apart from
+    cupboard doors. Tried and rejected:
+    - kind;
+    - leaf width: door_01 0.624 m, but the fridge is 0.766 m and kids_room_door_09 0.745 m;
+    - leaf height: wardrobes are 2.02-2.34 m;
+    - pivot height plus leaf height: the slider has no height, and one wardrobe's pivot is only 3 cm above the threshold;
+    - presence of `front`: that comes from the detector, not from meaning.
+
+    So `model/articulations.yaml` gets `passage: true` on door_01..06, main_door and balcony_slider_a, documented under
+    `conventions`. `tools/06_build_mjcf.py` ignores it, and the rebuilt `model/apartment.xml` is byte-identical.
+    - **Rule** (`sim/nav_bridge.py` picks the doors, `nav/zones.py` builds the zones): a part with `passage: true`, kind hinge or
+      slide, whose joint is in the scene.
+    - **Opening:** the closed leaf's long axis (PCA of its footprint).
+    - **Wall depth:** each end of the opening probes into the jamb. The jamb is searched within 0.2 m outward, with 7 probes; take
+      the smallest depth found, capped at 0.3 m.
+    - **Zone:** the opening rectangle (half-depth = the larger of the wall depth and the leaf's half-thickness) plus, for a hinge,
+      the leaf's swept area over its full range in 3 deg steps. That is dilated by the full inflation radius so the robot's centre
+      can enter it.
+    - The main door is closed in the scene and leads outside, so it has no reachable zone.
+    - **Measured zones** (opening / wall half-depth, m): door_01 0.618 / 0.175, door_02 0.794 / 0.15, door_03 0.794 / 0.2,
+      door_04 0.794 / 0.125, door_05 0.694 / 0.175, door_06 0.694 / 0.15, balcony_slider_a 1.448 / 0.325. The opening is the
+      leaf's length; the clear width past an open leaf is smaller (decision 38).
+47. **Robot footprint, measured from the model** (`sim/nav_bridge.robot_geometry`; the same geoms as `tools/doorway_widths.py`).
+    - **Method:** the policy stands the robot for 1.5 s in a scratch MjData. Robot collision geoms are taken at that pose in the
+      base frame.
+    - **Arms:** found by structure, as the robot-tree branches that do not lead to a foot (shoulder_yaw and elbow_roll bodies).
+    - **Navigation centre:** the footprint's bounding-box centre, at (0.0679, -0.0006) m in the base frame. This is the point
+      planned for and reported, not the free-joint origin.
+    - **Half-widths:** with arms 0.3005 m, without arms 0.1391 m. Height 0.7876 m, so the grid's height band is 0.05-0.8876 m.
+    - **Inflation:** with a 0.05 m margin, r_full = 0.351 m outside zones and r_zone = 0.189 m inside them. Not tuned per house.
+    - **door_02 check:** in its 0.49 m clear opening the best cell is 0.247 m from the nearest obstacle (> 0.189 m), so free cells
+      exist and the margin stays.
+48. **Costs.**
+    - Outside zones: the spec's gradient, cost 1 + 8 t^2 over 0.3 m beyond r_full.
+    - Inside a zone, the band where the arms may touch (r_zone <= distance < r_full) costs up to 30 more per cell, ramping toward
+      the obstacle. This keeps paths in the middle of an opening.
+    - The same extra ramp, measured to movable parts only, applies everywhere. An arm hooking a passive leaf (door_04) drags it,
+      so paths keep clear of leaves when there is room.
+49. **Replanning.** The map is checked every 0.5 s. Its hash is built from the moving joints' positions, quantised to 1 deg or
+    1 cm. The robot replans only when the rest of its path (beyond 0.2 m) is now blocked, or when it is more than 0.35 m off the
+    path, and never sooner than 1 s after the last plan.
+50. **Watchdog.** "Stuck" means it moved less than 0.1 m in 5 s and turned less than 0.5 rad. An in-place turn counts as
+    progress.
+51. **Follower limits, from the policy's measured behaviour** (`docs/envelope_sweep.csv`, bench runs 2026-12-23).
+    - **Turning in place:** |wz| 0.7-0.8.
+      - At 0.5 or less there is no turn; at 0.6 it turns about 0.2 rad/s and then stops.
+      - 0.7 gives 0.76 rad/s and 0.8 gives 0.87 rad/s.
+      - Above about 0.9 it jumps to about 1.1 rad/s and drifts 0.2-0.4 m.
+    - **Slowest forward command:** v_min 0.2 m/s. At 0.12 the policy settled into a stand in the apartment.
+    - **Other limits:**
+      - lateral acceleration 0.06 m/s^2;
+      - cross-track vy with gain 1.0, at most 0.1 m/s;
+      - look-ahead 0.3-0.5 m;
+      - turn in place above 60 deg off the look-ahead point, back to tracking below 30 deg;
+      - arrive within 0.10 m, then turn to within 5 deg of the goal heading.
+52. **Stall recovery and step-up starts** (`nav/follower.py`). The policy can drop into a stable stand while the command shrinks.
+    In the first run this happened on the switch from an in-place turn to walking, and in the final turn at the goal. The robot
+    then stood with a valid command until the watchdog fired. That was most of the 41 reachable runs that did not arrive in the
+    first full run.
+    - **Step-up starts:** a command starting from rest jumps straight to v_min, or to the minimum turn rate, instead of ramping
+      through the dead zone. This is the walker's own launch rule.
+    - **Stall recovery:** if the robot neither moves 3 cm nor turns 6 deg for 1 s under a motion command, the follower sends zero
+      for 0.6 s. The walker then counts as idle and its start-up kick restarts the gait.
+    - **Cost:** the kick moves the robot about 0.1 m forward, so a robot restarted at the goal can end up to about 0.2 m away.
+    - **Result:** reachable random pairs went from 37/69 to 65/69. No change to the robot, the policy or `robot/walker.py`.
+53. **Planner details.**
+    - 8-connected A*, no corner cutting, octile heuristic.
+    - Shortcutting is greedy line of sight and never raises the path cost; the path is resampled every 0.1 m.
+    - Goal snapping: a blocked goal moves to the nearest free cell within 0.3 m in the robot's component. Otherwise it is
+      `goal_blocked`; a goal in another component is `no_path`. Connected components are kept with each map, so both answers come
+      back in about 1 ms.
+    - Start snapping: a robot standing in an inflated cell starts from the nearest free cell within 0.3 m.
+54. **Finding, for the owner: the spec's inflation splits the apartment.** The passage west of the dining table is 0.72 m wide. Its
+    best clearance on the 5 cm grid is 0.335 m, short of r_full 0.351 m, so living room and balcony are not connected to the hall
+    and the rooms beyond. The kids_room interior beyond the door_02 zone is also cut off. nav_eval reports these as unreachable,
+    and 31 of 100 random pairs fall across the split. Not tuned. Options for the owner:
+    - a smaller margin (checked: 0.02 m connects living room and hall, 0.03 m does not);
+    - a finer grid;
+    - corridor zones on the doorway pattern (arms allowed to brush);
+    - accept it.
+
+    **Owner, 2026-12-23: 0.02 m margin and a finer grid (decision 56).**
+55. **Finding, for the owner: low-step and sill crossings at spec speed.** The spec's top speed is 0.3 m/s. Straight crossings
+    at 0.25 m/s stall on the bath and toilet steps going in. The southbound balcony sill stalls at every speed up to 0.35 m/s
+    and crosses at 0.4 m/s. The follower slows on curves and near doors, so some crossings happen at 0.2-0.3 m/s and stall.
+    This is a walking limit: no change to the model or the policy. Options for the owner:
+    - top speed 0.4 m/s, the keyboard speed that passed every teleop tour;
+    - keep 0.3 and accept these failures.
+
+    **Owner, 2026-12-23: 0.4 m/s (decision 57).**
+
+## 2026-12-23: owner decisions at the Phase 3 gate, and what followed
+
+56. **Margin 0.02 m outside doorway zones, 2.5 cm cells** (owner, answering decision 54).
+    - **Radii:** r_full = 0.3005 + 0.02 = 0.3205 m. Inside zones the margin stays 0.05 m (decision 45), so r_zone is still 0.189 m.
+      The door_02 opening's best cell is now 0.283 m from the nearest obstacle.
+    - **Map:** 473 x 524 cells. Living room, balcony and hall are one component, and 98 of the 100 random pairs are reachable
+      (was 69).
+    - **Cost, for the owner:** standing, the robot's farthest point from its centre is 0.310 m (an elbow corner), so a turn on the
+      spot has 1 cm to spare. Turning on the spot also drifts the centre about 0.19 m forward from a stand (the walker's start-up
+      kick) and up to 0.1 m sideways. Elbow brushes outside the zones (walls, cupboard doors) went from 2 runs to 8-9.
+    - **Components** are now labelled by row runs: the same partition (checked against the old BFS), 0.51 s -> 0.006 s at
+      2.5 cm. The whole cost map builds in about 0.7 s.
+57. **Top speed 0.4 m/s** (owner, answering decision 55). The keyboard speed; the walker clamps vx at 0.4.
+58. **Floor steps are crossed at top speed** (`nav/navmap.py`, `nav/follower.py`).
+    - **Why:** with 0.4 allowed, the sill still stalled, because the follower slowed to 0.23 m/s just before it. Its
+      lateral-acceleration limit used the pursuit curvature, which mostly reflects the gait's +-10-15 deg heading sway.
+    - **Step detection:** the map rasterises walkable tops (static boxes below the 0.05 m band) and marks edges where the floor
+      height changes by at least 5 mm. Only edges whose both sides are at least r_zone from a static obstacle count, so wall
+      footings and furniture plinths are left out. In this apartment that finds exactly the balcony sill (both edges) and the
+      bathroom and toilet raised floors, with nothing written about them in `nav/`.
+    - **Follower:** within 0.3 m of a step edge along the path it commands top speed with no vy. The speed limit uses the path's
+      own curvature ahead; the pursuit curvature counts only beyond 25 deg of heading error.
+    - **Result:** every sill and raised-floor case passes.
+    - **One fall:** pair_003, crossing the sill northbound about 30 deg off square at 0.4 m/s. On a bench with the sill's true
+      profile, square-on and 30 deg both cross. The outcome depends on gait phase, so this is reported, not tuned.
+59. **Watching a failure: exact live replay** (owner asked how to test the failure cases, 2026-12-23).
+    - `sim/server.py` takes a `place` message: reset, set any part's joint value directly, and stand the robot with its
+      navigation centre at a point and heading. Optional goals are given on the policy tick nav_eval uses: the first after
+      the 0.5 s stand, each next one on the tick after the previous arrives. The live run is then step-for-step the recorded
+      one.
+    - **Checked:** door_02's counted ankle contact and pair_015's two elbow contacts recur at the recorded times, and pair_003
+      falls 6.6 s in, as recorded.
+    - Before this the goal came on a wall-clock tick. Those replays came out differently: pair_015 had no contact and pair_003
+      did not fall. These failures are sensitive to a few milliseconds of timing.
+    - The contact rule of decision 45 moved into `sim/nav_bridge.SceneNav.contacts()`, shared by `tools/nav_eval.py` and the
+      server. Same counts on the cases rerun.
+    - The server sends contacts with each `state` message, and the viewer's nav line shows the latest one and a count of counted
+      ones per goal.
+    - `tools/nav_replay.py` lists the last run's cases and replays any of them, or any start and goal.
+    - `tools/nav_eval.py --only` now writes to `work/nav_eval/only/`, so the full run's results and pictures stay.
+    - Worker start-up retries the scene load: a dozen processes opening the same mesh files at once on Windows sometimes fail
+      to open one.
+
+60. **kids_room_door_07 removed; door_02 opens to 83.9 deg** (owner, 2026-12-24: "open the kids room door completely. There is
+    enough place to open"; the owner confirmed that the tall panel next to door_02 is a fixed end panel).
+    - **Cause:** door_02 stopped at 47.5 deg against a wall of kids_room_door_07's cupboard cell (static, y 8.08, x 2.62-3.15).
+      That "door" is the inner face of the built-in cabinet's south end panel (y 8.447-8.50). The detector took it for a
+      cupboard front, so the cell was carved into door_02's swing. A slice of the source mesh shows that swing space is empty.
+    - **Change:** the part was removed from `model/articulations.yaml` (with a comment saying why), and Step 1 was rebuilt from
+      the manifest up: 04, 03c, 05, 05b, 06, validate --write-clamps, 06, validate, 09, 08. No hand edits.
+    - **Rebuild result:** 77 joints (was 78). Closed-pose penetrations 0; 0 of 77 joints hit after clamps. The only clamp
+      changes: door_02 0.8295 -> 1.4649 rad (83.9 deg), and kids_room_door_07 gone.
+    - **Why not 90 deg:** at 85-86 deg the leaf meets the door frame's own boxes on the hinge side (x >= 3.11, y 7.61-7.65). That
+      is the same kind of limit as door_06 (83.9 deg).
+    - **Doorway:** the straight corridor is 0.490 -> 0.701 m, with 2.8 cm to spare each side for the 0.644 m walking width
+      (`tools/doorway_widths.py`, docs/floor_report.md section 5).
+    - **Phase 2 tour:** `tools/tour_walk.py --only kids_room` still passes, with no falls.
+    - **nav_eval after the change** (seed 0): 83/97 reachable pairs (86%), 98/113 of all reachable cases, 1 fall (the sill),
+      and 13 runs with counted contacts (elbow brushes). None is at door_02, and the door_02 doorway case now passes with no
+      contact. The free space changed, so the random pairs differ from the last run.
+    - **Still open:** the kids room interior stays unreachable for the planner. Past the door, the gap between the bed's foot
+      corner (about (2.04, 8.16)) and the cabinet's west face (x about 2.59) is about 0.58-0.62 m. It connects only with an
+      inflation radius of 0.288 m or less, under the arms' 0.3005 m half-width. Resolved by decision 61.
+61. **Tight passages: the kids room entry** (owner, 2026-12-24, choosing "mark it as a tight spot" over a general rule or
+    leaving the room unreachable).
+    - **Cause:** with door_02 open (decision 60), the kids room was still cut off. Just inside the door, the neck between the
+      wall corner at about (2.0, 8.1) and the bed and cabinet gives the robot's centre at most 0.286 m clearance. The planner
+      needs 0.3205 m with arms out (half-width 0.3005 + 0.02 margin).
+    - **Rule:** the house data can list boxes (`nav_tight_passages` in `model/articulations.yaml`, x0 y0 x1 y1) where the
+      robot's centre uses the doorway-zone rules of decision 45: inflation without the arms plus 0.05 m, the arm-band cost,
+      and arm contact allowed. Unlike a doorway zone the box is not dilated: it is the set of centre positions.
+    - **The box:** `kids_room_entry`, x 1.9-2.5, y 8.1-8.5. It is the smallest tried that connects the doorway area to the
+      room; the bed-cabinet corridor beyond already passes under the normal rule.
+    - **Code:** `nav/` stays house-agnostic (`nav.zones.TightPassage`, `build_zones(..., passages)`), and `sim/nav_bridge.py`
+      reads the boxes from the manifest. Step 1 ignores the new section, so nothing was rebuilt. `tools/nav_eval.py` makes a
+      doorway-style case for each one automatically, like it does for doors.
+    - **Checked:**
+      - `room_hall_to_kids` (hall to (2.05, 9.3)) was unreachable and is now reachable: 3.88 m walked against 3.62 m of A*,
+        arriving 5 cm from the goal, with 6 allowed arm-contact ticks and no counted ones.
+      - `door_kids_room_entry_tight` passes, with 6 allowed ticks.
+      - `door_door_02` passes with no contact.
+      - Full nav_eval (seed 0): all 100 random pairs reachable; 91/100 succeed, 108/118 of all reachable cases, 0 falls,
+        8 runs with counted elbow contact, none in the kids room.
+      - `web/tests/nav_remote.mjs` passes (run against a server started before this change, so it checks the viewer only).
+    - **Room size:** past the neck the robot's centre has only about 0.2-0.4 m² to stand in. The kids room is reachable but
+      cramped.
+62. **Phase 3 review gate approved** (owner, 2026-12-24: "it works now, the robot walked into the kids room, I approve").
+    - The owner checked it live after decision 61, sending the robot into the kids room from the viewer.
+    - Approved with the SPEC_NAV nav_eval target still not met: 91% of reachable random pairs against the spec's 95%, counted
+      elbow contact in 8 runs against 0, and 0 falls. That gap is recorded as open, not closed.
+    - Still open for later phases: elbow brushes on walls and cupboard doors outside the zones, door_05 and pair_004 getting
+      stuck, and the balcony sill crossing that fell once at about 30 deg off square.

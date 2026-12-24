@@ -349,10 +349,6 @@
     <geom type="box" pos="3.29 7.547 1.7" size="0.1 0.02 0.22" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="3.29 7.547 2.08" size="0.1 0.02 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="3.29 8.467 0.04" size="0.1 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.29 8.467 0.46" size="0.1 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.29 8.467 0.68" size="0.1 0.02 0.12" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.29 8.467 1.86" size="0.1 0.02 0.22" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.29 8.467 2.26" size="0.1 0.02 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="9.31 5.027 0.02" size="0.28 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="9.31 5.707 0.02" size="0.28 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="2.23 5.747 1.04" size="0.04 0.02 1.04" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -1846,7 +1842,7 @@
     <geom type="box" pos="3.53 1.407 0.46" size="0.06 0.04 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="8.83 2.107 0.48" size="0.76 0.06 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="8.83 2.107 2.08" size="0.76 0.06 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.21 8.847 0.58" size="0.02 0.36 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="3.21 8.867 0.58" size="0.02 0.34 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="9.51 3.147 0.5" size="0.08 0.06 0.06" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="9.51 4.027 0.46" size="0.08 0.74 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="7.71 3.147 0.46" size="0.04 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -1932,17 +1928,21 @@
     <geom type="box" pos="5.79 8.447 0.46" size="0.24 0.04 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.41 8.467 0.46" size="0.22 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.41 8.467 0.54" size="0.22 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="2.99 8.467 0.46" size="0.4 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="2.99 8.467 0.68" size="0.4 0.02 0.12" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="2.99 8.467 2.02" size="0.4 0.02 0.38" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.39 8.507 0.46" size="0.24 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.39 8.507 0.54" size="0.24 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.39 8.867 0.5" size="0.24 0.02 0.06" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="2.91 8.507 0.58" size="0.32 0.02 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="5.77 8.507 0.48" size="0.22 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.547 0.46" size="0.3 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.747 0.5" size="0.3 0.02 0.06" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="2.65 8.867 0.58" size="0.02 0.34 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="5.63 8.547 0.46" size="0.12 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.35 8.587 0.48" size="0.32 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.627 0.46" size="0.34 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.707 0.48" size="0.34 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="2.65 8.907 0.58" size="0.02 0.3 0.14" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="6.25 8.627 0.46" size="0.06 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.667 0.48" size="0.38 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.787 0.48" size="0.26 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -2075,7 +2075,7 @@
     <geom type="box" pos="1.37 8.347 0.5" size="0.1 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.387 0.5" size="0.14 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.39 8.467 0.5" size="0.24 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.51 8.467 0.52" size="0.32 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="3.21 8.467 0.52" size="0.62 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="5.81 8.467 0.5" size="0.22 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.37 8.507 0.5" size="0.26 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.35 8.547 0.5" size="0.28 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -3096,7 +3096,7 @@
     <geom type="box" pos="6.09 8.227 0.82" size="0.02 0.06 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="0.11 9.127 0.84" size="0.12 0.8 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="0.11 9.127 2.2" size="0.12 0.8 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.33 8.467 1.22" size="0.14 0.02 0.42" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="3.03 8.467 1.22" size="0.44 0.02 0.42" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.69 8.627 0.82" size="0.02 0.02 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.67 8.687 0.82" size="0.04 0.04 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="1.63 8.747 0.84" size="0.04 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -4033,7 +4033,7 @@
     <geom type="box" pos="1.89 6.367 2.12" size="0.02 0.4 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="2.69 5.987 2.16" size="0.54 0.02 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="2.69 7.387 2.16" size="0.54 0.02 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
-    <geom type="box" pos="3.29 8.247 2.1" size="0.1 0.24 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
+    <geom type="box" pos="3.29 8.227 2.1" size="0.1 0.22 0.02" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="2.79 7.627 2.16" size="0.6 0.02 0.08" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="7.45 7.747 2.12" size="0.14 0.02 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
     <geom type="box" pos="7.45 8.647 2.12" size="0.14 0.04 0.04" rgba="0.5 0.5 0.55 1" group="3"/>
@@ -4645,7 +4645,7 @@
       <site name="door_01_handle" pos="0.001 0.511 1.0255" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="door_02" pos="3.0987 7.5011 0">
-      <joint name="door_02" type="hinge" axis="0 0 -1" limited="true" range="0 0.8295" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
+      <joint name="door_02" type="hinge" axis="0 0 -1" limited="true" range="0 1.4649" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
       <inertial pos="-0.4 0 1.0395" mass="20" diaginertia="7.17858 8.22624 1.05273"/>
       <geom type="box" pos="-0.4 0 1.0395" size="0.3969 0.0195 1.0375" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="-0.6314 0.0014 1.0201" size="0.0628 0.0732 0.0872" rgba="0.2 0.2 0.2 1" group="3"/>
@@ -5070,8 +5070,8 @@
     </body>
     <body name="kids_room_drawer_01" pos="2.6408 8.8507 0.1273">
       <joint name="kids_room_drawer_01" type="slide" axis="-1 0 0" limited="true" range="0 0.414" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0 -0.0034" mass="2" diaginertia="0.0942454 0.00643207 0.0878787"/>
-      <geom type="box" pos="0.01 0 -0.0034" size="0.007 0.363 0.098" rgba="0.7 0.5 0.3 1" group="3"/>
+      <inertial pos="0.01 0 0" mass="2" diaginertia="0.0947006 0.00688731 0.0878787"/>
+      <geom type="box" pos="0.01 0 0" size="0.007 0.363 0.1014" rgba="0.7 0.5 0.3 1" group="3"/>
       <geom type="box" pos="0.2551 0 -0.0825" size="0.2331 0.348 0.004" rgba="0.6 0.45 0.3 1" group="3"/>
       <geom type="box" pos="0.2551 -0.344 -0.001" size="0.2331 0.004 0.0854" rgba="0.6 0.45 0.3 1" group="3"/>
       <geom type="box" pos="0.2551 0.344 -0.001" size="0.2331 0.004 0.0854" rgba="0.6 0.45 0.3 1" group="3"/>
@@ -5115,12 +5115,6 @@
       <geom type="box" pos="-0.2197 -0.01 0.3522" size="0.2165 0.007 0.3492" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_06_handle" pos="-0.3208 0.002 0.6556" size="0.012" rgba="1 0.9 0 1"/>
     </body>
-    <body name="kids_room_door_07" pos="3.15 8.4991 0.215">
-      <joint name="kids_room_door_07" type="hinge" axis="0 0 -1" limited="true" range="0 0.001" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="-0.265 -0.01 1.2247" mass="5" diaginertia="2.06205 2.17638 0.114488"/>
-      <geom type="box" pos="-0.265 -0.01 1.2247" size="0.262 0.007 1.1123" rgba="0.7 0.5 0.3 1" group="3"/>
-      <site name="kids_room_door_07_handle" pos="-0.229 -0.001 1.5603" size="0.012" rgba="1 0.9 0 1"/>
-    </body>
     <body name="kids_room_drawer_02" pos="2.6207 10.3957 0.1273">
       <joint name="kids_room_drawer_02" type="slide" axis="-1 0 0" limited="true" range="0 0.1063" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
       <inertial pos="0.01 0 0" mass="2" diaginertia="0.0998561 0.00688731 0.0930342"/>
@@ -5152,12 +5146,13 @@
       <joint name="kids_room_door_09" type="hinge" axis="0 0 -1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
       <inertial pos="0.01 -0.3725 0.8825" mass="5" diaginertia="1.51675 1.28928 0.227632"/>
       <geom type="box" pos="0.01 -0.3725 0.8825" size="0.007 0.3695 0.8795" rgba="0.7 0.5 0.3 1" group="3"/>
+      <geom type="box" pos="-0.0059 -0.6806 0.2121" size="0.004 0.0269 0.1095" rgba="0.2 0.2 0.2 1" group="3"/>
       <site name="kids_room_door_09_handle" pos="-0.0024 -0.6806 0.2121" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="kids_room_door_10" pos="2.6207 8.447 0.105">
       <joint name="kids_room_door_10" type="hinge" axis="0 0 1" limited="true" range="0 1.9199" damping="0.5" frictionloss="0" armature="0.01" stiffness="0" springref="0"/>
-      <inertial pos="0.01 0.095 0.1112" mass="2" diaginertia="0.0134493 0.0078393 0.00567533"/>
-      <geom type="box" pos="0.01 0.095 0.1112" size="0.007 0.092 0.1082" rgba="0.7 0.5 0.3 1" group="3"/>
+      <inertial pos="0.01 0.095 0.1625" mass="2" diaginertia="0.0226028 0.0169928 0.00567533"/>
+      <geom type="box" pos="0.01 0.095 0.1625" size="0.007 0.092 0.1595" rgba="0.7 0.5 0.3 1" group="3"/>
       <site name="kids_room_door_10_handle" pos="-1.2709 0.1325 0.0075" size="0.012" rgba="1 0.9 0 1"/>
     </body>
     <body name="guest_bedroom_drawer_01" pos="2.2908 4.9045 0.16">
@@ -5517,9 +5512,6 @@
     <geom type="box" pos="1.7679 7.8553 0.0113" size="0.2195 0.274 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="1.7679 7.8553 0.7037" size="0.2195 0.274 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="1.7679 7.5873 0.3575" size="0.2195 0.006 0.3522" rgba="0.45 0.55 0.75 0.35" group="3"/>
-    <geom type="box" pos="3.144 8.2751 1.385" size="0.006 0.2 1.17" rgba="0.45 0.55 0.75 0.35" group="3"/>
-    <geom type="box" pos="2.885 8.2751 2.549" size="0.265 0.2 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
-    <geom type="box" pos="2.885 8.0811 1.385" size="0.265 0.006 1.17" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.9137 10.0252 0.1273" size="0.269 0.006 0.1044" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.9137 10.7662 0.1273" size="0.269 0.006 0.1044" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.9137 10.3957 0.0288" size="0.269 0.3765 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
@@ -5541,6 +5533,7 @@
     <geom type="box" pos="2.9292 8.8745 2.509" size="0.274 0.3725 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="3.1972 8.8745 1.6325" size="0.006 0.3725 0.8825" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.9237 8.453 0.2675" size="0.279 0.006 0.1625" rgba="0.45 0.55 0.75 0.35" group="3"/>
+    <geom type="box" pos="2.9237 8.542 0.424" size="0.279 0.095 0.006" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="3.1967 8.542 0.2675" size="0.006 0.095 0.1625" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.0693 4.618 0.16" size="0.1975 0.006 0.08" rgba="0.45 0.55 0.75 0.35" group="3"/>
     <geom type="box" pos="2.0693 5.191 0.16" size="0.1975 0.006 0.08" rgba="0.45 0.55 0.75 0.35" group="3"/>
@@ -5655,8 +5648,6 @@
     <exclude body1="kids_room_drawer_01" body2="kids_room_door_10"/>
     <exclude body1="kids_room_door_02" body2="kids_room_door_03"/>
     <exclude body1="kids_room_door_04" body2="kids_room_door_05"/>
-    <exclude body1="kids_room_door_07" body2="kids_room_door_09"/>
-    <exclude body1="kids_room_door_07" body2="kids_room_door_10"/>
     <exclude body1="kids_room_drawer_02" body2="kids_room_drawer_03"/>
     <exclude body1="kids_room_door_08" body2="kids_room_door_09"/>
     <exclude body1="guest_bedroom_drawer_01" body2="guest_bedroom_drawer_02"/>
@@ -5671,7 +5662,7 @@
   </contact>
   <custom>
     <numeric name="initial:door_01" data="1.5708"/>
-    <numeric name="initial:door_02" data="0.8295"/>
+    <numeric name="initial:door_02" data="1.4649"/>
     <numeric name="initial:door_03" data="1.4826"/>
     <numeric name="initial:door_04" data="1.2178"/>
     <numeric name="initial:door_05" data="1.2884"/>
@@ -5734,7 +5725,6 @@
     <numeric name="initial:kids_room_door_04" data="0"/>
     <numeric name="initial:kids_room_door_05" data="0"/>
     <numeric name="initial:kids_room_door_06" data="0"/>
-    <numeric name="initial:kids_room_door_07" data="0"/>
     <numeric name="initial:kids_room_drawer_02" data="0"/>
     <numeric name="initial:kids_room_drawer_03" data="0"/>
     <numeric name="initial:kids_room_door_08" data="0"/>
