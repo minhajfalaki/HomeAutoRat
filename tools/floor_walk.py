@@ -14,6 +14,9 @@ Routes and coordinates here are this apartment's (tools/ is house-specific; robo
 """
 from __future__ import annotations
 
+import os, sys
+if sys.platform == "win32":
+    os.environ.setdefault("SHIM_MCCOMPAT", "0x800000001")   # NVIDIA GPU for offscreen OpenGL (see sensors/__init__.py)
 import argparse, json, math, shutil, sys, time
 from pathlib import Path
 

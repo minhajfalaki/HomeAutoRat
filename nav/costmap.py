@@ -12,7 +12,12 @@ r_full elsewhere. Cost per metre:
     arm_weight * (r_full - dist) / (r_full - r_zone): A* uses that band only where a doorway forces it, and crosses it at its
     middle (decision 48); plus movable_weight times the same ramp measured to movable parts only, because an arm brushing a
     passive door leaf moves it (Phase 2 saw door_04 dragged shut), so a gap between a leaf and something static is crossed
-    nearer the static side.
+    nearer the static side;
+  - centring (SPEC_PERCEPTION 4a): outside zones, where the passage is narrow (the largest clearance within `centre_window` of a
+    cell, M, is below r_full + gradient, i.e. a corridor under ~1.24 m wide), a further centre_weight * ((M - dist) / (M - r_full))^2:
+    zero on the passage's centre line, centre_weight at the inflation edge. The gradient alone is flat near its outer end, so in a
+    corridor a few cm wider than the robot it barely cares where the path runs; this term does, and it falls to nothing where
+    the passage opens out.
 """
 from __future__ import annotations
 
@@ -52,6 +57,8 @@ class InflationParams:
     weight: float = 8.0    # extra cost per metre at the inflation edge
     arm_weight: float = 30.0  # extra cost per metre where only the arms-excluded inflation holds (zones)
     movable_weight: float = 30.0  # the same again, measured to movable parts only: brushing a passive door moves it
+    centre_weight: float = 0.0    # extra cost per metre at the inflation edge of a narrow passage (0 = off)
+    centre_window: float = 0.35   # m: how far the passage's centre line is looked for
 
 
 @dataclasses.dataclass
@@ -75,6 +82,22 @@ class CostMap:
         return c
 
 
+def max_filter(a: np.ndarray, k: int) -> np.ndarray:
+    """Maximum over a (2k+1) x (2k+1) square window (edges padded with -inf), separable."""
+    out = a.copy()
+    for axis in (0, 1):
+        src = out; out = src.copy()
+        n = src.shape[axis]
+        for s in range(1, k + 1):
+            if s >= n:
+                break
+            sl_a = [slice(None)] * 2; sl_b = [slice(None)] * 2
+            sl_a[axis] = slice(s, None); sl_b[axis] = slice(None, -s)
+            np.maximum(out[tuple(sl_a)], src[tuple(sl_b)], out=out[tuple(sl_a)])
+            np.maximum(out[tuple(sl_b)], src[tuple(sl_a)], out=out[tuple(sl_b)])
+    return out
+
+
 def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: InflationParams, occ_movable: np.ndarray | None = None) -> CostMap:
     r_out = p.r_full + p.gradient
     dist = distance_field(occ, spec.res, r_out + spec.res)
@@ -84,6 +107,12 @@ def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: Inflatio
     cost = 1.0 + p.weight * t * t
     ramp = lambda dd: np.clip((p.r_full - dd) / max(p.r_full - p.r_zone, 1e-9), 0.0, 1.0)
     cost += p.arm_weight * ramp(dist)
+    if p.centre_weight > 0:
+        dd = np.where(np.isfinite(dist), dist, r_out + spec.res)
+        M = max_filter(np.where(occ, -np.inf, dd), int(np.ceil(p.centre_window / spec.res)))
+        narrow = (zone == 0) & (M < r_out) & (M > p.r_full)
+        off = np.clip((M - dd) / np.maximum(M - p.r_full, 1e-9), 0.0, 1.0)
+        cost += np.where(narrow, p.centre_weight * off * off, 0.0)
     if occ_movable is not None and occ_movable.any() and p.movable_weight > 0:
         cost += p.movable_weight * ramp(distance_field(occ_movable, spec.res, p.r_full + spec.res))
     cost[blocked] = np.inf

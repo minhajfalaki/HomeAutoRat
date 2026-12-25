@@ -33,6 +33,7 @@ class NavParams:
     replan_min_s: float = 1.0
     max_off_path: float = 0.35
     follower: FollowerParams = dataclasses.field(default_factory=FollowerParams)
+    tight_follow: bool = True        # give the follower the map's clearance (slow down, shorter look-ahead where tight)
 
 
 class Navigator:
@@ -104,7 +105,8 @@ class Navigator:
             self._end("unreachable", r.reason, t)
             return False
         if self.follower is None:
-            self.follower = PurePursuit(r.path, self.goal[2], self.p.follower, fast=self.map.near_step(r.path))
+            self.follower = PurePursuit(r.path, self.goal[2], self.p.follower, fast=self.map.near_step(r.path),
+                                        clearance=self._clearance if self.p.tight_follow else None)
         else:
             self.follower.set_path(r.path, self.goal[2], fast=self.map.near_step(r.path))
         self.path_version += 1
@@ -118,6 +120,14 @@ class Navigator:
         self.replans += 1
         self.events.append((t, f"replan: {why}"))
         return self._plan(t)
+
+    def _clearance(self, pts: np.ndarray) -> np.ndarray:
+        """Distance from each point to the nearest occupied cell on the current map (inf beyond the field's range)."""
+        sp = self.cm.spec
+        pts = np.asarray(pts, float).reshape(-1, 2)
+        iy, ix = sp.cell_of(pts[:, 0], pts[:, 1]); ok = sp.inside(iy, ix)
+        out = np.zeros(len(pts)); out[ok] = self.cm.dist[iy[ok], ix[ok]]
+        return out
 
     def _path_blocked(self) -> bool:
         f = self.follower

@@ -4,6 +4,7 @@
     cd web && npm run dev                                           # terminal 2, then open the page with ?physics=remote
     .venv/Scripts/python.exe tools/nav_replay.py --list             # the cases of the last nav_eval run, failures first
     .venv/Scripts/python.exe tools/nav_replay.py pair_003           # replay one case
+    .venv/Scripts/python.exe tools/nav_replay.py --results work/nav_eval_4a/after2 --list   # cases of another run (nav_eval --out)
     .venv/Scripts/python.exe tools/nav_replay.py --start 4.2 2.6 0 --goal 5.0 6.5 90   # any start and goal (degrees)
 
 A case comes from work/nav_eval/results.json: the scene is reset, its doors are set, the robot is stood at the case's start
@@ -107,7 +108,13 @@ def main():
     ap.add_argument("--start", nargs=3, type=float, metavar=("X", "Y", "YAW_DEG"))
     ap.add_argument("--goal", nargs="+", type=float, metavar="X Y [YAW_DEG]")
     ap.add_argument("--url", default="ws://localhost:8765")
+    ap.add_argument("--results", help="a nav_eval results.json or --out folder (default work/nav_eval/results.json)")
     a = ap.parse_args()
+    global RESULTS
+    if a.results:
+        RESULTS = Path(a.results).resolve()
+        if RESULTS.is_dir():
+            RESULTS = RESULTS / "results.json"
     if a.list or (not a.case and not a.start):
         rs = sorted(load(), key=lambda r: (bool(r.get("pass")), r["name"]))
         for r in rs:

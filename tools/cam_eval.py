@@ -18,6 +18,9 @@ Per view:
 Per material (segmentation render): pixel share, keypoints per 100k px, SGBM valid and ok shares over that material's pixels.
 Outputs: work/cam/<tag>/views.csv, materials.csv, summary.json; left/right PNGs of --save views in work/cam/<tag>/img/.
 """
+import os, sys
+if sys.platform == "win32":
+    os.environ.setdefault("SHIM_MCCOMPAT", "0x800000001")   # NVIDIA GPU for offscreen OpenGL (see sensors/__init__.py)
 import argparse, csv, json, math, sys, time
 from pathlib import Path
 import cv2

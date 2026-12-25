@@ -396,3 +396,181 @@
     target. The balcony looks out at nothing (black): no scenery outside the apartment, so outward balcony views stay weak.
 70. **No photos used** (2026-12-24): raw/photos/ does not exist, so step (a) of the texture order was skipped; every texture is
     CC0 (Poly Haven, ambientCG) and none is procedural.
+
+## 2026-12-24: Phase 4a and 4b (SPEC_PERCEPTION.md; branch phase-4-perception; gates approved, decisions 77 and 82)
+
+71. **How 4a failures are grouped** (`tools/nav_failures.py`, `tools/narrow_places.py`). nav_eval now records, for each tick with
+    a counted contact, the true pose, follower phase, cross-track error and command, plus each run's clearance along its first
+    plan and its walk (`--out` keeps runs apart). Each failed reachable run gets one cause: fell; no path; watchdog (stuck or
+    timeout); turn (contact during an in-place turn); corner (contact >= 5 cm off the path); edge (contact on the path where the
+    path ran within 3 cm of the inflation edge). Place: the doorway zone or tight passage, else the nearest narrow place, else
+    "open floor near <room>". Narrow places: medial-axis cells whose shortest chord through the free space is under 1 m,
+    clustered; reported at their narrowest walkable cell against robot width + 2 x margin.
+72. **Fixes, in the spec's order, plus one** (all in `nav/`, house-agnostic; none shrinks a margin):
+    - Centring cost (`nav/costmap.py`, `centre_weight` 20): outside zones, where the passage is under ~1.24 m wide, extra cost
+      growing with distance from its centre line (zero on it, 20 per metre at the inflation edge).
+    - Speed by clearance (`nav/follower.py`): top speed falls linearly from 0.4 m/s at 0.50 m clearance to v_min 0.2 at 0.34 m,
+      taking the smallest clearance at the robot and over the next 0.5 m of path. Floor steps keep 0.4 (decision 58).
+    - Shorter look-ahead: 0.2 m on sharp turns (> 1.5 rad/m ahead), and scaled the same way by clearance.
+    - Not in the spec's list: position hold during in-place turns. Contacts while turning on the spot were the second cause (7 of 28).
+      The walker's idle-start kick (robot/walker.py, unchanged) carries the robot 0.17-0.24 m during a half turn; the follower now
+      steers back to where the turn began (gain 1/s, at most 0.15 m/s, drift under 5 cm ignored so a noisy pose does not drive it:
+      without the deadband the noise run had 3 robots frozen in their final turn).
+    - Cost: walking is slower (median 3.51 -> 4.09 s per metre) and stall restarts rose from 78 to 101 per 321 runs.
+73. **Localisation-error mode** (`nav/pose.NoisyPose`, `nav_eval --pose-noise 0.05 2`): navigation sees the true pose plus an
+    Ornstein-Uhlenbeck error per axis (correlation time 1 s), clipped to 5 cm and 2 deg. The std equals the bound, so the error sits
+    at or near 5 cm most of the time (median 5 cm): a worst case for the Phase 4 target, not an average. Contacts, falls and
+    scoring use the true pose. Noise is seeded by case name.
+74. **4a results** (300 pairs, seed 0, + 21 named and doorway cases):
+
+    | run | reachable pairs | all reachable | falls | runs with counted contact |
+    |---|---|---|---|---|
+    | before, true pose | 273/300 (91%) | 290/318 | 1 | 23 |
+    | after, true pose | **295/300 (98%)** | 312/318 (98%) | 0 | 4 |
+    | after, 5 cm / 2 deg noise | **248/300 (83%)** | 263/318 (83%) | 2 | 38 |
+
+    - The true-pose target (>= 98%) is met; the noise target (>= 95%) is not.
+    - With noise, 30 of 55 failures are in one place: the passage west of the dining table (x 3.8, y 3.8-4.9), 0.688 m clear
+      against the robot's 0.601 m with arms, 4.3 cm a side. tools/narrow_places.py marks it too tight at a 0.05 m margin. A 5 cm
+      error puts an elbow on the wall there whatever the follower does. For the owner (gate).
+    - Other noise failures: 11 watchdog stops (doorway arm jams, final turns), 7 no-path (an arm swings a passive door leaf into
+      the path, then the replan finds no way), 2 falls on the balcony sill (crossing off square).
+    - The 3 unreachable cases reported in 2.2-2.6 s wall during the 16-worker runs, against the 2 s limit (0.5 s in the baseline
+      run). Run alone they pass. The cost-map build is unchanged (0.56 -> 0.58 s); the machine was slower during those runs (the
+      same suite took 1158 s against 362 s).
+    - Spec conflict, for the owner: 4a step 3 says not to shrink the safety margin below 0.05 m, but the margin outside doorway
+      zones has been 0.02 m since decision 56 (owner). Nothing was shrunk; raising it to 0.05 would cut the living room and balcony
+      off at the dining-table passage (decision 54).
+75. **Tight passage: dining_table_west** (owner, 2026-12-24, at the 4a gate: "mark the dining table passage as a tight passage").
+    `model/articulations.yaml` `nav_tight_passages` gets the box x 3.6-3.95, y 3.65-5.15: centre positions along the passage
+    (centre line x ~3.76, clearance 0.338 m from y 3.7 to 5.1, opening past 0.4 m at both ends). The doorway rules apply there
+    (decision 61): arms may brush the wall. Results (300 pairs, seed 0; pairs are never drawn inside zones, so this draw differs
+    from decision 74's):
+
+    | run | reachable pairs | all reachable | falls | runs with counted contact | unreachable in 2 s |
+    |---|---|---|---|---|---|
+    | true pose | 291/300 (97%) | 309/319 | 2 | 4 | 3/3 (0.50 s) |
+    | 5 cm / 2 deg noise | 281/300 (94%) | 298/319 | 1 | 7 | 3/3 (0.71 s) |
+
+    Both are one point short (98% needs 294, 95% needs 285); on 300 pairs one point is about one standard error. What is left
+    is mostly doors: watchdog stops with an arm caught on a passive leaf or jamb (door_04, door_05, door_06; and in the new
+    passage with noise), and no-path ends after an arm swings the door_04 or door_06 leaf across the path. Falls: the balcony sill
+    and one after 32 contact ticks in the living room.
+76. **Tried and reverted** (2026-12-24): stepping towards more clearance after a stall in a tight place, and keeping the old path
+    for up to 5 s when a mid-trip replan finds no path. Of the 23 stuck and no-path cases (both modes), 1 passed: the arm is
+    caught on a passive door leaf, and every move pushes the leaf back (the map changed every 0.5 s throughout). Code returned to
+    the state measured above (one case rerun tick for tick).
+77. **4a gate approved** (owner, 2026-12-24: "Accept 4a at 97% / 94% and move on to 4b (sensors), with the door problem logged as
+    a known issue"). Accepted at 291/300 (97%) with the true pose and 281/300 (94%) with 5 cm / 2 deg noise (decision 75).
+    **Known issue, open:** the arms catch on passive door leaves (door_04, door_05, door_06): the robot pushes a leaf into its own
+    way and the watchdog stops it, or a swung leaf blocks the path and the replan finds none. Untried options: more planner cost
+    near movable parts, door hinge friction or damping in the scene (owner's call), a larger evaluation.
+78. **4b sensor values and model changes** (2026-12-24). Every value in `config/sensors.yaml` cites a document, page and
+    table, or is marked `tuning: true`. Read from the datasheets the owner put in `raw/datasheets/` (not committed): Intel D400
+    series 337029-017, Bosch BMI055 BST-BMI055-DS000-08, TDK ICM-42688-P DS-000347 v1.6, ST VL53L5CX DS13754 Rev 2. Choices:
+    - **Camera IMU:** the spec names the BMI055. The D400 datasheet says only the older D435i (K38179-100) has it; the current
+      K38179-110 has a BMI085 (p.71, PCN 118035). BMI055 figures used, as the spec says.
+    - **IMU offsets:** both datasheets give a +- tolerance, not a standard deviation. Each run draws its constant bias uniformly
+      inside it. Neither datasheet gives bias instability, so the bias random walks are tuning values. They are chosen so the
+      Allan curve turns up after about 10-100 s.
+    - **Resolution 848 x 480:** the spec default. It is a D435i depth mode, but the datasheet calls no resolution
+      "recommended"; that claim comes from a RealSense tuning paper that was not read. Minimum depth 0.195 m at this resolution
+      (p.85).
+    - **Masses:** the D435i adds 75 g (p.69). The ToF board mass was pending here: the module datasheet has no mass and the
+      board was not yet chosen. It is now 5 g per board (decision 81; robot 16.421 kg); the figures below are from before:
+      robot 16.406 kg (upstream 16.331). Phase 1 walk test, 60 s on the flat floor, seeds 0/1/2: no fall, max tilt 13.8 / 14.2 / 13.0 deg (upstream
+      13.8 / 13.3 / 12.8), min torso height 0.615-0.618 m. nav_eval with the sensor robot (300 pairs, seed 0, true pose,
+      `--scene model/scene_bhl_sensors_nav.xml`): 294/300 (98%), all reachable 312/319, 1 fall, 2 runs with a counted contact,
+      unreachable 3/3 reported in 0.57 s. The robot without sensors scored 291/300 (decision 75).
+    - **ToF side mounts** moved out to 0.105 m along their 45 deg axes, to (0.0742, +-0.0742, 0.62). The torso shell is at
+      0.099 m there; at the first position (0.0885 m) every ray hit the robot's own shell 1 mm away. Over a 4 s walk, no ray
+      now hits the robot, and the zones are valid 100% / 96% / 100% of the time (front / left / right).
+    - **Lights:** the sensor scene marks its 58 lamps inactive. Each frame, the camera switches on the 8 nearest to itself (the
+      fixed-function limit), the rule of the camera evaluation (decision 67).
+    - **One render pass per imager:** colour and depth are read from the same pass. MuJoCo's Renderer makes a second, segmented
+      pass for depth. The two depths differ by more than 1 cm on 0.29% of pixels, all at or next to object edges (antialiasing);
+      the 99th percentile elsewhere is 0.2%. Live runs use the shared pass. Scoring (`tools/sensor_eval.py`) uses the exact pass
+      (`exact_truth`). The projector's ray cast runs on a second thread while the GPU renders.
+79. **4b rig, logs, replay, viewer** (2026-12-24).
+    - `sensors/rig.py` polls every sensor after each physics step, on its own grid of the sim clock. Each sample carries
+      t_sample (true), stamp (the sensor's clock: the camera and camera IMU run `camera_imu.clock_offset_s` ahead) and t_ready
+      (t_sample + latency). A queue hands samples out in t_ready order.
+    - **Lockstep** (default for tests): every frame is rendered and matched, and the sim waits for it. With lockstep off, a
+      frame is skipped while the previous frame's render + match time has not yet passed on the sim clock. The count of skipped
+      frames is kept.
+    - **MCAP** (`sensors/mcaplog.py`, files in `logs/`, gitignored): JSON messages with JSON schemas, Foxglove schemas for the
+      images, calibration, pose and transforms. log_time = t_ready and publish_time = stamp. Truth goes on /truth/... topics and
+      the drawn IMU biases in the metadata. `sensors/replay.py` yields samples in log-time order at any speed. It leaves truth
+      out unless asked, so no estimator reads it by accident.
+    - **Log size** is about 25 MB per sim second, mostly the two noisy IR images as PNG (a 60 s walk is about 1.5 GB). Logging
+      the images is switchable (`--no-images`).
+    - **Viewer:** `python -m sim.server --sensors` runs the rig and streams contacts and ToF at 10 Hz and the newest camera
+      frame at up to 4 Hz. The web page (`web/src/sensors.js`) has four toggles: camera image, depth overlay, ToF zones and
+      foot contacts. The server's rig runs with lockstep off.
+    - nav_eval gets `--scene`.
+80. **4b results** (2026-12-24; `tools/sensor_eval.py`, renders in `docs/renders/sensors_4b/`).
+    - **Depth fill rate** (0.3-3 m; 54 standing poses along the nav_eval paths, all 8 labelled rooms): 0.833 active, 0.664
+      passive. Active is 0.81-0.84 in every room. Passive ranges from 0.56 (kitchen) to 0.78 (balcony). SGBM cannot match the left
+      128 columns (its disparity range), so about 15% of the image never fills and 0.85 is the ceiling. The real D435i has the
+      same left band.
+    - **Depth error:** the median |error| follows z^2. The least-squares fit 0.0122 z^2 (active) means a disparity error of
+      0.26 px (f 433 px, B 50 mm). The active median stays under 2% of distance up to 2 m, the datasheet's range (0.8% at
+      0.6 m, 1.85% at 1.9 m, 2.3% at 2.1 m). Passive is 2.1-4.5% between 0.9 and 2 m. The RMS is larger (outliers from
+      mismatched pixels at edges and on bare walls). The datasheet's figure is plane-fit spatial noise on a flat target, which
+      leaves those out.
+    - **Allan deviation** (each channel's noise model alone, 1 h at its own rate): at tau = 1 s every axis is within 0.3-2% of the
+      datasheet density (torso gyro 0.0029 deg/s against 0.0028, accel 0.073 mg against 0.070; camera gyro 0.0141 against
+      0.014, accel 0.160 against 0.150 mg). The curves turn up after 10-30 s, from the bias walk (tuning).
+    - **GPU** (owner, 2026-12-24): rebuilt `.venv` on uv's own Python 3.11.18 (it had been on the Microsoft Store Python). The
+      Windows per-app GPU setting has no effect on MuJoCo's offscreen OpenGL. Setting `SHIM_MCCOMPAT=0x800000001` does work (the
+      owner found it), but only if it is set before onnxruntime is imported: once onnxruntime is imported, the process stays on
+      the Intel GPU (tested). The switch is set (Windows only, `setdefault`) in `robot/walker.py` before its onnxruntime import,
+      and in `sim/__init__.py`, `sensors/__init__.py`, `tools/cam_eval.py` and `tools/floor_walk.py`. Each recording stores the
+      GPU name in its metadata (`run.gl_renderer`).
+    - **Ray casts on threads:** `sensors/raycast.cast` splits fans of 256 rays or more over up to 8 threads (mj_multiRay
+      releases the GIL). The result is identical, ray for ray, and 5000 rays drop from 108 to 17 ms. The MCAP logger encodes a
+      frame's 4 PNGs in parallel.
+    - **Speed** (`tools/sensor_record.py`, living room to hall, 24 s sim, arrived, no fall, RTX 4060 laptop GPU):
+
+      | mode | wall | real-time factor | camera frames | notes |
+      |---|---|---|---|---|
+      | lockstep, active, all streams logged | 95.6 s | 0.25 | 720 of 720 | per frame: render 52 ms, match 27 ms (median); PNG logging 21 s |
+      | camera off | 19.1 s | 1.25 | 0 | physics 11.0 s, ToF and the other sensors 5.5 s |
+      | lockstep off (frames dropped while busy) | 42.8 s | 0.56 | 242 of 720 | 10 frames per sim second |
+
+      Before (Intel iGPU, single-threaded rays and logging): 0.087 / 1.01 / 0.46. The depth evaluation, re-run on the NVIDIA
+      GPU, gives the same results within 0.003 (fill 0.833 active, 0.664 passive; fit 0.0122 z^2).
+    - **Timing check:** with a 5 ms camera clock offset, the camera IMU stamps run 5.000 ms ahead and the other sensors 0. The
+      latencies come out as configured, and the queue delivers samples in t_ready order.
+81. **ToF board: SparkFun Qwiic ToF Imager - VL53L5CX (SEN-18642)** (Claude, 2026-12-25; the owner had no preference and asked
+    Claude to choose and record why). The sensor stays the ST VL53L5CX (spec); this picks the board that carries it.
+    - **Why this board:**
+      - Fully documented: the schematic (rev v10) and a dimensioned outline are published (open hardware, CC BY-SA 4.0). The
+        mount, wiring and address plan below can be checked against them. Pimoroni's VL53L5CX breakout was the alternative,
+        but its page could not be read (rate-limited), so nothing about it could be verified.
+      - Three boards on one bus: every VL53L5CX boots at I2C address 0x29 (schematic). LPn is broken out (pad J1), so the
+        host can hold two in reset, readdress the third, and so on. INT (J5) and I2C_RST (J6) are broken out too. INT gives a
+        data-ready signal at 15 Hz instead of polling.
+      - Two Qwiic (JST-SH, locking) connectors per board: the three can be daisy-chained with locking plugs. On a walking
+        robot that is safer than jumper wires on 0.1 in pins (also broken out, for soldering).
+      - Pull-ups are cuttable (2.2 k on SDA/SCL, jumper "I2C"). Three boards in parallel make about 730 ohm, so cut the
+        jumper on two of them. The power LED can be cut too (JP7).
+      - Four mounting holes on a 0.80 x 0.90 in pattern on a 1.00 x 1.00 in board, for a rigid bracket. The ToF zones are
+        only as good as the mount's angle.
+      - Price US$32.50 each (US$97.50 for three); SparkFun's Arduino library supports it.
+    - **Limits:**
+      - 3.3 V only (no regulator; module VCC 2.5-3.6 V), so the bus and supply must be 3.3 V.
+      - The board is 25.4 mm square, against the 6.4 x 3.0 mm module. It fits inside the torso-shell clearance at the
+        decision-78 mounts, which were set for the module. Check the fit when the bracket is drawn.
+      - No mass is published (SparkFun page, schematic, module datasheet DS13754).
+    - **Mass 5 g per board, tuning** (`config/sensors.yaml` `tof.mass_kg`): 1.6 mm FR4 at 25.4 x 25.4 mm is about 1.9 g; module,
+      two JST-SH connectors and passives about 0.6 g; a short Qwiic cable and a share of the bracket about 2.5 g. Weigh one
+      board and replace the figure. The scene's mass sits on the module-sized box at the mount (its inertia is negligible).
+      Robot 16.421 kg (upstream 16.331; 16.406 before).
+    - **Checks with the board mass:**
+      - Phase 1 walk test, 60 s on the flat floor, seeds 0/1/2: no fall; max tilt 13.7 / 15.0 / 12.9 deg (14.2 before on
+        seed 1, 13.3 upstream); min torso height 0.615 / 0.616 / 0.619 m.
+      - A strict-config recording (no pending values allowed) runs.
+      - nav_eval was not re-run for 15 g.
+82. **4b gate approved** (owner, 2026-12-25: "Approve 4b, commit and open a PR"). The owner accepted the real-time factor
+    with the camera on as it is (decision 80: 0.25 lockstep, 0.56 with frames dropped).

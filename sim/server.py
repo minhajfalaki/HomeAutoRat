@@ -21,6 +21,12 @@ Protocol (see SPEC_NAV.md, Phase 0)
       {"type":"nav_path", "version", "pts":[[x,y],...]}                 the planned path (robot -> goal)
       {"type":"nav_grid", "x0","y0","res","nx","ny", "data": base64 uint8 per cell, row-major from (x0,y0)}
           0 free, 1 occupied, 2 inflated, 3 free in a doorway zone, 4 inflated in a zone (between the arms-excluded and full radius)
+  server -> client with --sensors (SPEC_PERCEPTION 4b step 10; text JSON):
+      {"type":"sensors", "t", "contacts":[{"site","planted","force","pos":[x,y,z]}],
+       "tof":[{"name","origin":[x,y,z],"pts":[[x,y,z]|null x 64]}]}     latest ToF frames as world points (zone centre rays), 10 Hz
+      {"type":"cam", "t", "w", "h", "ir": base64 JPEG (left IR), "depth": base64 PNG (stereo depth, colour, black = none),
+       "render_ms", "match_ms", "skipped"}                                each new camera frame, at most 4 Hz
+      The rig runs with lockstep off (sensors.rig): a frame is dropped while the previous one is still being processed.
   client -> server (text JSON; unknown types are ignored):
       walk {vx,vy,wz}   goal {x,y,yaw}   stop   reset   set_part {name,value}   nav_grid (ask for the grid again)
       place {x,y,yaw, parts:{name:value}, goals:[[x,y,yaw|null],...], settle_ticks}   reset, put the named parts at those joint
@@ -58,7 +64,7 @@ STATE_HZ = 5
 class SimWorld:
     """The MuJoCo model + data, and the little the protocol needs from them."""
 
-    def __init__(self, scene: Path, no_nav: bool = False):
+    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False):
         self.model = mujoco.MjModel.from_xml_path(str(scene))
         self.data = mujoco.MjData(self.model)
         m = self.model
@@ -98,6 +104,61 @@ class SimWorld:
         self._script_at = -1                          # policy tick for the first one
         if self.walker and not no_nav:
             self._make_nav()
+        self.rig = None
+        if sensors and self.walker:
+            self._make_rig()
+
+    def _make_rig(self):
+        """All simulated sensors (needs a model with them: model/scene_bhl_sensors*.xml)."""
+        from sensors.rig import SensorRig
+        m = self.model
+        self.rig = SensorRig(m, lockstep=False)
+        self._tof_latest: dict = {}; self._cam_latest = None; self._cam_sent_t = -1.0
+        self._tof_dirs = {}
+        for t in self.rig.tofs:
+            zr, zc = t.zones
+            self._tof_dirs[t.name] = t.dirs_site.reshape(zr * zc, t.k, 3).mean(1)       # zone centre directions, site frame
+        self._foot_site = {f.name: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, f.name.split("/")[1]) for f in self.rig.feet}
+        print(f"sensors: {len(self.rig.sensors) + (1 if self.rig.cam else 0)} streams, camera {self.rig.cam.K.w}x{self.rig.cam.K.h}"
+              f" {self.rig.cam.mode}", flush=True)
+
+    def _rig_step(self):
+        for smp in self.rig.step(self.model, self.data):
+            if smp.sensor.startswith("tof/"):
+                self._tof_latest[smp.sensor] = smp
+            elif smp.sensor == "d435i":
+                self._cam_latest = smp
+
+    def sensor_msgs(self) -> list[str]:
+        """Latest contact / ToF state, and the newest camera frame if it is new and 0.25 s have passed since the last one sent."""
+        if not self.rig:
+            return []
+        d = self.data
+        out = [{"type": "sensors", "t": round(float(d.time), 3),
+                "contacts": [{"site": f.name.split("/")[1], "planted": bool(f.state), "force": round(float(d.sensordata[f.adr]), 1),
+                              "pos": [round(float(v), 3) for v in d.site_xpos[self._foot_site[f.name]]]} for f in self.rig.feet],
+                "tof": []}]
+        for t in self.rig.tofs:
+            smp = self._tof_latest.get(t.name)
+            if smp is None:
+                continue
+            R = d.site_xmat[t.sid].reshape(3, 3); o = d.site_xpos[t.sid]
+            r = smp.data.ravel(); P = o + (self._tof_dirs[t.name] @ R.T) * np.nan_to_num(r)[:, None]
+            out[0]["tof"].append({"name": t.name.split("/")[1], "origin": [round(float(v), 3) for v in o],
+                                  "pts": [None if not np.isfinite(rv) else [round(float(v), 3) for v in p] for rv, p in zip(r, P)]})
+        c = self._cam_latest
+        if c is not None and c.t_sample > self._cam_sent_t and (d.time - self._cam_sent_t >= 0.25 or d.time < self._cam_sent_t):
+            import cv2
+            self._cam_sent_t = c.t_sample
+            fr = c.data
+            ok, jp = cv2.imencode(".jpg", fr.left, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            z = fr.depth if fr.depth is not None else np.zeros_like(fr.depth_true)
+            col = cv2.applyColorMap((255 * (1 - np.clip(z / 4.0, 0, 1))).astype(np.uint8), cv2.COLORMAP_TURBO); col[z <= 0] = 0
+            ok2, pn = cv2.imencode(".png", cv2.resize(col, (fr.left.shape[1] // 2, fr.left.shape[0] // 2), interpolation=cv2.INTER_NEAREST))
+            out.append({"type": "cam", "t": round(float(c.t_sample), 3), "w": int(fr.left.shape[1]), "h": int(fr.left.shape[0]),
+                        "ir": base64.b64encode(jp.tobytes()).decode(), "depth": base64.b64encode(pn.tobytes()).decode(),
+                        "render_ms": round(1e3 * fr.render_s, 1), "match_ms": round(1e3 * fr.match_s, 1), "skipped": self.rig.timing.skipped})
+        return [json.dumps(o) for o in out]
 
     def _make_nav(self):
         """Navigation map + navigator (needs the manifest next to the scene's model/; skipped with a message if missing)."""
@@ -207,6 +268,8 @@ class SimWorld:
                     self._contacts.add((rb, ob, allowed, zname))
             self._n += 1
             self.walker.step()                        # policy every `substeps` steps, PD torques, mj_step
+            if self.rig:
+                self._rig_step()
         else:
             mujoco.mj_step(self.model, self.data)
 
@@ -328,7 +391,7 @@ async def serve(world: SimWorld, host: str, port: int, speed: float):
         ts = world.timestep
         t0 = time.perf_counter()
         sim0 = world.data.time
-        next_send = last_t = next_state = 0.0
+        next_send = last_t = next_state = next_sens = 0.0
         while True:
             while lock_msgs:
                 world.handle(lock_msgs.pop(0))
@@ -352,6 +415,11 @@ async def serve(world: SimWorld, host: str, port: int, speed: float):
                     websockets.broadcast(clients, world.state_msg())
                     for m_ in world.nav_msgs():
                         websockets.broadcast(clients, m_)
+            if world.rig and (now >= next_sens or now < next_sens - 1.0):
+                next_sens = now + 0.1
+                if clients:
+                    for m_ in world.sensor_msgs():
+                        websockets.broadcast(clients, m_)
             await asyncio.sleep(ts)
 
     async with websockets.serve(handler, host, port, max_size=2**16):
@@ -372,8 +440,12 @@ def main():
     ap.add_argument("--speed", default="1", help="real-time multiple, or 'max' (headless only)")
     ap.add_argument("--seconds", type=float, default=10.0, help="sim seconds to run when --headless")
     ap.add_argument("--no-nav", action="store_true", help="do not build the navigation map (faster start, teleop only)")
+    ap.add_argument("--sensors", action="store_true", help="run the simulated sensors (needs model/scene_bhl_sensors.xml) and "
+                    "stream camera, depth, ToF and foot contacts to the viewer")
     a = ap.parse_args()
-    world = SimWorld(a.scene, no_nav=a.no_nav)
+    if a.sensors and a.scene == DEFAULT_SCENE:
+        a.scene = ROOT / "model" / "scene_bhl_sensors.xml"
+    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors)
     if a.headless:
         run_headless(world, a.seconds, a.speed)
     else:

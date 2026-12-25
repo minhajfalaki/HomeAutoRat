@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 
 OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
-SCENE = ROOT / "model/scene_bhl_apartment.xml"
+import os as _os
+SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
 SETTLE_S, AFTER_S = 0.5, 1.0
 UNREACHABLE_LIMIT_S = 2.0
 
@@ -110,8 +111,15 @@ def run_case(case: dict, record: bool = False) -> dict:
     if record:
         from floor_walk import Recorder
         rec = Recorder(m, d, w.torso, syaw); rec.cam.distance, rec.cam.elevation = 3.4, -72.0
-    nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen)
+    pose_src = sn.pose
+    nz = case.get("noise")
+    if nz:                                   # localisation-error mode: navigation sees a noisy pose; scoring uses the true one
+        from nav.pose import NoisyPose
+        pose_src = NoisyPose(sn.pose, lambda: d.time, sigma_xy=nz["xy"], sigma_yaw=math.radians(nz["yaw_deg"]), tau=nz["tau"],
+                             max_xy=nz["xy"], max_yaw=math.radians(nz["yaw_deg"]), seed=nz["seed"])
+    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen)
     trace, contacts = [], dict(allowed=0, counted=0, allowed_by={}, counted_by={}, counted_at=[], allowed_at=[])
+    counted_ev = []                          # per tick with a counted contact: when, where the robot was, what it was doing
 
     def tick(navigate: bool):
         if navigate:
@@ -131,6 +139,12 @@ def run_case(case: dict, record: bool = False) -> dict:
                 contacts[f"{kind}_at"].append([round(float(pos[0]), 3), round(float(pos[1]), 3)])
         for k in ("allowed", "counted"):
             contacts[k] += 1 if seen[k] else 0
+        if seen["counted"] and len(counted_ev) < 80:
+            f = nav.follower
+            counted_ev.append(dict(t=round(d.time, 2), x=round(x, 3), y=round(y, 3), yaw=round(yaw, 3),
+                                   phase=None if f is None or not navigate else f.phase, status=nav.status,
+                                   e_lat=None if f is None else round(f.e_lat, 3), progress=None if f is None else round(f.progress, 2),
+                                   cmd=None if f is None else [round(float(v), 2) for v in f.cmd], pairs=sorted(seen["counted"])))
         if rec:
             rec.maybe()
 
@@ -140,6 +154,7 @@ def run_case(case: dict, record: bool = False) -> dict:
     gx, gy, gyaw = case["goal"]
     wall0 = time.perf_counter()
     status = nav.set_goal(gx, gy, gyaw, t=d.time)
+    cm_plan = nav.cm                                             # the map the first plan was made on
     report_wall = time.perf_counter() - wall0
     res = nav.result
     astar_len = res.astar_length if res is not None and res.ok else float("nan")
@@ -187,6 +202,23 @@ def run_case(case: dict, record: bool = False) -> dict:
                fell=bool(w.fallen), contacts_counted=contacts["counted"], contacts_allowed=contacts["allowed"],
                counted_by=contacts["counted_by"], allowed_by=contacts["allowed_by"], replans=nav.replans, restarts=nav.follower.restarts if nav.follower else 0, legs=leg_log,
                events=[(round(t - t0, 2), e) for t, e in nav.events][:40])
+    # clearance (distance from the navigation centre to the nearest occupied cell) along the first plan (on the map it was planned
+    # on) and along the walk (on the final map: a brushed cupboard door may have moved); and the robot's position when it ended
+    _, cm_end = sn.map.current()
+    def clear_at(pts, cm_end=cm_end):
+        pts = np.asarray(pts, float).reshape(-1, 2)
+        if not len(pts):
+            return np.zeros(0)
+        iy, ix = cm_end.spec.cell_of(pts[:, 0], pts[:, 1]); ok = cm_end.spec.inside(iy, ix)
+        c = np.zeros(len(pts)); c[ok] = cm_end.dist[iy[ok], ix[ok]]
+        return c
+    walk_pts = np.array([r[1:3] for r in trace if t0 <= r[0] <= t0 + t_nav]) if trace else np.zeros((0, 2))
+    out["path_clear_min_m"] = round(float(clear_at(first_path, cm_plan).min()), 3) if first_path is not None and len(first_path) else None
+    out["walk_clear_min_m"] = round(float(clear_at(walk_pts).min()), 3) if len(walk_pts) else None
+    out["end_xy"] = [round(x, 3), round(y, 3)]
+    out["end_phase"] = nav.follower.phase if nav.follower else None
+    out["counted_ev"] = counted_ev
+    out["noise"] = nz or None
     out["_trace"] = trace; out["_paths"] = [p.tolist() for p in paths]; out["_counted_at"] = contacts["counted_at"]; out["_allowed_at"] = contacts["allowed_at"]
     out["_doors_end"] = {j: float(d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]]) for j in [dd.name for dd in sn.doors]}
     if rec:
@@ -354,8 +386,19 @@ def main():
     ap.add_argument("--workers", type=int, default=12); ap.add_argument("--only", nargs="*")
     ap.add_argument("--no-pairs", action="store_true"); ap.add_argument("--no-named", action="store_true")
     ap.add_argument("--no-gif", action="store_true"); ap.add_argument("--list", action="store_true", help="print the cases and exit")
+    ap.add_argument("--pose-noise", nargs=2, type=float, metavar=("XY_M", "YAW_DEG"),
+                    help="localisation-error mode: navigation sees the true pose plus a slowly varying error up to XY_M and YAW_DEG (nav.pose.NoisyPose)")
+    ap.add_argument("--noise-tau", type=float, default=1.0, help="correlation time of that error, s (default 1)")
+    ap.add_argument("--noise-seed", type=int, default=0)
+    ap.add_argument("--scene", help="scene MJCF (default model/scene_bhl_apartment.xml; e.g. model/scene_bhl_sensors_nav.xml for the sensor masses)")
+    ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
     a = ap.parse_args()
-    global OUT, DOC
+    global OUT, DOC, SCENE
+    if a.scene:                     # workers are spawned processes: they read it from the environment
+        import os
+        SCENE = Path(a.scene).resolve(); os.environ["NAV_EVAL_SCENE"] = str(SCENE)
+    if a.out:
+        OUT = Path(a.out).resolve(); DOC = OUT / "plots"
     if a.only:                      # a partial run keeps the full run's results and pictures: it writes to work/nav_eval/only/
         OUT = DOC = OUT / "only"
     OUT.mkdir(parents=True, exist_ok=True); DOC.mkdir(parents=True, exist_ok=True)
@@ -370,6 +413,10 @@ def main():
     if a.only:
         cases = [c for c in cases if c["name"] in a.only]
     expectation(sn, cases)
+    if a.pose_noise:
+        import zlib
+        for c in cases:                     # seeded by the case's name, so --only replays the same noise as the full run
+            c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()))
     if a.list:
         for c in cases:
             print(c["name"], c["kind"], np.round(c["start"][:2], 2), np.round(c["goal"][:2], 2), c["expected"], c.get("expected_reason", ""), c.get("skip", ""))
@@ -405,7 +452,7 @@ def main():
 
 def write_outputs(results, a, wall):
     cols = ["name", "kind", "expected", "status", "reason", "pass", "why", "plan_ms", "report_wall_s", "sim_s", "astar_m", "plan_m", "walked_m", "moved_m",
-            "goal_snap_m", "final_err_m", "final_yaw_err_deg", "fell", "contacts_counted", "contacts_allowed", "replans", "restarts", "start", "goal", "doors"]
+            "goal_snap_m", "final_err_m", "final_yaw_err_deg", "path_clear_min_m", "walk_clear_min_m", "end_phase", "fell", "contacts_counted", "contacts_allowed", "replans", "restarts", "start", "goal", "doors"]
     with open(OUT / "results.csv", "w", newline="") as fh:
         wr = csv.DictWriter(fh, cols, extrasaction="ignore"); wr.writeheader()
         for r in results:
@@ -419,7 +466,7 @@ def write_outputs(results, a, wall):
     arrived = [r for r in reach if r["status"] == "arrived"]
     ratio = [r["walked_m"] / r["astar_m"] for r in arrived if r["astar_m"] and r["astar_m"] > 0.3]
     S = dict(
-        runs=len(ran), wall_s=round(wall), seed=a.seed,
+        runs=len(ran), wall_s=round(wall), seed=a.seed, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
         pairs_reachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "reachable"]),
         pairs_unreachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "unreachable"]),
         success_pairs_reachable=rate(pairs), success_all_reachable=rate(reach), unreachable_reported=rate(unreach),

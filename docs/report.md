@@ -260,3 +260,66 @@ the real flat for feature tracking.
 
 Renders (`docs/renders/textures/`): `view_*.jpg` / `all_views.jpg` (MuJoCo, robot camera in grey with ORB keypoints, and eye
 height in colour, before over after) and `viewer_*.jpg` / `viewer_all.jpg` (the web viewer, three.js, at eye height, before | after).
+
+# Phase 4: perception and localisation (SPEC_PERCEPTION.md)
+
+## 4a: narrow-spot failures (gate approved by the owner 2026-12-24 at 97% / 94%; decisions 71-77)
+
+- Tools: `tools/nav_eval.py` (`--out`, `--pose-noise`, per-contact detail), `tools/narrow_places.py`, `tools/nav_failures.py`.
+  Runs in `work/nav_eval_4a/` (baseline, after2, after2_noise: results, summary, failures.md).
+- Fixes in `nav/costmap.py` (centring cost), `nav/follower.py` (speed and look-ahead by clearance, position hold in turns),
+  `nav/navigator.py` (gives the follower the map's clearance), `nav/pose.py` (`NoisyPose`).
+
+| 300 pairs, seed 0 | reachable pairs | all reachable cases | falls | runs with counted contact | s per m |
+|---|---|---|---|---|---|
+| before, true pose | 273/300 (91%) | 290/318 | 1 | 23 | 3.51 |
+| after, true pose | 295/300 (98%) | 312/318 | 0 | 4 | 4.09 |
+| after, 5 cm / 2 deg noise | 248/300 (83%) | 263/318 | 2 | 38 | 4.02 |
+| + dining_table_west tight passage, true pose (new draw) | 291/300 (97%) | 309/319 | 2 | 4 | |
+| + dining_table_west tight passage, noise (new draw) | 281/300 (94%) | 298/319 | 1 | 7 | |
+
+Failures by cause: before: corner 14, turn 7, watchdog 4, edge 1, no path 1, fell 1. After: turn 3, watchdog 1, corner 1, no path
+1. With noise: edge 26, watchdog 11, no path 7, corner 5, turn 4, fell 2; 30 of them in the passage west of the dining table.
+
+Failure maps: `docs/renders/nav_4a/failure_map_compare.png` (before | after | after with noise; one dot per failure, coloured by
+cause), and each on its own; narrow places: `docs/renders/nav_4a/narrow_places.png`, table in `work/nav_eval_4a/narrow_places.md`.
+
+Failure map (`failure_map_compare.png`): before | after with the tight passage, true pose | the same with noise.
+
+Checklist: 4a, >= 98% with the true pose: **not met** (97%, one point short; it was 98% before the tight passage, on another
+draw). >= 95% with 5 cm, 2 deg noise: **not met** (94%; decisions 74-76). The rest is mostly arms caught on passive door leaves.
+The owner accepted both (decision 77); the door problem is logged as a known issue.
+
+## 4b: simulated sensors and logging (gate approved; decisions 78-82)
+
+- Package `sensors/`:
+  - `config.py`: values from `config/sensors.yaml`, each cited or marked tuning; a pending value refuses to run.
+  - Sensors: `camera.py` (stereo IR + projector), `depth.py` (SGBM), `imu.py`, `tof.py`, `contact.py`, `encoders.py`.
+  - `base.py`: timing. `rig.py`: all sensors together, lockstep or not.
+  - `mcaplog.py` and `replay.py`: MCAP logs and replay.
+- Model: `tools/11_sensor_scene.py` writes `model/bhl_sensors.xml` and its scenes from the unchanged upstream robot. The sensor
+  bodies add 90 g: camera 75 g, ToF boards 3 x 5 g (16.421 kg).
+- Tools:
+  - `tools/sensor_record.py`: recorded walk to `logs/*.mcap`, which open in Foxglove.
+  - `tools/sensor_eval.py`: the evidence below.
+  - `python -m sim.server --sensors`: viewer toggles for the camera image, depth overlay, ToF zones and foot contacts.
+
+| check | result |
+|---|---|
+| walk test with sensor masses (60 s, seeds 0-2) | no fall; max tilt 13.8 / 14.2 / 13.0 deg (upstream 13.8 / 13.3 / 12.8) |
+| nav_eval with sensor masses (300 pairs, true pose) | 294/300 (98%), 1 fall (before: 291/300) |
+| depth fill 0.3-3 m, 54 poses in 8 rooms | active 0.833, passive 0.664 (ceiling about 0.85: SGBM's 128 px left band) |
+| depth error | median follows 0.0122 z^2 (0.26 px disparity); under 2% of distance up to 2 m, active |
+| Allan deviation at tau = 1 s | within 0.3-2% of the datasheet density, both IMUs, all axes |
+| real-time factor (RTX 4060) | 0.25 lockstep with camera (render 52 ms + match 27 ms per frame); 1.25 camera off; 0.56 with frames dropped (10 frames per sim second) |
+
+Renders in `docs/renders/sensors_4b/`:
+- `rooms.png`: 6 rooms; IR image, active and passive stereo depth, true depth.
+- `depth_error.png`: depth error against distance.
+- `fill_by_room.png`: passive and active fill rate per room.
+- `allan_torso.png`, `allan_cam.png`: Allan deviation of both IMUs.
+
+ToF board: SparkFun Qwiic ToF Imager - VL53L5CX, 5 g each (an estimate: no mass is published; decision 81). With it the robot
+weighs 16.421 kg. 60 s walk test, seeds 0-2: no fall, max tilt 13.7 / 15.0 / 12.9 deg.
+
+Gate: approved by the owner on 2026-12-25 (decision 82).

@@ -2731,6 +2731,11 @@ nav_tight_passages:
     reason: the neck just inside door_02, between the wall corner at (2.0, 8.1) and the bed and cabinet; 0.286 m clearance against the 0.3205
       m needed with arms out. Owner chose to let the arms brush here so the kids room is reachable (2026-12-24)
     bbox: [1.9, 8.1, 2.5, 8.5]
+  - name: dining_table_west
+    reason: the passage between the dining table and the wall west of it, y 3.7-5.1; 0.688 m clear against the robot's 0.601 m with arms
+      (0.338 m clearance on its centre line, 0.3205 m needed). With a 5 cm pose error an elbow reaches the wall. Owner chose to let the arms
+      brush here (2026-12-24, Phase 4a gate)
+    bbox: [3.6, 3.65, 3.95, 5.15]
 removed_parts:
 - {name: kids_room_door_07, date: '2026-12-24', reason: 'the fixed south end panel of the kids room built-in cabinet, not a door (owner). The
     detector took its inner face (y 8.499, facing north) as a cupboard front, so its cell was built in door_02''s swing and clamped door_02 at

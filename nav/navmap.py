@@ -43,6 +43,7 @@ class MapConfig:
     gradient: float = 0.3
     cost_weight: float = 8.0               # extra cost per metre at the inner edge of the gradient (quadratic fall-off)
     arm_weight: float = 30.0               # extra cost per metre in a zone's arms-may-touch band (decision 48)
+    centre_weight: float = 20.0            # narrow-passage centring cost at the inflation edge (SPEC_PERCEPTION 4a; 0 = off)
     q_quant_rad: float = np.radians(1.0)    # joint-state hash quantum, hinges
     q_quant_m: float = 0.01                 # slides
     step_min: float = 0.005                 # a walkable floor height change at least this big is a step (sill, raised floor)
@@ -63,7 +64,8 @@ class NavMap:
         self.spec = GridSpec.covering(*allp.min(0), *allp.max(0), cfg.res, pad=1.0)
         self.static_occ = rasterise_boxes(self.spec, static, *self.band)
         self.params = InflationParams(r_full=robot.r_full, r_zone=robot.r_zone, gradient=cfg.gradient,
-                                      weight=cfg.cost_weight, arm_weight=cfg.arm_weight)
+                                      weight=cfg.cost_weight, arm_weight=cfg.arm_weight,
+                                      centre_weight=cfg.centre_weight)
         self.zone, self.zones = build_zones(self.spec, self.static_occ, doors, dilate=robot.r_full, passages=passages)
         # floor steps: walkable tops below the band, edges where the height changes by >= step_min (static boxes only)
         self.floor_h = floor_heights(self.spec, static, cfg.band_lo)

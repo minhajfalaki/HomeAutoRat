@@ -2,7 +2,8 @@
 // Exposes the same interface as sim.js (parts, byName, bodyPose, q, frac, setCtrl, spawn, timestep) so scene/interact/hud are unchanged.
 // Protocol: first text message {type:'hello', bodies, parts, spawn, robot, ...}; then binary Float32 frames
 //   [simTime, 7 floats per body (x y z qw qx qy qz), one qpos per part]; with a robot also text {type:'state', ...} (~5 Hz)
-//   and the navigation messages nav / nav_path / nav_grid (handed to sim.onNav, set by nav.js).
+//   and the navigation messages nav / nav_path / nav_grid (handed to sim.onNav, set by nav.js); with --sensors also sensors / cam
+//   (handed to sim.onSensors, set by sensors.js).
 // Commands go back as JSON (walk / stop / reset / set_part / goal / nav_grid).
 
 export function connectRemote(url, onStatus = () => {}) {
@@ -21,6 +22,7 @@ export function connectRemote(url, onStatus = () => {}) {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'state') { if (sim) sim.robotState = msg; return; }
           if (typeof msg.type === 'string' && msg.type.startsWith('nav')) { if (sim) sim.onNav?.(msg); return; }   // navigation (nav.js)
+          if (msg.type === 'sensors' || msg.type === 'cam') { if (sim) sim.onSensors?.(msg); return; }           // sensors (sensors.js)
           if (msg.type !== 'hello') return;
           if (!sim) sim = build(msg, ws, stat);
           else sim._rebind(ws);
@@ -57,7 +59,7 @@ function build(hello, ws0, stat) {
 
   const sim = {
     parts, byName, spawn: hello.spawn, timestep: hello.timestep, remote: true, url: stat.url,
-    robot: hello.robot ?? null, robotState: null, onNav: null,
+    robot: hello.robot ?? null, robotState: null, onNav: null, onSensors: null,
     get status() { return stat.state; },
     time: () => simTime,
     get frames() { return frames; },
