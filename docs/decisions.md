@@ -574,3 +574,80 @@
       - nav_eval was not re-run for 15 g.
 82. **4b gate approved** (owner, 2026-12-25: "Approve 4b, commit and open a PR"). The owner accepted the real-time factor
     with the camera on as it is (decision 80: 0.25 lockstep, 0.56 with frames dropped).
+
+## 2026-12-25: Phase 4c, three odometry sources (SPEC_PERCEPTION.md; branch phase-4-perception)
+
+83. **Projector `alternate`: emitter on for even frames, off for odd** (2026-12-25). With the emitter on, VO locks onto the
+    projector's dots. They move with the camera, not with the scene. On the 4b recording (24 s, emitter always on), VO's
+    frame-to-frame motion came out near zero: 0.5 mm per frame median against about 7 mm of real motion, with a residual of
+    only 0.16 px. On a 13 s test walk, VO on every frame drifted 8.9% of the path with 20 deg of heading error; on the
+    emitter-off frames only, 0.7% and 0.07 deg.
+    - So the walks are recorded with the emitter alternating, and VO uses the emitter-off frames (15 Hz). The emitter-on
+      frames give the full-fill depth that 4e's map matching needs.
+    - The D400 datasheet lists only a Laser Power On/Off control (p.94). Switching it per frame is a RealSense SDK option
+      that was not read, so the alternation is a design choice (`d435i.projector.mode: alternate`), not a cited value.
+    - Each logged image and depth frame now carries its emitter state (`emitter`: active / passive), and replay puts it
+      in `StereoFrame.mode`.
+84. **4c recordings** (2026-12-25; `tools/odom_walks.py`):
+    - **Walks:** five, each a `tools/sensor_record.py` run in lockstep, with its own seed (so the IMU biases differ).
+      - The logs leave out the right IR image and MuJoCo's true depth (size: about 19 MB per sim second instead of 25).
+        Stereo depth is logged.
+      - The plain-wall stops are the camera evaluation's views with the fewest ORB keypoints (painted walls).
+    - **Slow walks and floor steps:** the follower crosses floor steps at its top speed, and below about 0.35-0.4 m/s
+      the policy stalls on the edge (decisions 43, 57). The first slow loop (0.25 m/s) got stuck at the balcony sill. The
+      recorder now walks any leg whose planned path crosses a floor step at 0.4 m/s, and logs each leg's top speed.
+    - **Memory leak, fixed:** the rig pushed every sample into its ready-queue, and nothing emptied it. Every camera frame
+      stayed in memory, and the first three recordings ran out of memory together after about 8 minutes. The queue is
+      now opt-in (`SensorRig(queue=True)`, and the caller must drain it). The viewer server had the same leak over long
+      sessions.
+    - **Replay bug, fixed:** with a topic filter, the frame join waited for topics that had been filtered out.
+    - **Doorways walk, recorded twice:** on the first recording, the leg master bedroom -> hall found no path, and the
+      walk ended there. The most likely cause is a passive door leaf pushed shut, the known 4a door problem. The recorder
+      now logs every door's angle at the end of each leg. The route was reordered so the master bedroom and its toilet
+      come last, and the second recording completed. Its door log shows the robot pushing door_04 from 70 to 45 deg on
+      the last leg (toilet -> master bedroom).
+    - **Slow loop and fast loop came out close:** the slow loop took 212 s and the fast loop 203 s over the same 44 m.
+      Below 0.2 m/s the policy settles into a stand (follower `v_min`), and legs that cross a floor step run at 0.4 m/s
+      anyway. The fast loop only reaches 0.6 m/s on straight stretches: turns and tight places cap both walks. The
+      table gives each walk's measured speeds.
+85. **4c estimators** (2026-12-25; `perception/`). Every parameter is in a params dataclass and is a tuning value.
+    - **Visual odometry** (`perception/vo.py`):
+      - Shi-Tomasi corners, tracked with pyramidal Lucas-Kanade. The tracker starts from the camera gyro's rotation-only
+        prediction, and a forward-backward check drops bad tracks.
+      - Depth for each point is the median of its 3x3 stereo-depth neighbourhood, dropped on depth edges.
+      - Motion from PnP + RANSAC seeded with the gyro rotation, then Levenberg-Marquardt on the inliers.
+      - Covariance sigma^2 (J^T J)^-1 from the reprojection Jacobian, carried to the camera's motion. Depth noise is not
+        in it yet (the NEES check in 4d will show whether it needs scaling).
+      - Quality flag with a reason: few_tracks, few_depth, pnp_failed, few_inliers or gap.
+      - A bad frame is bridged with the gyro's rotation over it (no translation). Without that, on the fast loop two
+        frames flagged few_depth at 74 s lost a 10 deg turn, and VO's heading error jumped to 14 deg and stayed there.
+        With it, the fast loop's VO ends 0.29 m off instead of 1.87 m. So "VO" below uses the camera gyro twice: to
+        predict feature motion (spec) and across bad frames.
+    - **Leg odometry** (`perception/legs.py`):
+      - A foot is planted when its heel or toe switch is on.
+      - Base velocity v = -(w x c + dc/dt) from the forward kinematics of the encoders (the robot's own MJCF, base fixed)
+        and the torso gyro. With both feet planted, the two estimates are averaged and their difference is the slip
+        signal.
+      - The covariance grows during foot switches and with that disagreement.
+      - Legs give no heading of their own, so the leg track is rotated with the IMU strapdown's attitude.
+    - **IMU strapdown** (`perception/imu.py`):
+      - Roll and pitch from the first 100 accelerometer samples; heading and position from the caller.
+      - Gyro integrated on SO(3); specific force rotated to the world with gravity added back, including the IMU's
+        lever arm.
+      - No bias removed.
+    - **True pose kept out:** `perception/` imports nothing from the simulator side and names no truth topic or room,
+      and `tests/test_perception_no_truth.py` checks this. The scoring tool `tools/odom_eval.py` reads the truth; it
+      gives each source the true pose at the start of the log and scores it.
+86. **4c results** (2026-12-25; `tools/odom_eval.py`; table and plots in `docs/renders/odom_4c/`, summary in docs/report.md):
+    - **VO (dark frames, gyro-bridged):** end error 0.04-0.29 m over 29-45 m (0.1-0.8%), RPE over 1 m 0.7-1.1%, heading
+      0.4-1.4 deg/min (max 4.6 deg). The best source by far, and optimistic: the sim has no motion blur, exposure changes,
+      rolling shutter or calibration error.
+    - **Leg odometry:** 5.2-8.6% with the IMU heading; 0.6-1.3% with the true attitude (diagnostic). Its velocity error is
+      0.024-0.043 m/s RMS at 10 Hz. Its error is the gyro's heading drift plus per-step noise that averages out.
+    - **IMU strapdown:** heading 6.6-18 deg/min; position off by 7-47 km at the end of each walk.
+    - **For 4d:** the filter needs the gyro bias in its state (as the spec has it) and VO's relative rotation to hold the
+      heading; legs and zero-velocity updates bound the velocity.
+    - **Not changed:** the leg covariance thresholds (foot switches 49-72% of the time, slip flags 21-26%) and VO's
+      covariance (no depth noise) are left for the 4d NEES check to tune.
+87. **4c gate approved** (owner, 2026-12-25: "Approve 4c, commit and open a PR"). Accepted as recorded: the slow and fast loops
+    are close in speed (decision 84), and no separate fast-straights walk was recorded.

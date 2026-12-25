@@ -4,7 +4,7 @@
         est.feed(s)                                       # s: sensors.base.Sample, in t_ready order, as the robot would get them
 
 Sensor samples come back as the Sample objects the rig made (same `sensor` names, `data` decoded: IMU 3-vector, ToF (8, 8) with
-NaN, contact (planted, force), encoders (pos, vel), camera a StereoFrame with left / right / depth). Truth is not mixed in:
+NaN, contact (planted, force), encoders (pos, vel), camera a StereoFrame with left / right / depth, `mode` the emitter state of that frame: active or passive, '' in old logs). Truth is not mixed in:
 pass truth=True to also get the /truth topics, as Sample objects whose sensor name starts with 'truth/'; keep them out of
 estimators (spec working rule: an estimator never reads the true pose).
 """
@@ -80,10 +80,13 @@ def replay(path: str | Path, speed: float | None = None, truth: bool = False, im
                 p = pending.setdefault(stamp, {})
                 img = _img(m)
                 p[tp.split("/")[2]] = img if tp != "/cam/depth" else img.astype(np.float32) / 1000.0
-                need = ({"ir_left", "ir_right"} if images else set()) | ({"depth"} if "/cam/depth" in _topics(r) else set())
+                p["emitter"] = m.get("emitter", "")
+                have = _topics(r)                              # join the image topics this log has (ir_right is optional)
+                need = {t.split("/")[2] for t in ("/cam/ir_left", "/cam/ir_right", "/cam/depth")
+                        if t in have and (images or t == "/cam/depth") and (topics is None or t in topics)}
                 if need <= p.keys():
                     del pending[stamp]
-                    fr = StereoFrame(p.get("ir_left"), p.get("ir_right"), None, "", 0, 0.0, p.get("depth"), 0.0)
+                    fr = StereoFrame(p.get("ir_left"), p.get("ir_right"), None, p["emitter"], 0, 0.0, p.get("depth"), 0.0)
                     yield Sample("d435i", float("nan"), stamp, t_ready, fr)
             elif tp == "/truth/pose":
                 po = m["pose"]; pp, q = po["position"], po["orientation"]
@@ -104,3 +107,11 @@ def _topics(r) -> set:
         s = r.get_summary()
         _TOPIC_CACHE[k] = {c.topic for c in s.channels.values()} if s else set()
     return _TOPIC_CACHE[k]
+
+
+def calibration(path: str | Path) -> np.ndarray | None:
+    """The left imager's 3x3 intrinsics from the log's /cam/calibration (first message), or None."""
+    with open(path, "rb") as f:
+        for _, _, msg in make_reader(f).iter_messages(topics=["/cam/calibration"]):
+            return np.array(json.loads(msg.data)["K"], float).reshape(3, 3)
+    return None

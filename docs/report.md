@@ -323,3 +323,70 @@ ToF board: SparkFun Qwiic ToF Imager - VL53L5CX, 5 g each (an estimate: no mass 
 weighs 16.421 kg. 60 s walk test, seeds 0-2: no fall, max tilt 13.7 / 15.0 / 12.9 deg.
 
 Gate: approved by the owner on 2026-12-25 (decision 82).
+
+## 4c: three odometry sources (gate approved; decisions 83-87)
+
+- **Walks:** five recorded walks (`tools/odom_walks.py`, logs in `logs/walks/`, about 0.6-1.0 GB each).
+  - Each is a lockstep recording with every sensor.
+  - The projector alternates on/off per frame: VO uses the dark frames, and the lit frames give full depth for 4e.
+  - None fell; every leg arrived.
+
+  | walk | true path | time | mean speed (p95) | what it tests |
+  |---|---|---|---|---|
+  | slow_loop | 44.3 m | 212 s | 0.21 m/s (0.38) | every room, top speed 0.25 m/s (0.4 on legs with a floor step) |
+  | fast_loop | 44.9 m | 203 s | 0.22 m/s (0.43) | the same loop, top speed 0.6 m/s |
+  | spin | 9.5 m | 144 s | 0.07 m/s | on the spot, 0.8 rad/s each way (the base circles about 0.1 m) |
+  | doorways | 40.4 m | 185 s | 0.22 m/s (0.42) | in and out through every doorway and the balcony slider |
+  | plain_walls | 28.7 m | 120 s | 0.24 m/s (0.44) | to the 5 plainest walls, arriving facing each |
+
+- **Sources** (`perception/`, house-agnostic):
+  - `vo.py`: KLT corners, the gyro's prediction, stereo depth, PnP + RANSAC, covariance and a quality flag.
+  - `legs.py`: planted-foot kinematics, with covariance raised during foot switches and slips.
+  - `imu.py`: strapdown with no corrections.
+  - `tests/test_perception_no_truth.py` fails if anything in `perception/` imports the simulator, reads a truth topic, or
+    names a room.
+- **Evaluation:** `tools/odom_eval.py`. Each source starts from the true pose at the start of the log and is scored against
+  `/truth/pose`.
+
+Drift per source per walk (full table with every column: `docs/renders/odom_4c/drift_table.md`):
+
+| walk | VO end error, drift | VO RPE 1 m | VO heading | legs end error, drift | legs RPE 1 m | legs + IMU heading | IMU alone, end error |
+|---|---|---|---|---|---|---|---|
+| slow_loop | 0.04 m, 0.1% | 1.0% | 0.6 deg/min (max 2.2) | 3.4 m, 7.7% | 8.3% | 9.6 deg/min (max 38) | 47 km |
+| fast_loop | 0.29 m, 0.7% | 1.1% | 1.3 deg/min (max 4.6) | 2.3 m, 5.2% | 8.4% | 6.6 deg/min (max 31) | 39 km |
+| spin | 0.04 m (0.02 m/min) | 0.7% | 1.4 deg/min (max 4.1) | 0.08 m | 3.3% | 7.5 deg/min (max 18) | 7.5 km |
+| doorways | 0.06 m, 0.1% | 0.9% | 0.4 deg/min (max 1.6) | 3.5 m, 8.6% | 7.9% | 18.1 deg/min (max 56) | 17 km |
+| plain_walls | 0.23 m, 0.8% | 1.0% | 1.2 deg/min (max 2.9) | 2.0 m, 6.9% | 7.9% | 13.1 deg/min (max 26) | 11 km |
+
+Definitions:
+- **drift:** end error / true path length.
+- **RPE 1 m:** median error over 1 m of true path, in that segment's own start frame.
+- **heading:** end heading error per minute.
+- **true path:** measured on the truth smoothed over 1 s, so the gait's sway doesn't count as distance.
+
+Top-down plots, one per walk (true path against each source; position and heading error against time):
+`docs/renders/odom_4c/{slow_loop,fast_loop,spin,doorways,plain_walls}.png`. In the heading panel, leg odometry's line lies
+under the IMU's: the legs use the IMU's heading.
+
+Where each source fails:
+- **VO:**
+  - Projector dots: with the emitter on, corners lock onto dots that move with the camera. VO on every frame drifts 2.8%
+    (spin) and 6.5% (plain walls) with 15-16 deg of heading error, against 0.4% and 0.8% on the dark frames.
+  - Close walls and blank views: 0.1-0.5% of frames are flagged bad, mostly too few points with depth (few_depth) or too few
+    inliers, when the view is close to a wall or turning fast. Plain walls has the most (0.5%). Without bridging a bad
+    frame with the gyro, one such moment on the fast loop cost 14 deg of heading for the rest of the walk (decision 85).
+  - Sim VO is optimistic: no motion blur, no exposure changes or rolling shutter, a perfect calibration, and painted walls
+    that still show skirting and floor at the stop distance. Expect it to be worse on the real camera.
+- **Leg odometry:**
+  - With its own velocity and the true attitude (diagnostic), it ends within 0.18-0.59 m (0.6-1.3%) on the four walking
+    walks. The error over each
+    1 m segment is larger (7-8%) and averages out over longer stretches: it is noise from foot switches, not a bias.
+  - Through the IMU heading it drifts 5-9%: the leg track's error is mostly the gyro's heading drift.
+  - Foot-switch chatter: within 50 ms of a switch change 49-72% of the time, and both feet disagreeing by more than
+    0.1 m/s (flagged as slip) 21-26% of the time. Both raise the covariance; the thresholds are tuning values for 4d.
+- **IMU strapdown:** heading drifts 6.6-18 deg/min. Each walk draws its own gyro bias within the datasheet's +-0.5 deg/s
+  (up to 30 deg/min). Position is gone within seconds: the +-20 mg accelerometer bias and a few degrees of tilt error at
+  startup integrate twice, to kilometres in a few minutes. It is useful only as the filter's prediction step, with the
+  biases estimated (4d).
+
+Checklist: drift reported for VO, leg odometry and IMU alone on the 5 recorded walks: **done** (table above, plots).

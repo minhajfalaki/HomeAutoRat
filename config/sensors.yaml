@@ -37,7 +37,7 @@ d435i:
   colour: {enabled: false, fps: 15, resolution: [640, 360], tuning: true, note: "optional third camera (spec)"}
   latency_s: {value: 0.033, tuning: true, note: "one frame; to be replaced by the datasheet / SDK figure if one is found"}
   projector:
-    mode: active                     # active | passive
+    mode: active                     # active | passive | alternate (emitter on for even frames, off for odd; decision 83)
     dots: {value: 5000, tuning: true, note: "spec: dot count and brightness are tuning values"}
     fov_deg: {value: [90, 63], tuning: true, note: "a little wider than the depth FOV so the overlap is covered"}
     brightness: {value: 90, tuning: true, note: "grey levels added at 1 m, falling with 1/d^2"}
