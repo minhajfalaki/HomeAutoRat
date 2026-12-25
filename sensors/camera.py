@@ -86,7 +86,10 @@ class StereoCamera(Sensor):
         self.gl_renderer = _gl_name(self.renderer)                # which GPU renders (logged with each run)
         self._near, self._far = m.vis.map.znear * m.stat.extent, m.vis.map.zfar * m.stat.extent
         self.noise = cfg.get("d435i.ir_noise_std"); self.blur = cfg.get("d435i.ir_blur_sigma_px")
-        self.mode = mode or cfg.get("d435i.projector.mode")
+        self.mode = mode or cfg.get("d435i.projector.mode")       # active | passive | alternate (on, off, on, ... per frame)
+        if self.mode not in ("active", "passive", "alternate"):
+            raise ValueError(f"projector mode {self.mode!r}")
+        self._frame_i = 0
         self.rng = rng
         # projector: fixed pseudo-random dot fan in the camera body frame (x forward), seeded so every run has the same pattern
         n = int(cfg.get("d435i.projector.dots")); fh, fv = (math.radians(a) for a in cfg.get("d435i.projector.fov_deg"))
@@ -170,13 +173,15 @@ class StereoCamera(Sensor):
             dist = np.linalg.norm(self._lights - d.xpos[self.body], axis=1)
             self._m.light_active[:] = 0; self._m.light_active[np.argsort(dist)[:8]] = 1
         # the ray cast runs on the CPU while the GPU renders (mj_multiRay and the render calls release the GIL)
-        fut = self._pool.submit(self._cast_dots, m, d) if self.mode == "active" else None
+        on = self.mode == "active" or (self.mode == "alternate" and self._frame_i % 2 == 0)
+        self._frame_i += 1
+        fut = self._pool.submit(self._cast_dots, m, d) if on else None
         for c in self.cams:
             rgb, z = self._render(d, c)
             grey.append(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32))
             depths.append(z)
         n_dots = 0
-        if self.mode == "active":
+        if on:
             for g, dots in zip(grey, self._dots(d, *fut.result(), depths)):
                 g += dots
             n_dots = self._n_left
@@ -192,4 +197,4 @@ class StereoCamera(Sensor):
         else:
             dl = depths[0].copy()
         dl[dl >= 0.999 * self._far] = 0.0      # far plane = nothing
-        return StereoFrame(imgs[0], imgs[1], dl, self.mode, n_dots, time.perf_counter() - w0)
+        return StereoFrame(imgs[0], imgs[1], dl, "active" if on else "passive", n_dots, time.perf_counter() - w0)

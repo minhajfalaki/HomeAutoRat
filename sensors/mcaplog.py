@@ -15,11 +15,13 @@ Topics
   /tof/<mount>                     {stamp, t_sample, rows, cols, range_m[] (row-major, null = invalid)}
   /contact/<site>                  {stamp, t_sample, planted, force_n}
   /encoders                        {stamp, t_sample, names[], pos[], vel[]}
-  /cam/ir_left, /cam/ir_right      foxglove.CompressedImage, png, 8-bit grey
+  /cam/ir_left, /cam/ir_right      foxglove.CompressedImage, png, 8-bit grey (ir_right optional: McapLog(right=False))
   /cam/depth                       foxglove.CompressedImage, png, 16-bit, millimetres (stereo depth; 0 = none)
+                                   each image and depth message also carries `emitter`: active | passive (that frame's projector)
   /cam/calibration                 foxglove.CameraCalibration of the left imager (once, and per frame for Foxglove)
   /truth/pose                      foxglove.PoseInFrame of the base in 'world' at 200 Hz
-  /truth/cam_depth                 foxglove.CompressedImage, png 16-bit mm: MuJoCo's depth of the left imager (scoring only)
+  /truth/cam_depth                 foxglove.CompressedImage, png 16-bit mm: MuJoCo's depth of the left imager (scoring only;
+                                   optional: McapLog(truth_depth=False))
   /truth/command                   {stamp, vx, vy, wz} the walker's command
   /tf                              foxglove.FrameTransform world->base (for the 3D panel)
 Metadata records: 'run' (scene, seed, mode, lockstep, git rev...), 'config' (config/sensors.yaml as loaded, pending values
@@ -47,7 +49,7 @@ _QUAT = {"type": "object", "properties": {k: {"type": "number"} for k in "xyzw"}
 SCHEMAS = {
     "foxglove.CompressedImage": {"type": "object", "properties": {
         "timestamp": _TIME, "frame_id": {"type": "string"}, "data": {"type": "string", "contentEncoding": "base64"},
-        "format": {"type": "string"}}},
+        "format": {"type": "string"}, "emitter": {"type": "string"}}},
     "foxglove.CameraCalibration": {"type": "object", "properties": {
         "timestamp": _TIME, "frame_id": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"},
         "distortion_model": {"type": "string"}, "D": {"type": "array", "items": {"type": "number"}},
@@ -98,7 +100,7 @@ def _topic(s: Sample) -> str:
 
 
 class McapLog:
-    def __init__(self, path: str | Path, images: bool = True, truth_depth: bool = True):
+    def __init__(self, path: str | Path, images: bool = True, truth_depth: bool = True, right: bool = True):
         self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
         self.f = open(self.path, "wb")
         self.w = Writer(self.f, compression=CompressionType.ZSTD)
@@ -106,7 +108,7 @@ class McapLog:
         self._schema = {k: self.w.register_schema(k, "jsonschema", json.dumps(v).encode()) for k, v in SCHEMAS.items()}
         self._chan: dict[str, int] = {}
         self._seq: dict[str, int] = {}
-        self.images, self.truth_depth = images, truth_depth
+        self.images, self.truth_depth, self.right = images, truth_depth, right
         self.counts: dict[str, int] = {}
         self.calib = None
         self._pool = None
@@ -153,7 +155,9 @@ class McapLog:
             fr = s.data; ts = _ts(s.stamp)
             jobs = {}                                          # the PNGs are encoded in parallel (cv2 releases the GIL)
             if self.images:
-                jobs["ir_left"], jobs["ir_right"] = fr.left, fr.right
+                jobs["ir_left"] = fr.left
+                if self.right:
+                    jobs["ir_right"] = fr.right
             if fr.depth is not None:
                 jobs["depth"] = depth_mm(fr.depth)
             if self.truth_depth:
@@ -163,11 +167,12 @@ class McapLog:
             enc = dict(zip(jobs, self._pool.map(png, jobs.values())))
             for side in ("ir_left", "ir_right"):
                 if side in enc:
-                    self.put(f"/cam/{side}", "foxglove.CompressedImage", dict(timestamp=ts, frame_id=side, data=enc[side], format="png"),
+                    self.put(f"/cam/{side}", "foxglove.CompressedImage", dict(timestamp=ts, frame_id=side, data=enc[side], format="png",
+                                                                                emitter=fr.mode),
                              s.t_ready, s.stamp)
             if "depth" in enc:
                 self.put("/cam/depth", "foxglove.CompressedImage", dict(timestamp=ts, frame_id="ir_left", data=enc["depth"],
-                                                                        format="png"), s.t_ready, s.stamp)
+                                                                        format="png", emitter=fr.mode), s.t_ready, s.stamp)
             if self.calib:
                 self.put("/cam/calibration", "foxglove.CameraCalibration", dict(timestamp=ts, **self.calib), s.t_ready, s.stamp)
             if "truth" in enc:

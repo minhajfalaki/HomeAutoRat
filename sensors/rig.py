@@ -5,8 +5,9 @@
     w.step(); out = rig.step(m, d)             # after every physics step: the samples taken at this step
 
 Every sensor samples on its own grid of the sim clock (Sensor.poll), so call step() after every physics step. Samples are
-also pushed to `rig.queue`, which hands them out in t_ready order (latency applied) for consumers that want time-correct
-delivery. The camera's clock runs `camera_imu.clock_offset_s` ahead of the IMU's: every d435i sample and the camera IMU's
+also pushed to `rig.queue` when the rig is made with queue=True; it hands them out in t_ready order (latency applied) for
+consumers that want time-correct delivery, and such a consumer must drain it (`rig.queue.ready(t)`): it keeps every sample,
+camera frames included, until then. Off by default (the recorder and the viewer use step()'s return value). The camera's clock runs `camera_imu.clock_offset_s` ahead of the IMU's: every d435i sample and the camera IMU's
 samples carry `stamp = t_sample + offset`, the torso IMU, ToF, contact and encoder samples don't.
 
 Stereo matching (StereoSGBM) runs on each frame when `match=True` and its result is attached to the frame (frame.depth), with
@@ -55,7 +56,8 @@ class Timing:
 
 class SensorRig:
     def __init__(self, m, cfg: SensorConfig | None = None, seed: int = 0, camera: bool = True, match: bool = True,
-                 mode: str | None = None, lockstep: bool = True, tof: bool = True):
+                 mode: str | None = None, lockstep: bool = True, tof: bool = True,
+                 queue: bool = False):
         self.cfg = cfg or SensorConfig()
         ss = np.random.SeedSequence(seed)
         rngs = [np.random.default_rng(s) for s in ss.spawn(8)]   # one stream per sensor group: adding one doesn't shift the rest
@@ -70,7 +72,7 @@ class SensorRig:
         self.stereo = StereoDepth(self.cfg, self.cam.K, self.cam.baseline) if camera and match else None
         self.lockstep = lockstep
         self._busy_until = 0.0
-        self.queue = ReadyQueue()
+        self.queue = ReadyQueue() if queue else None
         self.timing = Timing()
         self.sensors = [*self.imus, *self.tofs, *self.feet, self.enc]
 
@@ -100,6 +102,7 @@ class SensorRig:
                 self.timing.frames += 1; self.timing.render_s.append(fr.render_s); self.timing.match_s.append(fr.match_s)
                 self._busy_until = t + fr.render_s + fr.match_s
                 out.append(smp)
-        for smp in out:
-            self.queue.push(smp)
+        if self.queue is not None:
+            for smp in out:
+                self.queue.push(smp)
         return out
