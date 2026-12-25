@@ -326,6 +326,9 @@ Gate: approved by the owner on 2026-12-25 (decision 82).
 
 ## 4c: three odometry sources (gate approved; decisions 83-87)
 
+- **Note (4d, decision 94):** the numbers in this section are from the first recording, now in `logs/walks_v1/`. The walks
+  were re-recorded after the foot-switch fix and 4c re-run on them (`docs/renders/odom_4c/`): VO and IMU are within a
+  few cm, legs with the IMU heading end 0.10-3.5 m off (was 0.08-3.5 m).
 - **Walks:** five recorded walks (`tools/odom_walks.py`, logs in `logs/walks/`, about 0.6-1.0 GB each).
   - Each is a lockstep recording with every sensor.
   - The projector alternates on/off per frame: VO uses the dark frames, and the lit frames give full depth for 4e.
@@ -390,3 +393,91 @@ Where each source fails:
   biases estimated (4d).
 
 Checklist: drift reported for VO, leg odometry and IMU alone on the 5 recorded walks: **done** (table above, plots).
+
+## 4d: fusion filter (gate approved; decisions 88-95)
+
+- **What was built** (`perception/`, house-agnostic, no truth: `tests/test_perception_no_truth.py` passes):
+  - `ekf.py`: error-state EKF. State: position, velocity (in the robot's own axes), orientation, gyro bias, accelerometer
+    bias, plus the legs' vertical bias and the camera's pitch misalignment. A clone of the previous VO frame's pose turns
+    VO's relative motion into an update.
+  - Predict with the torso IMU at 1 kHz. Updates: leg velocity, zero velocity and zero turn rate when standing, VO's
+    relative motion (skipped when VO flags the frame bad), a weak height prior, and an absolute-pose input left ready
+    for 4e.
+  - Late measurements: 1 s of history; a late one is applied at its own stamp and everything after it is re-run.
+  - A chi-square gate on every update, and every rejection logged with source and reason.
+  - `estimate.py`: `EstimatedPose`, the Phase 3 `PoseSource`. `feed(sample)` takes every sensor sample; `pose()` gives
+    (x, y, heading) of the navigation centre and `cov()` its 3x3 covariance.
+- **How it was tuned:** on the 5 recorded walks only. `tools/fusion_cache.py` replays each log once (VO is the slow part)
+  and `tools/fusion_eval.py` runs the filter on it in 1.5-3 min per walk. The filter gets the true start pose and nothing
+  else from the truth.
+- **Re-recorded after the first gate:** the foot switches are fixed (heel and toe now split the sole along its length) and
+  the 5 walks were recorded again with the same seeds (decision 94). Everything below is on the new logs; 4c was re-run on
+  them too (`docs/renders/odom_4c/`). Videos of each walk's camera (IR beside depth): `work/videos/*.mp4`, not committed.
+
+Drift beside the 4c single sources (full table with RPE and NEES: `docs/renders/fusion_4d/drift_table.md`):
+
+| walk | VO alone (4c) | legs + IMU heading (4c) | **IMU + legs (fused)** | **IMU + legs + VO (fused)** |
+|---|---|---|---|---|
+| slow_loop, 44 m | 0.04 m (max 0.07), 0.6 deg/min | 3.5 m, 9.6 deg/min | **1.08 m (2.4%), 4.2 deg/min** | **0.17 m (max 0.18), 0.4 deg/min** |
+| fast_loop, 45 m | 0.29 m (max 0.29), 1.3 deg/min | 2.4 m, 6.6 deg/min | **0.98 m (2.2%), 4.1 deg/min** | **0.06 m (max 0.15), 0.17 deg/min** |
+| spin, 9.5 m | 0.04 m (max 0.05), 1.4 deg/min | 0.10 m, 7.5 deg/min | **0.015 m, 1.1 deg/min** | **0.03 m (max 0.05), 0.9 deg/min** |
+| doorways, 40 m | 0.06 m (max 0.14), 0.4 deg/min | 3.4 m, 18.1 deg/min | **0.20 m (0.5%), 0.6 deg/min** | **0.13 m (max 0.13), 0.5 deg/min** |
+| plain_walls, 29 m | 0.23 m (max 0.23), 1.2 deg/min | 2.1 m, 13.1 deg/min | **0.14 m (0.5%), 0.5 deg/min** | **0.02 m (max 0.06), 0.16 deg/min** |
+
+Each cell: end error (max error along the walk), heading drift. IMU alone (4c) ends 7-47 km off and isn't shown.
+
+- **IMU + legs** ends 2.5-17 times closer than 4c's legs on every walk. Heading still drifts 0.5-4 deg/min: without a
+  camera, the gyro's heading bias can only be partly learned (while standing, and through the robot's sway).
+- **IMU + legs + VO** beats VO alone on the fast loop and the plain walls, is level with it on the spin and the doorways,
+  and on the **slow loop is worse than VO alone** (0.18 m against 0.07 m max error). VO alone ends that walk unusually
+  close. RPE over 1 m is better on every walk: 0.5-0.8% against VO's 0.7-1.1%.
+- As expected, nothing reaches 5 cm for a whole walk; that is 4e's map correction.
+
+NEES with 95% bounds: `docs/renders/fusion_4d/nees.png`. Left: full pose (position and attitude, 6 dof). Right: the
+navigation pose (x, y, heading, 3 dof). Grey band: 95% bounds of one sample. Bottom row: the 5-walk mean with its tighter
+bounds.
+
+| | NEES mean (expected 6 / 3) | share of samples inside the 95% bounds |
+|---|---|---|
+| IMU + legs, full pose | 0.8-5.0 | 10-98% (below the band on the spin walk: cautious) |
+| IMU + legs, x / y / heading | 0.4-4.5 | 78-99% (the spin walk is the 78%, cautious) |
+| IMU + legs + VO, full pose | 7.8-16.9 | 39-80% (above: overconfident in height) |
+| IMU + legs + VO, x / y / heading | 1.7-3.8 | 96-99% |
+
+- What navigation uses, (x, y, heading), is consistent in both configurations. On the new logs that needed the leg
+  covariance doubled (decision 94): leg errors stay correlated over about 0.1 s, and with it as recorded IMU + legs was
+  overconfident on the plain walls (mean 8.2, 56% in bounds) and the doorways.
+- With VO, the full pose is overconfident in **height only**. Both vertical sources are biased (legs read the base as
+  sinking; VO turns 0.8% of forward motion into height), so height ends about 5 cm off while the filter claims 1 cm.
+  4e's floor match gives height a real reference. Until then a weak height prior (base near its start height, sigma 5 cm)
+  holds it.
+
+Rejections per source (chi-square gate at 99.9%; full table in `drift_table.md`):
+
+| walk | legs: used / rejected | VO: used / rejected / skipped (bad flag) | zero-velocity used | height used |
+|---|---|---|---|---|
+| slow_loop | 17,078 / 15 | 3,150 / 28 / 4 | 9 | 213 |
+| fast_loop | 16,554 / 9 | 3,016 / 29 / 4 | 11 | 204 |
+| spin | 9,534 / 0 | 2,151 / 1 / 0 | 766 | 144 |
+| doorways | 15,327 / 18 | 2,756 / 10 / 3 | 10 | 185 |
+| plain_walls | 10,929 / 5 | 1,764 / 20 / 9 | 7 | 120 |
+
+(IMU + legs + VO; the IMU + legs runs are within a few of these. No late measurement fell outside the 1 s history.
+VO results reach the filter 42-49 ms after their frame.)
+
+Found on the way (decisions 88-91, 94):
+- **Foot switches split the sole the wrong way (a 4b bug), now fixed.** The "heel" and "toe" zones were the inner and
+  outer halves of the sole. Fixed and the walks re-recorded (decision 94). The filter's leg settings (lowest sole corners
+  as the contact point, a 40 ms hold that drops velocities from just before a lift-off, a vertical-bias state) still beat
+  the 4c contact point with the fixed switches (velocity error 0.037/0.041/0.050 m/s against 0.050/0.043/0.060, x/y/z).
+- VO's covariance was about 3 times too small (scaled), and VO has a small vertical/pitch bias (heading is unaffected).
+- The logs start with the robot dropping onto its feet, so the start tilt comes from the known spawn pose, not the
+  accelerometer.
+- Velocity is kept in the robot's own axes. With world-frame velocity, IMU + legs drifted to 140 deg of heading error.
+
+Per-walk plots (true path against VO alone and legs from 4c, dashed, and both fused estimates, solid; errors against
+time): `docs/renders/fusion_4d/{slow_loop,fast_loop,spin,doorways,plain_walls}.png`.
+
+Checklist: the filter's NEES within its 95% bounds on the recorded walks: **met for the navigation pose (x, y, heading)
+in both configurations and for the full pose with IMU + legs; not met for the full pose with VO (height overconfident,
+until 4e).**

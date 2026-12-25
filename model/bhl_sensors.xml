@@ -169,8 +169,8 @@
                   <joint name="leg_left_ankle_roll_joint" range="-0.261799 0.261799"/>
                   <geom class="collision" size="0.036 0.11 0.02" pos="0 0.03 0.006" quat="0.707107 0.707107 0 0" type="box"/>
                   <geom class="visual" pos="2.29341e-05 0.0226611 0.0197836" quat="0.5 0.5 -0.5 0.5" material="leg_left_ankle_roll_visual_material" mesh="leg_left_ankle_roll_visual"/>
-                  <site name="foot_l_heel" size="0.018 0.114 0.028" pos="-0.018 0.03 0.006" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
-                  <site name="foot_l_toe" size="0.018 0.114 0.028" pos="0.018 0.03 0.006" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
+                  <site name="foot_l_heel" size="0.04 0.055 0.028" pos="0 0.03 -0.049" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
+                  <site name="foot_l_toe" size="0.04 0.055 0.028" pos="0 0.03 0.061" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
                 </body>
               </body>
             </body>
@@ -204,8 +204,8 @@
                   <joint name="leg_right_ankle_roll_joint" range="-0.261799 0.261799"/>
                   <geom class="collision" size="0.036 0.11 0.02" pos="0 0.03 0.006" quat="0.707107 0.707107 0 0" type="box"/>
                   <geom class="visual" pos="2.29341e-05 0.0226611 0.0197836" quat="0.5 0.5 -0.5 0.5" material="leg_right_ankle_roll_visual_material" mesh="leg_right_ankle_roll_visual"/>
-                  <site name="foot_r_heel" size="0.018 0.114 0.028" pos="-0.018 0.03 0.006" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
-                  <site name="foot_r_toe" size="0.018 0.114 0.028" pos="0.018 0.03 0.006" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
+                  <site name="foot_r_heel" size="0.04 0.055 0.028" pos="0 0.03 -0.049" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
+                  <site name="foot_r_toe" size="0.04 0.055 0.028" pos="0 0.03 0.061" quat="0.707107 0.707107 0 0" type="box" group="3" rgba="1 0.5 0 0.3"/>
                 </body>
               </body>
             </body>

@@ -95,16 +95,21 @@ def main():
 
     # --- foot contact ----------------------------------------------------------------------------------------------
     m0 = mujoco.MjModel.from_xml_path(str(UP))
+    d0 = mujoco.MjData(m0); mujoco.mj_kinematics(m0, d0)            # rest pose: the robot faces world +x, feet flat
     for side, body in (("l", "leg_left_ankle_roll"), ("r", "leg_right_ankle_roll")):
         bid = m0.body(body).id
         g = next(g for g in range(m0.ngeom) if m0.geom_bodyid[g] == bid and m0.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
                  and (m0.geom_contype[g] or m0.geom_conaffinity[g]))
         gp, gq, gs = m0.geom_pos[g], m0.geom_quat[g], m0.geom_size[g]
         Rg = np.zeros(9); mujoco.mju_quat2Mat(Rg, gq); Rg = Rg.reshape(3, 3)
-        fwd = int(np.argmax(np.abs(Rg.T @ np.array([1.0, 0.0, 0.0]))))   # the sole box axis that points along the foot
+        # the sole box axis that points along the foot: compared with the robot's forward direction in the WORLD (rest
+        # pose). In the ankle body's own frame, which is rotated 90 deg, this picked the sole's width (decision 94).
+        Rw = d0.geom_xmat[g].reshape(3, 3)
+        fwd = int(np.argmax(np.abs(Rw.T @ np.array([1.0, 0.0, 0.0]))))
+        up = int(np.argmax(np.abs(Rw.T @ np.array([0.0, 0.0, 1.0]))))
         for part, sg in (("heel", -1.0), ("toe", 1.0)):
-            off = np.zeros(3); off[fwd] = sg * gs[fwd] / 2
-            sz = gs + 0.004; sz[fwd] = gs[fwd] / 2; sz[2] = gs[2] + 0.008     # 4 mm wider, 8 mm deeper than the sole box
+            off = np.zeros(3); off[fwd] = sg * np.sign(Rw[0, fwd]) * gs[fwd] / 2          # heel behind, toe ahead
+            sz = gs + 0.004; sz[fwd] = gs[fwd] / 2; sz[up] = gs[up] + 0.008   # 4 mm wider, 8 mm deeper than the sole box
             sname = f"foot_{side}_{part}"
             s.body(body).add_site(name=sname, type=mujoco.mjtGeom.mjGEOM_BOX, pos=gp + Rg @ off, quat=gq, size=sz, group=3,
                                   rgba=[1, 0.5, 0, 0.3])

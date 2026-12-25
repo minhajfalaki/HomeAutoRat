@@ -127,7 +127,7 @@ def _interp_yaw(t, tq, yaw):
     return wrap(np.interp(tq, t, np.unwrap(yaw)))
 
 
-def score(W) -> dict:
+def score(W, sources=("vo", "legs", "legs_true_att", "imu", "vo_all")) -> dict:
     tt, pt, yt, Rt = _truth_arrays(W)
     t10 = np.arange(tt[0], tt[-1], 0.1); p10 = _interp(tt, t10, pt)
     # path length on the truth smoothed over 1 s (10 samples): the gait sways the base by a few cm each step, which
@@ -143,7 +143,7 @@ def score(W) -> dict:
     turn = np.degrees(np.abs(np.diff(np.unwrap(_interp_yaw(tt, t10, yt))))) / 0.1
     res = dict(path_m=round(path, 2), duration_s=round(dur, 1), speed_mean=round(path / dur, 3),
                speed_p95=round(float(np.percentile(sp, 95)), 3), turn_p95_dps=round(float(np.percentile(turn, 95)), 1), sources={})
-    for src in ("vo", "legs", "legs_true_att", "imu", "vo_all"):
+    for src in sources:
         tr = W.get(src)
         if not tr:
             continue
@@ -171,7 +171,7 @@ def score(W) -> dict:
                  max_heading_deg=round(float(herr.max()), 2))
         res["sources"][src] = r
     # legs: velocity error in the base frame, 10 Hz averages
-    if W["legv"]:
+    if W.get("legv"):
         tl = np.array([x[0] for x in W["legv"]]); vl = np.array([x[1] for x in W["legv"]])
         edges = np.arange(tl[0], tl[-1], 0.1); errs = []
         for a, b in zip(edges[:-1], edges[1:]):
@@ -187,7 +187,7 @@ def score(W) -> dict:
         sw = np.array([x[3] for x in W["legv"]]); sl = np.array([x[4] for x in W["legv"]])
         res["sources"]["legs"].update(vel_rms_mps=round(float(np.sqrt(np.mean(np.square(errs)))), 3),
                                       switching_pct=round(100 * float(sw.mean()), 1), slip_pct=round(100 * float(sl.mean()), 1))
-    if W["vo_res"]:
+    if W.get("vo_res"):
         ok = np.array([x[1] for x in W["vo_res"]])
         res["sources"]["vo"].update(frames=len(ok), bad_pct=round(100 * float(1 - ok.mean()), 1),
                                     bad_reasons=dict(Counter(x[2] for x in W["vo_res"] if not x[1])),

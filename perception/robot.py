@@ -50,6 +50,13 @@ class RobotModel:
         self.encoder_names = [mujoco.mj_id2name(self.m, mujoco.mjtObj.mjOBJ_JOINT, int(self.m.sensor_objid[i]))
                               for i in range(self.m.nsensor) if self.m.sensor_type[i] == mujoco.mjtSensor.mjSENS_JOINTPOS]
         self.foot_sites = {f: [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, s) for s in ss] for f, ss in FEET.items()}
+        # each foot's sole: the box collision geom(s) of the body that carries its contact sites
+        self.sole_geoms = {}
+        for f, ids in self.foot_sites.items():
+            b = int(self.m.site_bodyid[ids[0]])
+            self.sole_geoms[f] = [g for g in range(self.m.ngeom) if self.m.geom_bodyid[g] == b
+                                  and self.m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
+                                  and (self.m.geom_contype[g] or self.m.geom_conaffinity[g])]
 
     def _base(self):
         return self.d.xmat[self.base].reshape(3, 3).copy(), self.d.xpos[self.base].copy()
@@ -73,3 +80,17 @@ class RobotModel:
         mujoco.mj_kinematics(self.m, self.d)
         Rb, pb = self._base()
         return {f: (self.d.site_xpos[ids] - pb) @ Rb for f, ids in self.foot_sites.items()}
+
+    def soles(self, names: list[str], pos: np.ndarray) -> dict[str, np.ndarray]:
+        """Forward kinematics of the soles: {foot: (4k, 3) bottom-face corners of its sole box(es), base frame}."""
+        self.feet(names, pos)
+        Rb, pb = self._base()
+        out = {}
+        for f, gs in self.sole_geoms.items():
+            pts = []
+            for g in gs:
+                sx, sy, sz = self.m.geom_size[g]; R = self.d.geom_xmat[g].reshape(3, 3)
+                loc = np.array([[a * sx, b * sy, -sz] for a in (-1, 1) for b in (-1, 1)])
+                pts.append(self.d.geom_xpos[g] + loc @ R.T)
+            out[f] = (np.vstack(pts) - pb) @ Rb
+        return out
