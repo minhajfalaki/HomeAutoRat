@@ -13,3 +13,5 @@ tools/env.sh
 MUJOCO_LOG.TXT
 # camera-sim visual meshes and textures, generated from assets/apartment_visual.glb by tools/06c_visual_mjcf.py (~150 MB)
 assets/mjvis/
+# sensor logs (MCAP), SPEC_PERCEPTION 4b
+logs/

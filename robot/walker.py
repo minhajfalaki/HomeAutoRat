@@ -10,7 +10,14 @@ The caller owns the world: step() calls mj_step, so other things in the scene mo
 from __future__ import annotations
 
 import dataclasses
+import os
+import sys
 from pathlib import Path
+
+# Must come before onnxruntime is imported: importing it fixes the process's OpenGL GPU, and MuJoCo's offscreen renderer then
+# stays on the integrated GPU whatever is set later (owner's Optimus laptop, 2026-12-24; see sensors/__init__.py).
+if sys.platform == "win32":
+    os.environ.setdefault("SHIM_MCCOMPAT", "0x800000001")
 
 import mujoco
 import numpy as np

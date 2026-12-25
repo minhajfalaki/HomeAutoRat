@@ -11,6 +11,7 @@ import { createHud } from './hud.js';
 import { connectRemote } from './remote.js';
 import { createRobotMeshes, loadRobotModel } from './robot_mesh.js';
 import { createNav } from './nav.js';
+import { createSensors } from './sensors.js';
 import { Walker, ortSession, CMD_LIMIT } from './walk/walker.js';
 import { createControls } from './walk/controls.js';
 
@@ -56,6 +57,7 @@ async function main() {
   let robot = null;
   if (hasRobot) robot = await setupRobot({ sim, view });
   const nav = hasRobot ? createNav({ sim, view, canvas }) : null;   // Python mode only (null in the browser-only mode)
+  if (hasRobot && sim.remote) createSensors({ sim, view });         // shown once the server sends sensor messages (--sensors)
   T.ready = performance.now() - T.start;
   const ui = hasRobot ? null : createInteraction({ canvas, sim, view, config, partsMeta: meta.parts, hud });
   $('loading').remove();

@@ -14,6 +14,16 @@
   policy settle into a stand (robot/walker.py, the same rule for the walker's own launch).
 - Stall recovery: if the robot has neither moved nor turned for `stall_s` while a motion command is held, the policy has
   settled into a stand; command zero for `rest_s` so the walker's idle-start kick restarts the gait, then go on (decision 52).
+- Tight places (SPEC_PERCEPTION 4a), when the follower is given a clearance lookup (distance from a point to the nearest
+  obstacle): the top speed falls linearly from v_max at `tight_hi` to v_min at `tight_lo`, taking the smallest clearance at the
+  robot and along the next `tight_ahead` m of path (slower where it is tight: the gait sways less and corrections land sooner);
+  and the look-ahead shrinks to `look_tight` where it is tight or the path ahead turns sharply (`curv_tight`), so pure pursuit
+  cuts the inside of a corner by less. Floor steps still win: within reach of one the speed is v_max.
+- Position hold while turning on the spot (SPEC_PERCEPTION 4a): in the turn and align phases the follower steers back to where
+  the turn began with a small body-frame vx, vy (gain `hold_gain`, at most `hold_max`). The walker's idle-start kick and the
+  turning gait otherwise carry the robot 0.17-0.24 m during a half turn, into the wall when it stands near one (bench, open
+  floor: 0.08-0.14 m at most and ~0.05 m at the end with the hold; higher gains sometimes stall the turn). Drift under
+  `hold_deadband` is left alone, so a noisy pose estimate does not drive the hold.
 - Arrival: within 0.10 m of the goal, stop moving forward, turn to the goal heading to within 5 deg, then stop.
 """
 from __future__ import annotations
@@ -54,13 +64,24 @@ class FollowerParams:
     stall_s: float = 1.0           # no motion for this long under a motion command = the policy settled into a stand
     stall_move: float = 0.03       # m
     stall_turn: float = math.radians(6)
+    tight_lo: float = 0.34         # m clearance (r_full 0.3205 + 2 cm): v_min here and below
+    tight_hi: float = 0.50         # m clearance: v_max from here up
+    tight_ahead: float = 0.5       # m of path ahead checked for clearance
+    look_tight: float = 0.2        # m look-ahead in tight places and sharp turns
+    curv_tight: float = 1.5        # rad/m of path turn ahead that counts as a sharp turn
+    hold_gain: float = 1.0         # 1/s: position hold during in-place turns (0 = off)
+    hold_max: float = 0.15         # m/s
+    hold_deadband: float = 0.05    # m: drift below this is left alone (a pose estimate's own error must not drive the hold;
+                                   # small vx/vy commands during a turn can stall it)
     rest_s: float = 0.6            # zero command long enough for the walker to count as idle (rate limit ~0.25 s + 0.2 s)
 
 
 class PurePursuit:
     def __init__(self, path: np.ndarray, goal_yaw: float | None, p: FollowerParams = FollowerParams(), cmd0=(0.0, 0.0, 0.0),
-                 fast: np.ndarray | None = None):
+                 fast: np.ndarray | None = None, clearance=None):
         self.p = p
+        self.clearance = clearance     # callable: (n, 2) world points -> (n,) distance to the nearest obstacle, m (or None)
+        self.tight = 1.0               # 0 = as tight as tight_lo, 1 = clearance tight_hi or more
         self.set_path(path, goal_yaw, fast)
         self.cmd = np.array(cmd0, float)
         self.phase = "track"
@@ -70,6 +91,7 @@ class PurePursuit:
         self.hist: list = []           # (t, x, y, yaw) while a motion command is held
         self.rest_until = -1.0
         self.restarts = 0
+        self.anchor = None             # where the current in-place turn began
 
     def set_path(self, path: np.ndarray, goal_yaw: float | None, fast: np.ndarray | None = None) -> None:
         self.path = np.asarray(path, float)
@@ -132,6 +154,7 @@ class PurePursuit:
             if d_goal < p.arrive_dist and self.remaining() < 0.3:
                 self.phase = "align"
         want = np.zeros(3)
+        phase_in = self.phase
         if self.phase == "align":
             err = wrap(self.goal_yaw - yaw)
             if abs(err) < p.heading_tol:
@@ -141,6 +164,11 @@ class PurePursuit:
         elif self.phase in ("track", "turn"):
             v_now = abs(self.cmd[0])
             L = p.look_min + (p.look_max - p.look_min) * min(v_now / p.v_max, 1.0)
+            self.tight = self._tightness(xy)
+            if self._curvature_ahead() > p.curv_tight:          # a sharp turn ahead
+                L = p.look_tight
+            else:                                               # tight: between look_tight and the speed-based value
+                L = p.look_tight + (L - p.look_tight) * self.tight
             self.look = self._point_at(self.progress + L)
             dv = self.look - xy; Ld = float(np.hypot(*dv))
             if Ld < 1e-6:
@@ -157,6 +185,7 @@ class PurePursuit:
                 kappa = 2.0 * math.sin(alpha) / max(Ld, 1e-3)
                 k = max(abs(kappa) if abs(alpha) > p.alpha_slow else 0.0, self._curvature_ahead(), 1e-6)
                 v = min(p.v_max, math.sqrt(p.a_lat / k), max(p.v_min, p.approach_gain * d_goal))
+                v = min(v, p.v_min + (p.v_max - p.v_min) * self.tight)
                 v = max(v, p.v_min)
                 step = self.near_step()
                 if step:
@@ -164,6 +193,17 @@ class PurePursuit:
                 want[0] = v
                 want[2] = float(np.clip(v * kappa, -p.wz_max, p.wz_max))
                 want[1] = 0.0 if step else float(np.clip(-p.vy_gain * self.e_lat, -p.vy_max, p.vy_max))
+        if self.phase in ("turn", "align") and p.hold_gain > 0:
+            if self.anchor is None or phase_in not in ("turn", "align"):      # a new in-place turn: hold this point
+                self.anchor = xy.copy()
+            ex, ey = self.anchor - xy; c, s = math.cos(yaw), math.sin(yaw)
+            n = math.hypot(ex, ey)
+            k = max(n - p.hold_deadband, 0.0) / n if n > 1e-9 else 0.0
+            ex, ey = ex * k, ey * k
+            want[0] = float(np.clip(p.hold_gain * (c * ex + s * ey), -p.hold_max, p.hold_max))
+            want[1] = float(np.clip(p.hold_gain * (-s * ex + c * ey), -p.hold_max, p.hold_max))
+        else:
+            self.anchor = None
         step = np.array(p.accel) * dt
         cmd = self.cmd.copy()
         if want[0] >= p.v_min and cmd[0] < p.v_min:       # from rest: step up past the dead zone, do not creep through it
@@ -176,6 +216,15 @@ class PurePursuit:
         elif self._stalled(x, y, yaw):
             self.restarts += 1; self.rest_until = self.t + p.rest_s; self.cmd[:] = 0.0
         return self.cmd.copy()
+
+    def _tightness(self, xy: np.ndarray) -> float:
+        """0..1 from the smallest clearance at the robot and on the path ahead (1 without a clearance lookup)."""
+        if self.clearance is None:
+            return 1.0
+        p = self.p
+        ahead = self.path[(self.s >= self.progress) & (self.s <= self.progress + p.tight_ahead)]
+        c = float(np.min(self.clearance(np.vstack([xy[None], ahead]))))
+        return float(np.clip((c - p.tight_lo) / (p.tight_hi - p.tight_lo), 0.0, 1.0))
 
     def _stalled(self, x: float, y: float, yaw: float) -> bool:
         p = self.p
