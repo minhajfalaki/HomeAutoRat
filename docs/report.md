@@ -31,3 +31,453 @@ Inputs and tools: `raw/apartment_walkthrough.glb` (named in the spec as `floor.g
 - Movable parts (`*_leaf`, `balcony_slider_*`) keep float positions and their node origin exactly at the joint (e.g. `door_01_leaf` at (-53.565, 2.341)); static parts have the quantization transform in their node. `MOVABLE_RE` in the compress script must be extended when cupboards and drawers are added.
 - Round-trip check: decoded final vs pre-compression clean file, 143 parts compared, worst bounding-box error 0.35 mm, scene bounds identical.
 - The file needs `MeshoptDecoder` and WebP support in the loader (three.js `GLTFLoader.setMeshoptDecoder`).
+
+## Steps 1b + 1c: draft manifest and review sheet (review gate 2)
+
+Status: **draft, waiting for the owner**. No MJCF, no GLB changes. Evidence: `docs/renders/articulation_review.png`, `model/articulations.yaml`, `docs/articulation_log.md`.
+
+### Assumptions and defaults added here
+- **Manifest frame:** MuJoCo Z-up with the origin at the apartment's west face / south end: `X = x_gltf + 55.35`, `Y = 8.387 - z_gltf`, `Z = y_gltf`. The offsets are stored in the manifest under `frame`. This is the one place the glTF Y-up -> MuJoCo Z-up conversion is defined.
+- **Door pivot** is at floor level (z = 0) on the vertical hinge line, so the node origin in the GLB (already at the hinge) maps straight onto it. Cabinet hinge pivots are at the bottom edge of each front.
+- **Hinge side of the 7 house doors is proven:** the handle sits on the opposite edge (handle parts 0.55-0.80 m from the pivot, hinge hardware at the pivot). **Swing direction is not provable**; the manifest proposes the side the leaf was found open on and marks `swing: needs_review` for every door (needs the owner's floor-plan photo).
+- `main_door` is `kind: fixed` with its would-be hinge stored under `hinge_if_enabled`.
+- `balcony_slider_a` slides toward +x (east), range 0 to 0.9 x 1.454 = 1.309 m, no contact with `balcony_slider_b`; `b` is `fixed`. Owner confirmed `a` moves.
+- `open_sign` is chosen so a positive joint value moves the free edge toward the open side for every hinge; for cabinet fronts "open" is toward the room (outward normal).
+- Part names are provisional: house doors `door_01..06` (west to east), cabinet parts `<room tag>_<door|drawer|flap>_NN`. The room tags are positional guesses (e.g. the room with a toilet and vanity is tagged `mid_east`); the owner supplies real names.
+- Placeholder joint parameters per spec: damping 0.5, frictionloss 0, armature 0.01, stiffness 0, springref 0; `latch`, `closer`, `break_force` present and empty. Mass is marked `estimate` (computed at the MJCF step).
+- Drawer slide range assumes a 0.45 m deep drawer (0.36 m); measured later.
+- Detection thresholds, the confidence formula and the 0.40 floor are in `docs/articulation_log.md`.
+
+### Not done / open
+- Hollowing of solid cabinet bodies, cut planes for fused fronts, `robot_spawn` site: after approval.
+- Fronts that are flush with no handle and no separate mesh cannot be seen by the detector; the owner should point out any missing ones on the sheet.
+
+## Renaming and articulated GLB (after gate 2 approval)
+
+Branch `step-1bc-articulated-glb`. Evidence: `docs/renders/articulated_before_after.png`, `assets/apartment_visual.glb` (13.69 MB, limit 15), `work/s/artic_log.txt` (not committed).
+
+- **Room names (owner, Dec 14):** kids_room, open_bathroom, guest_bedroom, hall, living, kitchen, attached_toilet, master_bedroom, utility_area (between kitchen and toilet; no cabinet fronts found there), balcony. Applied through `model/rooms.yaml` + `tools/04_rename.py`; GLB rebuilt, 81 movable nodes, all origins within 2 mm of the manifest pivots. House doors keep `door_NN` names (they sit between rooms).
+- **Pipeline:** `tools/manifest_json.py` (YAML -> JSON for Blender) -> `tools/04_articulate.py` (`work/apartment_clean.glb` -> `work/apartment_articulated.glb`) -> `tools/03c_compress.sh` with `MOVABLE_RE` = the manifest's movable names (`work/s/movable_re.txt`).
+- **Result:** 73 cabinet parts + 6 house doors + `main_door` + `balcony_slider_a` are their own nodes; node names equal manifest names; every origin equals its manifest pivot within 2 mm (checked on the decoded GLB: 80 nodes, 0 off). `door_NN_leaf` was renamed `door_NN`.
+- **Left static (5):** `east_bedroom_door_01`, `hall_door_01` (hinge side unknown) and `living_flap_01..03` (flap axis unknown). They stay in the manifest as `needs_review` with no pivot, and the generator will skip them.
+- **How fronts were cut out:** separate panel meshes move as they are. A front fused into a bigger mesh is cut on its outline with bisect planes, the cut sheet is extruded back 2 cm into a closed slab (assumed door thickness), and the carcass keeps a recessed pocket, so a closed door looks as before and an open one shows a box front. Handles inside the front box go with the part.
+- **Closed-state check:** silhouettes are identical in 9 elevation views (flat-shaded diff: 0 differing pixels in 4 views, under 5 % in the others, all of it shading from re-interpolated vertex normals on large flat fronts). The wardrobe fronts in the west bedroom show visibly different shading gradients.
+- **Compression fixes:** `dedup` no longer merges accessors/meshes (identical door slabs shared one mesh, which the origin-restoring step would have rewritten twice); the "no rotation" check allows 1e-6.
+- **Known weak spots:** the three `nw_room_drawer_*` parts are whole desk pedestal blocks (1422 faces each), not single drawers; a few kitchen drawer/door parts overlap their neighbours' fronts by a few cm (visible as overlapping colours in the after render). Both come from front boxes that are approximate; they need the owner's eye on the review sheet and a manifest edit.
+
+## Step 1c-2: collision, MJCF, validation
+
+- **Files:** `tools/05_collision.py` (Blender: per-part slab/handle boxes, measured cabinet depth, voxel samples) -> `tools/05b_boxes.py` (fills, carves, merges into boxes) -> `tools/06_build_mjcf.py` -> `model/apartment.xml`, `model/apartment_test_actuators.xml`, `model/scene_test.xml` -> `tools/validate.py`. `tools/build_all.sh` chains everything downstream of the approved manifest (detection is a one-off reviewed step; the script has not been run end to end in one go, only stage by stage).
+- **Install:** `pip install mujoco` (4.1.0, user level). CoACD was not installed or used.
+- **Static collision:** 4 cm voxel boxes (4,608 boxes, `assets/collision/static_boxes.obj`), not convex decomposition. Small closed objects are filled solid; walls and large shells are surface-only. Everything is in collision group 3.
+- **Moving parts:** each front is a 2 cm slab (outline shrunk 3 mm) plus a handle box. Static boxes are carved where a front sits (+10 cm in front), where a house door leaf sweeps (margin 6 cm), and along the whole travel of `balcony_slider_a` (3 rail boxes removed).
+- **Cells:** cupboards are hollow open boxes (5 thin walls, 1.2 cm). Depth comes from a ray cast (median of 5, 12-65 cm). There are no shelves (no data). Drawers get a bin (bottom, 2 sides, back); range = 0.8 x (depth - slab - 4 mm).
+- **Overlap handling:** 7 overlapping slabs were cut at mid-overlap; 5 cell walls dropped because they hit another front; 3 handle boxes dropped. 84 contact `<exclude>` pairs between adjacent cabinet fronts (gap < 3 cm).
+- **Ranges are clamped to what is collision-free** (`model/range_clamps.json`, found by sweeping each joint in 90 steps): 34 of 80 joints are below their manifest range. Final state: 0 closed-pose penetrations, 0 of 80 joints hit anything inside their range (`docs/validation.md`).
+- **Effectively blocked (range < 0.06 deg or < 6 mm):** `living_door_02`, `kids_room_door_07`, `kids_room_door_10`, `kids_room_drawer_01`. Probably neighbouring geometry or wrongly detected parts; need owner/visual review. `door_02` is limited to 47.5 deg and `door_04` to 69.8 deg by furniture/walls.
+- **Left static (no pivot/axis in the manifest, so not in the MJCF):** `master_bedroom_door_01`, `hall_door_01`, `living_flap_01..03`.
+- **Placeholder dynamics:** masses = volume x density (wood 600, glass 2500, steel 7850 kg/m3); damping/friction are defaults. Test actuators (hinge kp 150 kv 25 +-60; slide kp 1500 kv 150 +-120) live only in `apartment_test_actuators.xml`.
+- **Robot spawn:** `robot_spawn` site at MJ (4.37, 3.067, 0) in the living area: 1.0 m from walls, only 0.49 m from furniture (tight).
+- **Weak spots:** `nw_room`/`kids_room_drawer_01..03` are desk pedestal blocks; static collision is coarse (4 cm), so small gaps and thin edges are approximate.
+
+### Owner review changes after the first viewer test
+- `hall_drawer_01` removed (not a drawer; it sat at z 2.34 m). `kids_room_drawer_04` removed (its front was the cupboard's own side panel; the real door is `kids_room_door_05`).
+- Opening direction flipped to -x for `living_drawer_01/02` and `kids_room_drawer_01` (their carcass is on the +x side); the earlier +x default was wrong.
+- The floor collision box is sized from the geometry footprint; static cupboard cell walls are drawn translucent blue in the viewer.
+- Manifest field `depth_m` (optional) overrides the ray-cast cabinet depth. Model now has 78 joints; 0 closed-pose penetrations; 30 joints are range-clamped.
+
+## Open issues (to resolve with the owner)
+- **Blocked joints:** `living_door_02`, `kids_room_door_07` and `kids_room_door_10` can barely move (range under 0.06 deg: something static or a neighbouring front is in the way, or the part is mis-detected). Needs a visual check, then fix, retype or remove. *2026-12-24: `kids_room_door_07` was the cabinet's fixed end panel and is removed (decision 60).*
+- **Static parts with no pivots:** `master_bedroom_door_01`, `hall_door_01` and `living_flap_01..03` are left fixed (no hinge/axis in the manifest) and are not in the MJCF. Pivots need to be decided before they can be articulated.
+- Door swing directions and `door_04` (69.8 deg) are still `needs_review`. `door_02` was limited to 47.5 deg by the mis-detected `kids_room_door_07` cell; it now opens 83.9 deg, held by its own frame (decision 60, 2026-12-24).
+
+## Step 1d: press-and-hold test page (review gate 3, before deploying)
+
+Branch `step-1d-web-test-page`. Code in `web/` (see `web/README.md`), evidence in `docs/renders/web_*.png` and `docs/web_tests.md`. **Not deployed.**
+
+![before / after](renders/web_before_after.png)
+Left: all closed (page start). Right: many parts opened through the actuators.
+
+### What was built
+- Vite + three.js (`GLTFLoader` + `MeshoptDecoder`, WebP decoded by the browser) + `@mujoco/mujoco` WASM running `model/scene_test.xml` (apartment + test actuators). Relative base path, no server code; `npm run build` gives a static `dist/`.
+- Press-and-hold per SPEC: constant speed `range / T_full` (door 1.5 s, drawer/flap 0.8 s, `web/config.json`), direction closed->open, open->close, part-way->opposite of last movement; ctrl clamped to the actuator range every frame; left button / single touch only; one part at a time; optional `tapCompletes` (default false, 200 ms). Only `ctrl` is written, never `qpos`.
+- Release sets ctrl to the current joint value (part stops where it is); if ctrl already sits on a limit it stays there so the part finishes arriving.
+- Pointer handling: window-level capture listener disables OrbitControls before it sees the press; `setPointerCapture`; `pointerup`/`pointercancel`/`lostpointercapture`/blur/hidden all release; `touch-action:none`, no context menu / selection / iOS callout, `gesturestart` blocked.
+- Picking: three-mesh-bvh (indirect BVH). One HUD (name, joint value, range, % open, "holding"), hover + pressed highlight (translucent overlay, shared geometry), Close all, FPS, green `robot_spawn` marker. Camera starts aspect-fitted.
+- Frame conversion is done once, `frameMatrix()` in `web/src/scene.js`, from the manifest `frame` (via `web/public/parts.json`, generated by `tools/08_web_meta.py`). Each GLB node follows `F * T_body(t) * O`, with `O` the fixed node-vs-body offset measured at rest.
+
+### Assumptions and decisions (new)
+- **Test actuators regenerated** (`tools/06_build_mjcf.py`, `model/apartment_test_actuators.xml`; `apartment.xml` is byte-identical). The old fixed gains were underdamped: a door overshot 6 deg and rang for 1 s after release, and the 315 kg glass slider (mass is an estimate: solid glass 2500 kg/m3) oscillated +-0.2 m. Now kp = I_eff * 25^2, kv = 2 * I_eff * 25 (critically damped), force cap = I_eff * 40 rad/s^2 (hinge) or mass * 15 m/s^2 (slide), min 10; still `forcelimited`. `validate.py` still 0 penetrations.
+- **Dollhouse cut:** the GLB has a ceiling slab and false ceiling, so everything above y = 2.5 m is clipped while the camera is above 2.8 m (`config.dollhouse`); picking ignores hits above the cut. Closed doors sit under their lintel and are not clickable from straight above (correct occlusion): orbit to an angle.
+- Page-side physics: timestep 0.004 s (MJCF has 0.002; `config.physicsTimestep`), at most 8 substeps/frame (slow motion instead of an fps spiral), stepping skipped when everything is at rest. Reason: collision broadphase over the 5,161 static boxes costs ~0.2 ms/step even with 0 contacts.
+- Lighting (revised after owner feedback that everything looked cream): every material in the GLB has a full-strength emissive texture (baked light), which three.js added on top of the lit base colour and washed all colours out. The page now sets `config.emissiveIntensity` = 0 (true texture colours: green kitchen units, black sofa, dark wood) and uses brighter ambient 1.6 / sun 1.2 instead. Checked on one kitchen/living view only. Raise `emissiveIntensity` to ~0.1-0.2 to bring back a little baked shading.
+- Flaps: all `living_flap_*` are static (no pivots), so no flap is movable yet; the 0.8 s flap speed is wired but untested. Horizontal-axis parts would sag under gravity against a position servo; not observed because none exist.
+- Parts with tiny ranges (`living_door_02`, `kids_room_door_07`, `kids_room_door_10`, `kids_room_drawer_01`) are pickable; HUD shows the real tiny range. Left alone as instructed.
+
+### Acceptance-checklist evidence (this step)
+| item | result | evidence |
+|---|---|---|
+| Holding moves a part, releasing stops it, direction rules | **pass** (Chrome, mouse): half-stroke at T/2, stays put on release, part-way press reverses, long hold clamps at open and closed (min/max frac within +-0.02), right/middle ignored, tap mode works; 6 parts (hinge door, cabinet door, drawer, slider) | `docs/web_tests.md`, `web/tests/interaction.mjs` |
+| Pressing a part never also rotates the camera | **pass** (mouse and emulated touch; camera position identical before/after each press; drag on empty space still orbits, 2-finger pinch zooms) | `docs/web_tests.md`, `web/tests/touch.mjs` |
+| Balcony door slides and stops at both limits | **pass** (`balcony_slider_a`, 0 to 1.309 m) | `docs/web_tests.md` |
+| Visual follows physics (frames) | **pass**: collision slab vs visual centre median 6 mm over 78 parts at q=0 and half-open; worst 8 cm (`kids_room_door_07`, handle/bbox difference, same when closed) | `web/tests/frames.mjs` |
+| Tested in Chrome, Firefox, Safari, Android Chrome, iOS Safari | **partly**: Chromium on Windows (mouse, emulated touch) only. Firefox, Safari, real Android and iOS **not tested**: owner chose Chrome only at gate 3 (decision 64, 2026-12-24) | - |
+| >= 55 fps laptop | **pass** on this laptop's GPU: 138-144 fps idle and while holding | `docs/web_tests.md` |
+| >= 30 fps mid-range phone | **not verified**. Emulated only: 4x CPU slowdown gave 35 fps min while a door moved (68 idle); a 6x run was noisy (12-14 fps). A real phone's GPU against 634k triangles is the open question | `docs/web_tests.md` |
+| First load < 10 s on a typical mobile connection | **fails at 10 Mbps, passes at 20 Mbps** (throttled, gzip as on Pages): 7.5 s at 20 Mbps, 13.7 s at 10 Mbps (15.7 s with 4x CPU), 1.2 s unthrottled. 15.6 MB transferred, 13.7 MB of it the GLB | `docs/web_tests.md` |
+| `build_all.sh` rebuilds everything | **pass** (2026-12-24): `REBUILD_BASE=1 bash tools/build_all.sh` ran from `raw/apartment_walkthrough.glb` to the end in 6.5 min, exit 0: 77 joints, 0 closed-pose penetrations, 0/77 joints hitting after clamps. Collision data, MJCF, clamps and validation came out byte-identical to the committed ones. The GLB had the same 210 nodes, transforms, materials and 633,687 triangles in a different order (Blender's object order), so the committed GLB was kept | `tools/build_all.sh` (now takes `PY` and `PY_GEOM`: 05b needs scipy) |
+| Deployed to GitHub Pages | **workflow ready, live after merge**: `.github/workflows/pages.yml` builds `web/` on every push to main (decision 64). Checked locally from a fresh clone: the robot assets come from the submodule, the build is 115 MB, and served under `/HomeAutoRat/` the robot page, the door page (`tests/interaction.mjs` ALL PASSED) and `walk.html` all work in Chrome. No `raw/` data in the repository or its history (`git rev-list --all --objects`) | `web/README.md` |
+| Manifest lists every movable part, owner set each to `approved` | **done**: all 84 parts and the 7 door swings approved by the owner as they are, 2026-12-24 (decision 64). The 5 parts with no pivot stay fixed | `model/articulations.yaml` |
+
+### Owner manual test (desktop browser)
+The owner opened the page in a desktop web browser (browser name and version not given) and confirmed that open and close work. The only issue reported was the washed-out cream colours, fixed above by turning the baked emissive texture off. This is the owner's check; it does not cover Firefox, Safari, Android Chrome or iOS Safari, and phone fps is still unmeasured.
+
+### Open for the owner at gate 3
+- Load size: **owner decision: the 10 s load target is dropped for now; the GLB is not shrunk.** The check above stays recorded as failing at 10 Mbps. To get under 10 s at 10 Mbps the GLB would need to shrink to roughly 8 MB (smaller textures/lightmap, or a lighter mobile variant). Revisit later if wanted.
+- Which browsers/devices will you test on, or may I install Playwright Firefox/WebKit (large downloads) for desktop coverage? **Answered 2026-12-24: Chrome only.**
+- Deployment details when approved: repo/branch name for Pages and whether `.github/workflows` may be added. **Answered 2026-12-24: GitHub Actions on main** (decision 64).
+
+
+---
+
+# SPEC_NAV: walking and navigation
+
+Acceptance checklist, updated as evidence appears. Commands run from the repo root unless noted. Last updated 2026-12-23.
+
+| item | status | evidence |
+|---|---|---|
+| Python scene streams live to the viewer, Local/Remote switch works | Phase 0, approved by owner | `sim/README.md`, `web/tests/remote.mjs` |
+| Their sim2sim walks with keyboard input, only the input reader changed | **done, owner-tested 2026-12-20** | `tools/bhl/play_keyboard.py` swaps `Se2Gamepad`; no upstream file edited. Owner: "keyboard walk OK"; fell on full-scale S+Q, reproduced headlessly (see envelope) |
+| `docs/policy_contract.md` complete and reviewed by owner | **done, approved 2026-12-20** | `docs/policy_contract.md`, `docs/decisions.md` items 11-13 |
+| Parity test: our actions match theirs within 1e-5 | **pass** | `uv run python tools/bhl/parity_test.py`: 1000 recorded ticks, max difference 0.000e+00. Negative controls fail as they should (command order swapped: 57; gyro sign: 12.8; joint velocity +1e-3: 3.2e-3; quaternion +1e-4: 3.2e-2). Fixture: `tests/data/parity_policy_humanoid.npz`, recorded from upstream's `RlController` |
+| 60 s random walk commands on a flat floor, no fall, Python | **pass, 10/10 seeds** | `uv run python tools/bhl/walk_test.py --seed N` (N = 0..9): max tilt 12.2-14.5 deg, min torso height 0.617-0.620 m (fall limit 0.376 m) |
+| Same ONNX policy walks in the browser with keyboard and phone joystick | **pass in automated tests; owner to try it** | `web/walk.html`. Node: `web/tests/walk_parity.mjs` (observation builder vs Python 1.2e-7; targets vs upstream 3e-5 with upstream's own previous action: onnxruntime-web and native ORT differ by that much on identical input, decisions item 20) and `web/tests/walk_headless.mjs` (60 s random commands, seeds 0-5, no fall, 11x real time). Chrome (software GL): `web/tests/walk_browser.mjs` holds W, S, A, D, Q after 1.5 s standing: all move, no fall. Phone sticks are built but untested on a real phone |
+| Robot reaches every room and the balcony by teleop | **done: owner-tested 2026-12-22, all rooms in both modes, no falls**; automated tours pass (gym bed excluded, decision 32) | 7 tours (balcony, guest_bedroom, open_bathroom, kids_room, master_bedroom, attached_toilet, kitchen), spawn -> room -> spawn, no falls in each: Python `tools/tour_walk.py`; Python mode through `sim/server.py` `tools/tour_remote.py`; browser mode's JS Walker + WASM `web/tests/tour_headless.mjs`. Viewer: `web/tests/apartment_robot.mjs local` / `remote` (W 2.5 s >= 1 m, Q 2 s >= 2.1 rad, follow camera on the robot). Arm contact in narrow doorways; `docs/floor_report.md` sections 5, 7 |
+| `docs/floor_report.md` lists every step and doorway | **done** (steps approved 2026-12-22; doorways added after) | `docs/floor_report.md`: 6 height changes, exact collision floor (section 4), 7 doorways vs robot width (section 5), foot sink/slip (section 6) |
+| Clicking a goal makes the robot walk there and turn | **pass in automated test (Remote mode); owner to try it** | `web/tests/nav_remote.mjs`: G, press and drag on the floor to (4.2, 2.6) heading 90 deg; arrived 0.06-0.19 m from the goal, heading within 4 deg, no fall; overlays toggle; no page errors. Remote (Python) mode only; the browser's local mode has no navigation |
+| Unreachable goals reported within 2 s | **pass** | `tools/nav_eval.py`: 6/6 unreachable cases (closed doors, goal inside the bed, the kids room, 2 random pairs) reported in at most 1.2 s wall (map rebuild for a changed door state included; under 12-worker load), robot not moved; browser 0.22-0.32 s |
+| `nav_eval.py` >= 95% success, 0 contacts, 0 falls | **not met: 91% (91/100) on reachable random pairs, 108/118 on all reachable cases; counted contacts in 8 runs; 0 falls** (2026-12-24 run, after decisions 60-61). Owner approved the gate with these results on 2026-12-24 (decision 62) | `work/nav_eval/summary.md`; failure plots and GIFs in `docs/renders/nav_eval/`. After the owner's margin 0.02 m, 2.5 cm cells and 0.4 m/s (decisions 56-58). Failures: elbow brushes outside doorway zones x8 (1 cm spare when turning on the spot), ankle on the door_02 leaf in the tight opening, arm jammed in door_05 and on the way to the toilet x2, one fall on the balcony sill |
+| No room names or coordinates from this apartment in `nav/`, `robot/`, `sim/` | holds | `nav/` is numpy-only and takes boxes, doors and a robot footprint; `sim/nav_bridge.py` reads the scene and the manifest's `passage: true` parts (decision 46). Apartment cases live in `tools/nav_eval.py`, routes in `tools/floor_walk.py` and `tools/tour_walk.py`; `sim/server.py` finds the robot as the scene's free-joint root |
+
+## Phase 1 notes
+
+- Policy: `policy_humanoid` (22 joints, 25 Hz); `policy_humanoid_legs` is a documented fallback only, not supported by `Walker`.
+- Safe command envelope measured by grid sweep (`tools/bhl/envelope_sweep.py`, `docs/envelope_sweep.csv`): walker clamps to vx 0.4, vy 0.3, wz 1.2 (vy raised from 0.2: below ~0.3 the policy leans without stepping, decisions item 17). Two policy start-up quirks are worked around in the command layer (decisions item 18).
+- Upstream does not run as shipped (paths, meshdir); no upstream file is edited; `tools/bhl/setup_upstream.py` rebuilds a gitignored mirror.
+- Upstream quirk: its first observation is read before the first physics step (zero quaternion). `Walker.reset()` calls `mj_forward`, so the walker's first tick is sane.
+- Robot facts and the step-2 sweep: `docs/robot_notes.md`. Four hip joints (yaw and roll, both legs) are blocked by self-contact before their limits.
+
+## Phase 2 notes (teleop done; gate: owner review of the PR)
+
+- Scene: `model/scene_bhl_apartment.xml`, generated by `tools/09_robot_scene.py`. Robot attached (not included) so it keeps its own
+  defaults; Euler at 0.5 ms; part-vs-world contacts off (ranges are clamped collision-free). Python: ~2.2x real time with the policy.
+  Robot assets: `model/bhl/` (gitignored copy, CC BY-SA 4.0, `tools/bhl/setup_upstream.py`). Decisions 21-29.
+- Masses and starting state in the manifest (decisions 25, 26); `tools/validate.py` still 0 penetrations, 0 joints hitting.
+- Walker start-up kick widened (decision 27): `tools/bhl/startup_grid.py`, `docs/startup_grid.csv` 220/220 start. Phase 1 regression:
+  `tools/bhl/walk_test.py` seeds 0-9 no fall; `tools/bhl/parity_test.py` max diff 0.0; `web/tests/walk_parity.mjs` pass (3.05e-5);
+  `web/tests/walk_headless.mjs` seeds 0-5 no fall.
+- Floor: `tools/floor_scan.py` -> `docs/renders/floor_heights.png`; `tools/floor_walk.py` + `tools/floor_walk_sweep.py` -> `docs/floor_report.md`.
+- Exact collision floor (decisions 35-37): manifest `floor_exact`, `tools/05b_boxes.py` + `tools/floor_raster.py`, 49 boxes; door
+  slabs lifted over raised floors; door_06 clamp 88 -> 83.9 deg. validate 0 penetrations, 0/78 joints hitting.
+- Doorways (decision 38): `tools/doorway_widths.py`; walking robot needs 0.644 m; door_01, door_02 and door_05 are narrower, so the
+  arms brush (no falls). Feet (decision 39): `tools/foot_check.py`, sinking and slip match the upstream plane.
+- Teleop (decisions 40-43): `sim/server.py` runs the Walker on `scene_bhl_apartment.xml` with `sim.scene.reset_scene` and streams a
+  `state` message; the browser (`web/index.html`, default `?scene=robot`) loads the same scene + `model/bhl` in WASM and applies
+  `initial:*`; follow camera (F key / Follow button). The door test page is `?scene=test` (door tests updated).
+- Not checked: real-GPU frame rate in the apartment viewer (headless Chrome renders in software, ~2 fps); phone sticks on a phone.
+
+## Phase 3 notes (navigation; gate: owner review of the first nav_eval results; approved 2026-12-24)
+
+- `nav/` (numpy only, house-agnostic):
+  - `grid.py`: oriented-box rasterising, conservative.
+  - `costmap.py`: distance field, zone-aware inflation, costs, components.
+  - `zones.py`: doorway zones.
+  - `navmap.py`: static raster once, movable parts per state, LRU cache by quantised joint state.
+  - `planner.py`: A*, shortcut, resample, snapping.
+  - `follower.py`: pure pursuit, arrival, step-up starts, stall recovery.
+  - `watchdog.py`, `pose.py` (`GroundTruthPose`), `navigator.py`.
+  The robot is reached only through `walk(vx, vy, wz)`.
+- `sim/nav_bridge.py` builds the map from the MuJoCo scene and `model/articulations.yaml`, and measures the robot footprint from
+  the model (decision 47). Map: 237 x 262 cells of 5 cm, 7 doorway zones, r_full 0.351 m, r_zone 0.189 m, built in about 3 s.
+- `sim/server.py`: the `goal` message drives the Navigator; it sends `nav`, `nav_path` and `nav_grid`. `web/src/nav.js` adds goal
+  mode (G), the grid, inflation and zone overlays, path, look-ahead and the status line.
+- First `tools/nav_eval.py` results (2026-12-23; 5 cm cells, margin 0.05 m, 0.3 m/s): 65/69 reachable pairs, 2 runs with counted
+  contacts, 0 falls; 31 of 100 pairs unreachable across the dining-table split (decision 54).
+- After the owner's answers (decisions 56-58: margin 0.02 m outside zones, 2.5 cm cells, 0.4 m/s, steps crossed at top speed),
+  seed 0, 100 pairs + 20 named and doorway cases, 12 workers, 148 s:
+  - Unreachable: 6/6 reported in at most 1.2 s. 98 of 100 pairs are now reachable.
+  - Reachable pairs: 88/98 (90%). All reachable cases: 102/114.
+  - Falls 1 (balcony sill, about 30 deg off square at 0.4 m/s). Counted contacts in 9 runs (68 ticks), almost all elbow brushes
+    on walls and cupboard doors. Allowed arm contacts in doorway zones: 24 runs, 841 ticks.
+  - Walked / A* length: median 1.01, p90 1.22. About 3.6 sim s per metre.
+  - Final position error at most 0.23 m, heading at most 10.3 deg. 34 stall restarts (decision 52).
+  - Every sill and raised-floor case passes. The kids room stays cut off: it connects only at r_full 0.30 m, below the robot's
+    0.3005 m arm span.
+- After decision 60 (kids_room_door_07 removed, door_02 opens 83.9 deg; 2026-12-24), same seed and settings, 156 s:
+  - The free space changed, so the random pairs were drawn again: 97 reachable, 3 unreachable, which can't be compared one to one
+    with the run above.
+  - Reachable pairs: 83/97 (86%). All reachable cases: 98/113. Unreachable 7/7, reported in at most 0.70 s.
+  - Falls 1 (pair_003, the same sill crossing). Stuck 2 (door_door_05, pair_004). Counted contacts in 13 runs (77 ticks): 12
+    are elbow brushes on walls or cupboard doors of 1-13 ticks, and pair_004 is a 37-tick ankle contact while stuck.
+  - None is at door_02. The door_02 doorway case now passes with no contact (before: a counted ankle contact on the leaf).
+  - Walked / A* median 1.016, p90 1.206; 3.59 s/m; final error at most 0.27 m, heading at most 11.8 deg; 31 restarts.
+  - The kids room interior is still cut off, now by a 0.58-0.62 m gap between the bed's foot corner and the cabinet.
+- Decision 61 (2026-12-24): a tight passage just inside door_02 (house data, `nav_tight_passages`) uses the doorway rules, so
+  the kids room is reachable. `room_hall_to_kids` arrives (6 allowed arm-contact ticks, none counted), and
+  `door_kids_room_entry_tight` passes. Full run, same seed:
+  - All 100 random pairs reachable (the kids room joined the rest). Reachable pairs 91/100 (91%); all reachable cases
+    108/118 (92%). Unreachable 3/3, reported in at most 0.43 s.
+  - Falls 0 (the sill crossing fell in the last draw; this draw's pairs differ). Stuck 2 (door_door_05, pair_004).
+  - Counted contacts in 8 runs (28 ticks), all elbow brushes on walls of 1-8 ticks, none in the kids room. 5 runs go into
+    or out of the kids room; 4 pass, and pair_025's one counted tick is on a hall wall.
+  - Walked / A* median 1.019, p90 1.194; 3.55 s/m; final error at most 0.30 m, heading at most 10.6 deg.
+- Not checked: real-GPU frame rate; a human clicking goals in the viewer.
+
+# Phase 4 prep: realistic textures for the camera (gate: owner review)
+
+Goal: surfaces look to a camera like the real flat and to a human like the model as it was. Decisions 66-70.
+
+- Hand-edited: `model/materials.yaml` (sources with licence, tileable textures in metres, per-material treatment, rules for the
+  rest). Generated: `docs/textures.md` (every material: texture, ΔE2000, px/m, or why it was left; hard surfaces).
+- Build (in `tools/build_all.sh`): `10_textures.py` (fetch CC0 sources, build textures, colour plan) -> `10b_apply_textures.cjs`
+  (UVs + materials on the articulated GLB) -> `03c_compress.sh` -> `assets/apartment_visual.glb`; then `06c_visual_mjcf.py` ->
+  `model/apartment_cam.xml`, `model/scene_cam.xml`. Collision is still built from the untextured articulated GLB; geometry of the
+  visual GLB checked identical (same vertex positions and triangle area on every primitive).
+- Camera evaluation: `tools/cam_paths.py` (200 poses along the re-planned nav_eval paths), `tools/cam_eval.py` (ORB, 4x4 grid,
+  OpenCV SGBM valid and correct share, per room and per material), `tools/cam_compare.py` -> `docs/camera_eval.md`.
+
+| all 200 views | before | after |
+|---|---|---|
+| ORB keypoints, median (p10) | 964 (279) | 963 (278) |
+| 4x4 grid coverage, mean | 0.615 | 0.621 |
+| SGBM valid | 82% | 87% |
+| SGBM correct (within 1 px) | 68% | 81% |
+| weak views (grid < 0.5 or SGBM correct < 60%) | 69 | 34 |
+
+The gain is in stereo: painted walls went from 37% to 87% correct disparities. ORB counts do not change, because real paint
+and low-contrast porcelain give block matching something to work with but give FAST no corners; the camera sim stays as hard as
+the real flat for feature tracking.
+
+Renders (`docs/renders/textures/`): `view_*.jpg` / `all_views.jpg` (MuJoCo, robot camera in grey with ORB keypoints, and eye
+height in colour, before over after) and `viewer_*.jpg` / `viewer_all.jpg` (the web viewer, three.js, at eye height, before | after).
+
+# Phase 4: perception and localisation (SPEC_PERCEPTION.md)
+
+## 4a: narrow-spot failures (gate approved by the owner 2026-12-24 at 97% / 94%; decisions 71-77)
+
+- Tools: `tools/nav_eval.py` (`--out`, `--pose-noise`, per-contact detail), `tools/narrow_places.py`, `tools/nav_failures.py`.
+  Runs in `work/nav_eval_4a/` (baseline, after2, after2_noise: results, summary, failures.md).
+- Fixes in `nav/costmap.py` (centring cost), `nav/follower.py` (speed and look-ahead by clearance, position hold in turns),
+  `nav/navigator.py` (gives the follower the map's clearance), `nav/pose.py` (`NoisyPose`).
+
+| 300 pairs, seed 0 | reachable pairs | all reachable cases | falls | runs with counted contact | s per m |
+|---|---|---|---|---|---|
+| before, true pose | 273/300 (91%) | 290/318 | 1 | 23 | 3.51 |
+| after, true pose | 295/300 (98%) | 312/318 | 0 | 4 | 4.09 |
+| after, 5 cm / 2 deg noise | 248/300 (83%) | 263/318 | 2 | 38 | 4.02 |
+| + dining_table_west tight passage, true pose (new draw) | 291/300 (97%) | 309/319 | 2 | 4 | |
+| + dining_table_west tight passage, noise (new draw) | 281/300 (94%) | 298/319 | 1 | 7 | |
+
+Failures by cause: before: corner 14, turn 7, watchdog 4, edge 1, no path 1, fell 1. After: turn 3, watchdog 1, corner 1, no path
+1. With noise: edge 26, watchdog 11, no path 7, corner 5, turn 4, fell 2; 30 of them in the passage west of the dining table.
+
+Failure maps: `docs/renders/nav_4a/failure_map_compare.png` (before | after | after with noise; one dot per failure, coloured by
+cause), and each on its own; narrow places: `docs/renders/nav_4a/narrow_places.png`, table in `work/nav_eval_4a/narrow_places.md`.
+
+Failure map (`failure_map_compare.png`): before | after with the tight passage, true pose | the same with noise.
+
+Checklist: 4a, >= 98% with the true pose: **not met** (97%, one point short; it was 98% before the tight passage, on another
+draw). >= 95% with 5 cm, 2 deg noise: **not met** (94%; decisions 74-76). The rest is mostly arms caught on passive door leaves.
+The owner accepted both (decision 77); the door problem is logged as a known issue.
+
+## 4b: simulated sensors and logging (gate approved; decisions 78-82)
+
+- Package `sensors/`:
+  - `config.py`: values from `config/sensors.yaml`, each cited or marked tuning; a pending value refuses to run.
+  - Sensors: `camera.py` (stereo IR + projector), `depth.py` (SGBM), `imu.py`, `tof.py`, `contact.py`, `encoders.py`.
+  - `base.py`: timing. `rig.py`: all sensors together, lockstep or not.
+  - `mcaplog.py` and `replay.py`: MCAP logs and replay.
+- Model: `tools/11_sensor_scene.py` writes `model/bhl_sensors.xml` and its scenes from the unchanged upstream robot. The sensor
+  bodies add 90 g: camera 75 g, ToF boards 3 x 5 g (16.421 kg).
+- Tools:
+  - `tools/sensor_record.py`: recorded walk to `logs/*.mcap`, which open in Foxglove.
+  - `tools/sensor_eval.py`: the evidence below.
+  - `python -m sim.server --sensors`: viewer toggles for the camera image, depth overlay, ToF zones and foot contacts.
+
+| check | result |
+|---|---|
+| walk test with sensor masses (60 s, seeds 0-2) | no fall; max tilt 13.8 / 14.2 / 13.0 deg (upstream 13.8 / 13.3 / 12.8) |
+| nav_eval with sensor masses (300 pairs, true pose) | 294/300 (98%), 1 fall (before: 291/300) |
+| depth fill 0.3-3 m, 54 poses in 8 rooms | active 0.833, passive 0.664 (ceiling about 0.85: SGBM's 128 px left band) |
+| depth error | median follows 0.0122 z^2 (0.26 px disparity); under 2% of distance up to 2 m, active |
+| Allan deviation at tau = 1 s | within 0.3-2% of the datasheet density, both IMUs, all axes |
+| real-time factor (RTX 4060) | 0.25 lockstep with camera (render 52 ms + match 27 ms per frame); 1.25 camera off; 0.56 with frames dropped (10 frames per sim second) |
+
+Renders in `docs/renders/sensors_4b/`:
+- `rooms.png`: 6 rooms; IR image, active and passive stereo depth, true depth.
+- `depth_error.png`: depth error against distance.
+- `fill_by_room.png`: passive and active fill rate per room.
+- `allan_torso.png`, `allan_cam.png`: Allan deviation of both IMUs.
+
+ToF board: SparkFun Qwiic ToF Imager - VL53L5CX, 5 g each (an estimate: no mass is published; decision 81). With it the robot
+weighs 16.421 kg. 60 s walk test, seeds 0-2: no fall, max tilt 13.7 / 15.0 / 12.9 deg.
+
+Gate: approved by the owner on 2026-12-25 (decision 82).
+
+## 4c: three odometry sources (gate approved; decisions 83-87)
+
+- **Note (4d, decision 94):** the numbers in this section are from the first recording, now in `logs/walks_v1/`. The walks
+  were re-recorded after the foot-switch fix and 4c re-run on them (`docs/renders/odom_4c/`): VO and IMU are within a
+  few cm, legs with the IMU heading end 0.10-3.5 m off (was 0.08-3.5 m).
+- **Walks:** five recorded walks (`tools/odom_walks.py`, logs in `logs/walks/`, about 0.6-1.0 GB each).
+  - Each is a lockstep recording with every sensor.
+  - The projector alternates on/off per frame: VO uses the dark frames, and the lit frames give full depth for 4e.
+  - None fell; every leg arrived.
+
+  | walk | true path | time | mean speed (p95) | what it tests |
+  |---|---|---|---|---|
+  | slow_loop | 44.3 m | 212 s | 0.21 m/s (0.38) | every room, top speed 0.25 m/s (0.4 on legs with a floor step) |
+  | fast_loop | 44.9 m | 203 s | 0.22 m/s (0.43) | the same loop, top speed 0.6 m/s |
+  | spin | 9.5 m | 144 s | 0.07 m/s | on the spot, 0.8 rad/s each way (the base circles about 0.1 m) |
+  | doorways | 40.4 m | 185 s | 0.22 m/s (0.42) | in and out through every doorway and the balcony slider |
+  | plain_walls | 28.7 m | 120 s | 0.24 m/s (0.44) | to the 5 plainest walls, arriving facing each |
+
+- **Sources** (`perception/`, house-agnostic):
+  - `vo.py`: KLT corners, the gyro's prediction, stereo depth, PnP + RANSAC, covariance and a quality flag.
+  - `legs.py`: planted-foot kinematics, with covariance raised during foot switches and slips.
+  - `imu.py`: strapdown with no corrections.
+  - `tests/test_perception_no_truth.py` fails if anything in `perception/` imports the simulator, reads a truth topic, or
+    names a room.
+- **Evaluation:** `tools/odom_eval.py`. Each source starts from the true pose at the start of the log and is scored against
+  `/truth/pose`.
+
+Drift per source per walk (full table with every column: `docs/renders/odom_4c/drift_table.md`):
+
+| walk | VO end error, drift | VO RPE 1 m | VO heading | legs end error, drift | legs RPE 1 m | legs + IMU heading | IMU alone, end error |
+|---|---|---|---|---|---|---|---|
+| slow_loop | 0.04 m, 0.1% | 1.0% | 0.6 deg/min (max 2.2) | 3.4 m, 7.7% | 8.3% | 9.6 deg/min (max 38) | 47 km |
+| fast_loop | 0.29 m, 0.7% | 1.1% | 1.3 deg/min (max 4.6) | 2.3 m, 5.2% | 8.4% | 6.6 deg/min (max 31) | 39 km |
+| spin | 0.04 m (0.02 m/min) | 0.7% | 1.4 deg/min (max 4.1) | 0.08 m | 3.3% | 7.5 deg/min (max 18) | 7.5 km |
+| doorways | 0.06 m, 0.1% | 0.9% | 0.4 deg/min (max 1.6) | 3.5 m, 8.6% | 7.9% | 18.1 deg/min (max 56) | 17 km |
+| plain_walls | 0.23 m, 0.8% | 1.0% | 1.2 deg/min (max 2.9) | 2.0 m, 6.9% | 7.9% | 13.1 deg/min (max 26) | 11 km |
+
+Definitions:
+- **drift:** end error / true path length.
+- **RPE 1 m:** median error over 1 m of true path, in that segment's own start frame.
+- **heading:** end heading error per minute.
+- **true path:** measured on the truth smoothed over 1 s, so the gait's sway doesn't count as distance.
+
+Top-down plots, one per walk (true path against each source; position and heading error against time):
+`docs/renders/odom_4c/{slow_loop,fast_loop,spin,doorways,plain_walls}.png`. In the heading panel, leg odometry's line lies
+under the IMU's: the legs use the IMU's heading.
+
+Where each source fails:
+- **VO:**
+  - Projector dots: with the emitter on, corners lock onto dots that move with the camera. VO on every frame drifts 2.8%
+    (spin) and 6.5% (plain walls) with 15-16 deg of heading error, against 0.4% and 0.8% on the dark frames.
+  - Close walls and blank views: 0.1-0.5% of frames are flagged bad, mostly too few points with depth (few_depth) or too few
+    inliers, when the view is close to a wall or turning fast. Plain walls has the most (0.5%). Without bridging a bad
+    frame with the gyro, one such moment on the fast loop cost 14 deg of heading for the rest of the walk (decision 85).
+  - Sim VO is optimistic: no motion blur, no exposure changes or rolling shutter, a perfect calibration, and painted walls
+    that still show skirting and floor at the stop distance. Expect it to be worse on the real camera.
+- **Leg odometry:**
+  - With its own velocity and the true attitude (diagnostic), it ends within 0.18-0.59 m (0.6-1.3%) on the four walking
+    walks. The error over each
+    1 m segment is larger (7-8%) and averages out over longer stretches: it is noise from foot switches, not a bias.
+  - Through the IMU heading it drifts 5-9%: the leg track's error is mostly the gyro's heading drift.
+  - Foot-switch chatter: within 50 ms of a switch change 49-72% of the time, and both feet disagreeing by more than
+    0.1 m/s (flagged as slip) 21-26% of the time. Both raise the covariance; the thresholds are tuning values for 4d.
+- **IMU strapdown:** heading drifts 6.6-18 deg/min. Each walk draws its own gyro bias within the datasheet's +-0.5 deg/s
+  (up to 30 deg/min). Position is gone within seconds: the +-20 mg accelerometer bias and a few degrees of tilt error at
+  startup integrate twice, to kilometres in a few minutes. It is useful only as the filter's prediction step, with the
+  biases estimated (4d).
+
+Checklist: drift reported for VO, leg odometry and IMU alone on the 5 recorded walks: **done** (table above, plots).
+
+## 4d: fusion filter (gate approved; decisions 88-95)
+
+- **What was built** (`perception/`, house-agnostic, no truth: `tests/test_perception_no_truth.py` passes):
+  - `ekf.py`: error-state EKF. State: position, velocity (in the robot's own axes), orientation, gyro bias, accelerometer
+    bias, plus the legs' vertical bias and the camera's pitch misalignment. A clone of the previous VO frame's pose turns
+    VO's relative motion into an update.
+  - Predict with the torso IMU at 1 kHz. Updates: leg velocity, zero velocity and zero turn rate when standing, VO's
+    relative motion (skipped when VO flags the frame bad), a weak height prior, and an absolute-pose input left ready
+    for 4e.
+  - Late measurements: 1 s of history; a late one is applied at its own stamp and everything after it is re-run.
+  - A chi-square gate on every update, and every rejection logged with source and reason.
+  - `estimate.py`: `EstimatedPose`, the Phase 3 `PoseSource`. `feed(sample)` takes every sensor sample; `pose()` gives
+    (x, y, heading) of the navigation centre and `cov()` its 3x3 covariance.
+- **How it was tuned:** on the 5 recorded walks only. `tools/fusion_cache.py` replays each log once (VO is the slow part)
+  and `tools/fusion_eval.py` runs the filter on it in 1.5-3 min per walk. The filter gets the true start pose and nothing
+  else from the truth.
+- **Re-recorded after the first gate:** the foot switches are fixed (heel and toe now split the sole along its length) and
+  the 5 walks were recorded again with the same seeds (decision 94). Everything below is on the new logs; 4c was re-run on
+  them too (`docs/renders/odom_4c/`). Videos of each walk's camera (IR beside depth): `work/videos/*.mp4`, not committed.
+
+Drift beside the 4c single sources (full table with RPE and NEES: `docs/renders/fusion_4d/drift_table.md`):
+
+| walk | VO alone (4c) | legs + IMU heading (4c) | **IMU + legs (fused)** | **IMU + legs + VO (fused)** |
+|---|---|---|---|---|
+| slow_loop, 44 m | 0.04 m (max 0.07), 0.6 deg/min | 3.5 m, 9.6 deg/min | **1.08 m (2.4%), 4.2 deg/min** | **0.17 m (max 0.18), 0.4 deg/min** |
+| fast_loop, 45 m | 0.29 m (max 0.29), 1.3 deg/min | 2.4 m, 6.6 deg/min | **0.98 m (2.2%), 4.1 deg/min** | **0.06 m (max 0.15), 0.17 deg/min** |
+| spin, 9.5 m | 0.04 m (max 0.05), 1.4 deg/min | 0.10 m, 7.5 deg/min | **0.015 m, 1.1 deg/min** | **0.03 m (max 0.05), 0.9 deg/min** |
+| doorways, 40 m | 0.06 m (max 0.14), 0.4 deg/min | 3.4 m, 18.1 deg/min | **0.20 m (0.5%), 0.6 deg/min** | **0.13 m (max 0.13), 0.5 deg/min** |
+| plain_walls, 29 m | 0.23 m (max 0.23), 1.2 deg/min | 2.1 m, 13.1 deg/min | **0.14 m (0.5%), 0.5 deg/min** | **0.02 m (max 0.06), 0.16 deg/min** |
+
+Each cell: end error (max error along the walk), heading drift. IMU alone (4c) ends 7-47 km off and isn't shown.
+
+- **IMU + legs** ends 2.5-17 times closer than 4c's legs on every walk. Heading still drifts 0.5-4 deg/min: without a
+  camera, the gyro's heading bias can only be partly learned (while standing, and through the robot's sway).
+- **IMU + legs + VO** beats VO alone on the fast loop and the plain walls, is level with it on the spin and the doorways,
+  and on the **slow loop is worse than VO alone** (0.18 m against 0.07 m max error). VO alone ends that walk unusually
+  close. RPE over 1 m is better on every walk: 0.5-0.8% against VO's 0.7-1.1%.
+- As expected, nothing reaches 5 cm for a whole walk; that is 4e's map correction.
+
+NEES with 95% bounds: `docs/renders/fusion_4d/nees.png`. Left: full pose (position and attitude, 6 dof). Right: the
+navigation pose (x, y, heading, 3 dof). Grey band: 95% bounds of one sample. Bottom row: the 5-walk mean with its tighter
+bounds.
+
+| | NEES mean (expected 6 / 3) | share of samples inside the 95% bounds |
+|---|---|---|
+| IMU + legs, full pose | 0.8-5.0 | 10-98% (below the band on the spin walk: cautious) |
+| IMU + legs, x / y / heading | 0.4-4.5 | 78-99% (the spin walk is the 78%, cautious) |
+| IMU + legs + VO, full pose | 7.8-16.9 | 39-80% (above: overconfident in height) |
+| IMU + legs + VO, x / y / heading | 1.7-3.8 | 96-99% |
+
+- What navigation uses, (x, y, heading), is consistent in both configurations. On the new logs that needed the leg
+  covariance doubled (decision 94): leg errors stay correlated over about 0.1 s, and with it as recorded IMU + legs was
+  overconfident on the plain walls (mean 8.2, 56% in bounds) and the doorways.
+- With VO, the full pose is overconfident in **height only**. Both vertical sources are biased (legs read the base as
+  sinking; VO turns 0.8% of forward motion into height), so height ends about 5 cm off while the filter claims 1 cm.
+  4e's floor match gives height a real reference. Until then a weak height prior (base near its start height, sigma 5 cm)
+  holds it.
+
+Rejections per source (chi-square gate at 99.9%; full table in `drift_table.md`):
+
+| walk | legs: used / rejected | VO: used / rejected / skipped (bad flag) | zero-velocity used | height used |
+|---|---|---|---|---|
+| slow_loop | 17,078 / 15 | 3,150 / 28 / 4 | 9 | 213 |
+| fast_loop | 16,554 / 9 | 3,016 / 29 / 4 | 11 | 204 |
+| spin | 9,534 / 0 | 2,151 / 1 / 0 | 766 | 144 |
+| doorways | 15,327 / 18 | 2,756 / 10 / 3 | 10 | 185 |
+| plain_walls | 10,929 / 5 | 1,764 / 20 / 9 | 7 | 120 |
+
+(IMU + legs + VO; the IMU + legs runs are within a few of these. No late measurement fell outside the 1 s history.
+VO results reach the filter 42-49 ms after their frame.)
+
+Found on the way (decisions 88-91, 94):
+- **Foot switches split the sole the wrong way (a 4b bug), now fixed.** The "heel" and "toe" zones were the inner and
+  outer halves of the sole. Fixed and the walks re-recorded (decision 94). The filter's leg settings (lowest sole corners
+  as the contact point, a 40 ms hold that drops velocities from just before a lift-off, a vertical-bias state) still beat
+  the 4c contact point with the fixed switches (velocity error 0.037/0.041/0.050 m/s against 0.050/0.043/0.060, x/y/z).
+- VO's covariance was about 3 times too small (scaled), and VO has a small vertical/pitch bias (heading is unaffected).
+- The logs start with the robot dropping onto its feet, so the start tilt comes from the known spawn pose, not the
+  accelerometer.
+- Velocity is kept in the robot's own axes. With world-frame velocity, IMU + legs drifted to 140 deg of heading error.
+
+Per-walk plots (true path against VO alone and legs from 4c, dashed, and both fused estimates, solid; errors against
+time): `docs/renders/fusion_4d/{slow_loop,fast_loop,spin,doorways,plain_walls}.png`.
+
+Checklist: the filter's NEES within its 95% bounds on the recorded walks: **met for the navigation pose (x, y, heading)
+in both configurations and for the full pose with IMU + legs; not met for the full pose with VO (height overconfident,
+until 4e).**

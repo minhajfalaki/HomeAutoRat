@@ -1,0 +1,582 @@
+{
+ "frame": {
+  "x0": -55.35,
+  "y0": 8.387
+ },
+ "parts": {
+  "door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "door_05": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "door_06": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "unassigned",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "balcony_slider_a": {
+   "cls": "door",
+   "kind": "slide",
+   "room": "balcony",
+   "status": "approved",
+   "confidence": 0.85
+  },
+  "master_bedroom_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.6
+  },
+  "master_bedroom_door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "master_bedroom_door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "master_bedroom_door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "master_bedroom_door_05": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "master_bedroom_door_06": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  },
+  "master_bedroom_door_07": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  },
+  "master_bedroom_door_08": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "master_bedroom_door_09": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.55
+  },
+  "master_bedroom_door_10": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "master_bedroom_door_11": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "master_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "hall_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "hall",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_01": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_02": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_03": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_04": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_05": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_06": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_07": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_08": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_09": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_10": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_05": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_06": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_07": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_08": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_09": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_10": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_drawer_11": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_11": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_12": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_13": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_14": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kitchen_door_15": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kitchen_door_16": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kitchen",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "living_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "living_drawer_01": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.55
+  },
+  "living_door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "living_drawer_02": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.55
+  },
+  "living_drawer_03": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "living_door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_05": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_06": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_flap_01": {
+   "cls": "flap",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "living_flap_02": {
+   "cls": "flap",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.7
+  },
+  "living_flap_03": {
+   "cls": "flap",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.7
+  },
+  "living_door_07": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_08": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_09": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "living_door_10": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "living",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_drawer_01": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.55
+  },
+  "kids_room_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.6
+  },
+  "kids_room_door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "kids_room_door_05": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "kids_room_door_06": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_drawer_02": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_drawer_03": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.8
+  },
+  "kids_room_door_08": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.45
+  },
+  "kids_room_door_09": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "kids_room_door_10": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "kids_room",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "guest_bedroom_drawer_01": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "guest_bedroom_drawer_02": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "guest_bedroom_drawer_03": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.65
+  },
+  "guest_bedroom_drawer_04": {
+   "cls": "drawer",
+   "kind": "slide",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.6
+  },
+  "guest_bedroom_door_01": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  },
+  "guest_bedroom_door_02": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  },
+  "guest_bedroom_door_03": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  },
+  "guest_bedroom_door_04": {
+   "cls": "door",
+   "kind": "hinge",
+   "room": "guest_bedroom",
+   "status": "approved",
+   "confidence": 0.75
+  }
+ }
+}

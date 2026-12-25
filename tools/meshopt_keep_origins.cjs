@@ -15,7 +15,7 @@ const MOVABLE = new RegExp(process.env.MOVABLE_RE || "_leaf$|^balcony_slider_");
   await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8, quantizePosition: 14 }));
   for (const n of movable) {
     const P0 = origin.get(n), T = n.getTranslation(), s = n.getScale()[0];
-    if (n.getRotation().some((v, i) => v !== [0, 0, 0, 1][i])) throw new Error("rotation on " + n.getName());
+    if (n.getRotation().some((v, i) => Math.abs(v - [0, 0, 0, 1][i]) > 1e-6)) throw new Error("rotation on " + n.getName() + " " + JSON.stringify(n.getRotation()) + " mesh users " + n.getMesh().listParents().length);
     for (const prim of n.getMesh().listPrimitives()) {
       const acc = prim.getAttribute("POSITION"), a = acc.getArray(), out = new Float32Array(a.length);
       const norm = acc.getNormalized(), div = a instanceof Int16Array ? 32767 : a instanceof Uint16Array ? 65535 : 1;

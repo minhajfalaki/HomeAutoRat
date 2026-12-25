@@ -1,8 +1,17 @@
 raw/
 work/
+# robot assets copied from the submodule by tools/bhl/setup_upstream.py (CC BY-SA 4.0, own folder)
+model/bhl/
 __pycache__/
 # whole-floor outputs (include neighbouring/corridor data): keep local
 docs/inventory_raw.md
 docs/renders/plan_raw.png
 # machine-specific
 tools/env.sh
+.venv/
+# MuJoCo writes warnings here (e.g. the empty-prefix attach warning)
+MUJOCO_LOG.TXT
+# camera-sim visual meshes and textures, generated from assets/apartment_visual.glb by tools/06c_visual_mjcf.py (~150 MB)
+assets/mjvis/
+# sensor logs (MCAP), SPEC_PERCEPTION 4b
+logs/

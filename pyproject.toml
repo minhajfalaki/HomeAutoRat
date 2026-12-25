@@ -1,0 +1,35 @@
+[project]
+name = "roborat-sim"
+version = "0.1.0"
+description = "Python MuJoCo backend streaming the apartment scene to the web viewer"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "mcap>=1.7.0",
+    "mujoco>=3.2",
+    "numpy",
+    "onnxruntime",
+    "opencv-python-headless>=5.1.0.95",
+    "pyyaml",
+    "websockets>=12",
+]
+
+[dependency-groups]
+# Needed only to run upstream's reference sim2sim unchanged (tools/bhl). The walker itself uses numpy + onnxruntime.
+upstream = ["torch", "omegaconf", "inputs"]
+# Test recordings (GIFs) from tools/bhl/floor_walk.py.
+tools = [
+    "matplotlib>=3.11.2",
+    "pillow>=13.0.0",
+]
+
+[tool.uv]
+package = false
+default-groups = ["upstream", "tools"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

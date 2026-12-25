@@ -1,0 +1,120 @@
+# Simulated sensors (SPEC_PERCEPTION.md 4b). Every number: a source (datasheet / document, page, table) or `tuning: true`.
+# `pending: datasheet` = the value must come from a datasheet not yet read (decision 78); the code refuses to run a sensor with
+# a pending value unless it is called with allow_pending (for development only, and the log records it).
+# Frames: body frame of the part it is mounted on; x forward, y left, z up (MuJoCo base frame of the robot).
+schema: 1
+
+sources:
+  st_vl53l5cx: "ST VL53L5CX datasheet DS13754 Rev 2, August 2021 (cdn.sparkfun.com/assets/6/e/3/0/6/vl53l5cx-datasheet.pdf)"
+  framos_d435i: "FRAMOS product page, RealSense D435i bulk, part 22610 (framos.com/en/products/depth-camera-d435i-bulk-22610), read 2026-12-24"
+  realsense_d430: "RealSense D430 series page (realsenseai.com/products/depth-camera-d435i/), read 2026-12-24"
+  spec: "SPEC_PERCEPTION.md sensor table (owner), from the TDK ICM-42688-P product page invensense.tdk.com/products/icm-42688-p/"
+  bhl_motor: "third_party/Berkeley-Humanoid-Lite/motor_configuration.json (upstream actuator configuration): encoder.cpr, gear_ratio"
+  bosch_bmi055: "Bosch BMI055 datasheet BST-BMI055-DS000-08, Revision 1.2, July 2014 (raw/datasheets/BMI055.PDF, owner-supplied)"
+  tdk_icm42688p: "TDK InvenSense ICM-42688-P datasheet DS-000347 v1.6 (raw/datasheets/ds-000347-icm-42688-p-v1.6.pdf, owner-supplied)"
+  sparkfun_18642: "SparkFun Qwiic ToF Imager - VL53L5CX, product page sparkfun.com/products/18642, read 2026-12-25 (3.3 V, 2 Qwiic connectors, US$32.50)"
+  sparkfun_18642_schematic: "SparkFun Qwiic ToF Imager - VL53L5CX schematic, rev v10, 2021-11-18 (cdn.sparkfun.com/assets/9/d/3/f/e/SparkFun_Qwiic_ToF_Imager_-_VL53L5CX_Schematic.pdf), read 2026-12-25"
+  sparkfun_18642_outline: "SparkFun board outline drawing (cdn.sparkfun.com/assets/learn_tutorials/2/0/0/2/BoardOutline.png), read 2026-12-25"
+  intel_d400: "Intel RealSense D400 Series datasheet 337029-017, Revision 021, October 2025 (raw/datasheets/, owner-supplied)"
+# IMU offsets: datasheets give a +- tolerance, not a standard deviation; each run draws its constant bias uniformly within it.
+
+d435i:
+  mount: {body: base, pos: [0.085, 0.0, 0.80], pitch_deg: 20, tuning: true,
+          note: "front of the torso top (box x +-0.075, z 0.595-0.825), 0.80 m as in the texture work (decision 67), 20 deg down (spec)"}
+  mass_kg: {value: 0.075, source: intel_d400, where: "p.69 Table 3-52 D435/D435i mechanical dimensions: weight 75 g nominal (+-10 %)"}
+  size_m: {value: [0.090, 0.025, 0.025], source: intel_d400, where: "p.69 Table 3-52: width 90, height 25, depth 25 mm"}
+  baseline_m: {value: 0.050, source: intel_d400, where: "p.39 depth module table, D430: baseline 50 mm"}
+  depth_fov_deg: {value: [87, 58], source: intel_d400, where: "p.39 depth module table, D430: depth FOV HD (16:9) H 87 / V 58 / D 95"}
+  shutter: {value: global, source: framos_d435i, where: "Depth Sensor Technology: Global Shutter"}
+  ideal_range_m: {value: [0.3, 3.0], source: framos_d435i, where: "3D Camera Specifications: ideal range 0.3 to 3 m"}
+  min_depth_m: {value: 0.195, source: intel_d400, where: "p.85 Table 4-11 Minimum-Z depth, D435i at 848x480: 195 mm (280 mm at 1280x720, as the spec says)"}
+  resolution: {value: [848, 480], source: spec, where: "spec default; 848 x 480 is a D435i depth mode (intel_d400 p.80-85 stream tables)",
+               note: "the datasheet does not call any resolution recommended; that claim is RealSense's tuning white paper, not read"}
+  depth_rms_error_frac: {value: 0.02, source: intel_d400, where: "p.86 Table 4-14: RMS error (spatial noise) <= 2 % at <= 2 m, 80 % ROI, HD resolution"}
+  fps: {value: 30, source: framos_d435i, where: "Max. Depth Frame Rate 30 fps (at 1280 x 720)"}
+  ir_noise_std: {value: 2.0, tuning: true, note: "grey levels (0-255) of Gaussian read noise per IR pixel"}
+  ir_blur_sigma_px: {value: 0.5, tuning: true}
+  colour: {enabled: false, fps: 15, resolution: [640, 360], tuning: true, note: "optional third camera (spec)"}
+  latency_s: {value: 0.033, tuning: true, note: "one frame; to be replaced by the datasheet / SDK figure if one is found"}
+  projector:
+    mode: active                     # active | passive | alternate (emitter on for even frames, off for odd; decision 83)
+    dots: {value: 5000, tuning: true, note: "spec: dot count and brightness are tuning values"}
+    fov_deg: {value: [90, 63], tuning: true, note: "a little wider than the depth FOV so the overlap is covered"}
+    brightness: {value: 90, tuning: true, note: "grey levels added at 1 m, falling with 1/d^2"}
+    dot_radius_px: {value: 1.0, tuning: true}
+  sgbm:
+    num_disparities: {value: 128, tuning: true}
+    block_size: {value: 5, tuning: true}
+    uniqueness_ratio: {value: 10, tuning: true}
+    speckle_window: {value: 100, tuning: true}
+    speckle_range: {value: 2, tuning: true}
+
+camera_imu:                          # Bosch BMI055 inside the D435i
+  part: {value: BMI055, source: intel_d400, where: "p.71 ordering table: D435i K38179-100 carries the BMI055",
+         note: "D435i K38179-110 (current) carries the BMI085 instead (p.71, p.95 note 3, PCN 118035); the spec names the BMI055"}
+  mount: {body: d435i, pos: [0.0, 0.0, 0.0], tuning: true, note: "the IMU's position inside the camera is not in the datasheet"}
+  gyro_rate_hz: {value: 200, source: intel_d400, where: "p.95 Table 4-24 IMU specifications BMI055: gyroscope sample rate 200, 400 Hz"}
+  accel_rate_hz: {value: 250, source: intel_d400, where: "p.95 Table 4-24: accelerometer sample rate 62.5, 250 Hz"}
+  gyro_noise_density_dps_rthz: {value: 0.014, source: bosch_bmi055, where: "p.15 gyroscope electrical characteristics: output noise 0.1 deg/s rms at BW 47 Hz (@ 0.014 deg/s/sqrt(Hz))"}
+  accel_noise_density_ug_rthz: {value: 150, source: bosch_bmi055, where: "p.13 accelerometer electrical characteristics: output noise density 150 ug/sqrt(Hz), 2 g range, normal mode",
+                                note: "the D435i runs it at +-4 g (intel_d400 p.95); the datasheet gives the density at 2 g only"}
+  gyro_bias_dps: {value: 1.0, source: bosch_bmi055, where: "p.15: zero-rate offset +-1 deg/s, 25 C, offset cancellation off"}
+  accel_bias_mg: {value: 70, source: bosch_bmi055, where: "p.13: zero-g offset +-70 mg (x, y, z), 2 g range, over life-time"}
+  gyro_bias_walk_dps_rthz: {value: 0.001, tuning: true, note: "no bias instability in the datasheet (p.13-16); chosen so the Allan curve turns up after ~100 s"}
+  accel_bias_walk_ug_rthz: {value: 30, tuning: true, note: "no bias instability in the datasheet; as above"}
+  latency_s: {value: 0.002, tuning: true}
+  clock_offset_s: {value: 0.0, tuning: true, note: "camera clock minus IMU clock (spec 4b step 8); 4f runs 0.005"}
+
+torso_imu:                           # TDK ICM-42688-P on imu_2 (the upstream 'imu' site, sensors imu_gyro / imu_acc)
+  mount: {body: imu_2, site: imu, source: "model/bhl/berkeley_humanoid_lite.xml (upstream): site imu on body imu_2"}
+  mass_kg: {value: 0.002, tuning: true, note: "upstream imu_2 body already carries 2 g; no extra mass added"}
+  rate_hz: {value: 1000, tuning: true, note: "ODR chosen within the part's 12.5-32000 Hz (tdk_icm42688p p.11 Table 1, p.12 Table 2)"}
+  gyro_noise_density_dps_rthz: {value: 0.0028, source: tdk_icm42688p, where: "p.11 Table 1: rate noise spectral density 0.0028 deg/s/sqrt(Hz) at 10 Hz (= the spec's 2.8 mdps/sqrt(Hz))"}
+  accel_noise_density_ug_rthz: {value: 70, source: tdk_icm42688p, where: "p.12 Table 2: power spectral density at 10 Hz, X/Y 65, Z 70 ug/sqrt(Hz); the larger used for all axes (spec: 70)"}
+  gyro_bias_dps: {value: 0.5, source: tdk_icm42688p, where: "p.11 Table 1: initial ZRO tolerance +-0.5 deg/s, board level, 25 C"}
+  accel_bias_mg: {value: 20, source: tdk_icm42688p, where: "p.12 Table 2: zero-g initial tolerance +-20 mg, board level"}
+  gyro_bias_walk_dps_rthz: {value: 0.0002, tuning: true, note: "no bias instability in DS-000347 (p.11-12); the spec asks for it 'from the datasheet': there is none. Chosen so the Allan curve turns up after ~100 s"}
+  accel_bias_walk_ug_rthz: {value: 10, tuning: true, note: "as above"}
+  latency_s: {value: 0.001, tuning: true}
+
+tof:                                 # 3 x ST VL53L5CX at pelvis height
+  zones: {value: [8, 8], source: st_vl53l5cx, where: "p.1 features; p.18 zone mapping 8x8"}
+  fov_deg: {value: [45, 45], source: st_vl53l5cx, where: "p.3 Table 2 FoV angles, detection volume: H 45, V 45 (diagonal 63)"}
+  rate_hz: {value: 15, source: st_vl53l5cx, where: "p.20 Table 18 / p.21 Table 19: 8x8 characterised in continuous mode at 15 Hz"}
+  range_m: {value: [0.02, 4.0], source: st_vl53l5cx, where: "p.3 Table 1: ranging 2 to 400 cm per zone"}
+  max_range_8x8_dark_white_m: {value: 3.5, source: st_vl53l5cx, where: "p.20 Table 18: 8x8 15 Hz, white 88 %, dark, inner zones typical 3500 mm (minimum 2600)"}
+  accuracy_near_mm: {value: 15, source: st_vl53l5cx, where: "p.21 Table 19: 20-200 mm, 8x8 15 Hz, +-15 mm (2.7 sigma)"}
+  accuracy_far_frac: {value: 0.05, source: st_vl53l5cx, where: "p.21 Table 19: 201-4000 mm, 8x8 15 Hz, +-5 % dark (2.7 sigma)"}
+  sigma_from_accuracy: {value: 2.7, source: st_vl53l5cx, where: "p.19 5.2.1: accuracy figures are 2.7 sigma (99.3 %)"}
+  rays_per_zone: {value: [3, 3], tuning: true, note: "spec: a small grid of rays per zone, median hit"}
+  size_m: {value: [0.0064, 0.0030, 0.0015], source: st_vl53l5cx, where: "p.3 Table 1: 6.4 x 3.0 x 1.5 mm (module only)"}
+  board: {value: "SparkFun Qwiic ToF Imager - VL53L5CX (SEN-18642)", source: sparkfun_18642, where: "product page; decision 81 (chosen by Claude on the owner's request)"}
+  board_size_m: {value: [0.0254, 0.0254], source: sparkfun_18642_outline, where: "board outline: 1.00 x 1.00 in; 4 mounting holes on a 0.80 x 0.90 in pattern"}
+  board_supply_v: {value: 3.3, source: sparkfun_18642_schematic, where: "no regulator; Qwiic VCC = 3.3 V, VL53L5CX VCC 2.5-3.6 V"}
+  i2c_address_default: {value: 0x29, source: sparkfun_18642_schematic, where: "7-bit unshifted I2C address 0x29 (all three boot with it; LPn on pad J1 lets the host give each its own)"}
+  mass_kg: {value: 0.005, tuning: true, note: "estimate, decision 81: neither SparkFun nor the module datasheet gives a mass; 1.6 mm FR4 at 25.4 x 25.4 mm is about 1.9 g, plus the module, two JST-SH connectors and passives ~0.6 g, plus a short Qwiic cable and bracket share ~2.5 g. Weigh one board to replace it"}
+  latency_s: {value: 0.067, tuning: true, note: "one frame at 15 Hz"}
+  mounts:
+    - {name: tof_front, body: base, pos: [0.078, 0.0, 0.62], yaw_deg: 0, pitch_deg: 15, tuning: true, note: "pelvis height, forward, 15 deg down (spec)"}
+    - {name: tof_left, body: base, pos: [0.0742, 0.0742, 0.62], yaw_deg: 45, pitch_deg: 0, tuning: true, note: "45 deg left (spec); 0.105 m out along its axis, just outside the torso shell (0.099 m there; decision 78)"}
+    - {name: tof_right, body: base, pos: [0.0742, -0.0742, 0.62], yaw_deg: -45, pitch_deg: 0, tuning: true, note: "45 deg right (spec); as tof_left"}
+
+foot_contact:                        # FSR or microswitch, part open (spec): all values configurable
+  part: {value: open, source: spec}
+  sites: {heel_toe_split: 0.5, tuning: true, note: "each sole box split into a heel half and a toe half, 4 touch sites"}
+  rate_hz: {value: 200, tuning: true}
+  on_n: {value: 15.0, tuning: true, note: "force threshold for 'planted'"}
+  off_n: {value: 8.0, tuning: true, note: "hysteresis: released below this"}
+  debounce_s: {value: 0.01, tuning: true}
+  mass_kg: {value: 0.0, tuning: true, note: "FSR film: negligible"}
+  latency_s: {value: 0.002, tuning: true}
+
+encoders:
+  cpr_motor: {value: 4096, source: bhl_motor, where: "encoder.cpr = 4096 (line 32)"}
+  gear_ratio: {value: 15.0, source: bhl_motor, where: "gear_ratio = -15.0 (line 3; sign = direction)"}
+  rate_hz: {value: 200, tuning: true, note: "the policy runs at 25 Hz; the encoders are read faster"}
+  noise_counts: {value: 0.0, tuning: true, note: "quantisation only; a magnetic encoder's own jitter is not documented upstream"}
+  latency_s: {value: 0.001, tuning: true}
+
+timing:
+  sim_clock: "all timestamps on the sim clock (MjData.time), s"

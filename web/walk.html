@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
+  <title>Berkeley Humanoid Lite: walking in the browser</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e23; color: #e9edf2;
+      font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; overscroll-behavior: none; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+    .panel { position: fixed; background: rgba(20,24,30,.78); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; backdrop-filter: blur(6px); }
+    #hud { left: 12px; top: 12px; padding: 10px 14px; min-width: 230px; font-variant-numeric: tabular-nums; pointer-events: none; }
+    #hud .state { font-weight: 650; } #hud .state.fallen { color: #ff8b6b; } #hud .hint { opacity: .65; font-size: 12px; margin-top: 4px; }
+    #side { right: 12px; top: 12px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; }
+    button { font: inherit; color: #fff; background: #3a6ee8; border: 0; border-radius: 7px; padding: 7px 12px; cursor: pointer; touch-action: manipulation; }
+    button:active { background: #2a55bd; } button.off { background: #4a505b; }
+    .stick { position: fixed; bottom: calc(24px + env(safe-area-inset-bottom)); width: 140px; height: 140px; border-radius: 50%; display: none;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); touch-action: none; }
+    .stick i { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255,255,255,.35); }
+    .stick span { position: absolute; left: 0; right: 0; bottom: -20px; text-align: center; font-size: 11px; opacity: .7; }
+    #stickL { left: 24px; } #stickR { right: 24px; } body.touch .stick, body.sticks .stick { display: block; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1b1e23; z-index: 5; }
+    #loading .bar { width: min(320px, 70vw); height: 6px; background: rgba(255,255,255,.14); border-radius: 3px; overflow: hidden; }
+    #loading .bar i { display: block; height: 100%; width: 0; background: #ffb13b; transition: width .15s; }
+    #err { color: #ff8b8b; max-width: 80vw; text-align: center; }
+    #attr { position: fixed; left: 12px; bottom: 8px; font-size: 11px; opacity: .55; pointer-events: none; }
+  </style>
+</head>
+<body oncontextmenu="return false">
+  <canvas id="view"></canvas>
+  <div id="hud" class="panel"><div class="state" id="st">starting…</div><div id="cmd"></div><div id="pos"></div><div id="sim"></div>
+    <div class="hint">W/S forward/back · A/D sideways · Q/E turn · Space stop · R reset · hold keys</div></div>
+  <div id="side" class="panel"><button id="follow" type="button">Follow</button><button id="sticks" type="button" class="off">Sticks</button><button id="reset" type="button">Reset</button></div>
+  <div id="stickL" class="stick"><i></i><span>move</span></div><div id="stickR" class="stick"><i></i><span>turn</span></div>
+  <div id="attr">Robot: Berkeley Humanoid Lite (HybridRobotics), CC BY-SA 4.0 · policy: MIT · MuJoCo WASM + onnxruntime-web</div>
+  <div id="loading"><div id="loadmsg">Loading…</div><div class="bar"><i></i></div><div id="err"></div></div>
+  <script type="module" src="./src/walk/main.js"></script>
+</body>
+</html>

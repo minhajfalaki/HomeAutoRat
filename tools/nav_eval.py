@@ -1,0 +1,506 @@
+"""Navigation test suite (SPEC_NAV Phase 3 step 10). Headless, faster than real time, several worker processes.
+
+    .venv/Scripts/python.exe tools/nav_eval.py [--pairs 100] [--seed 0] [--workers 12] [--only NAME ...] [--no-pairs] [--no-gif]
+
+Runs the real stack: sim.nav_bridge.SceneNav (scene + manifest -> nav map) and nav.navigator.Navigator driving
+robot.walker.Walker through walk() only, with nav.pose.GroundTruthPose. Each run starts from the scene's starting state
+(sim.scene.reset_scene) with the robot stood at the start for 0.5 s.
+
+Cases
+  pairs     100 random start/goal pairs in free space (fixed seed): cells free under the full inflation, outside doorway zones,
+            not in a component touching the grid border (outside the apartment), at least 1 m apart; random headings.
+            "Reachable" = same connected component in the starting state; an unreachable pair must be reported within 2 s.
+  named     room to room, through every doorway (both ways, points found from the zones), around the largest furniture, the
+            narrowest corridor, a goal behind a closed door, a goal inside furniture (and one on its edge, which snaps).
+            Coordinates are this apartment's (tools/ is house-specific; nav/ is not).
+
+Per run: outcome, time, walked length vs A* length, contacts, fall, final position and heading error.
+Contacts (decision 45): a contact between a robot geom and anything that is not walkable floor is
+  allowed  if the robot geom is an arm geom and the robot's centre is inside a doorway zone;
+  counted  otherwise (legs, feet, torso anywhere; arms outside the zones).
+Outputs: work/nav_eval/results.csv, summary.json, summary.md (with --only: work/nav_eval/only/, pictures included); top-down plots of every failure in docs/renders/nav_eval/;
+GIFs of failures in docs/renders/nav_eval/ unless --no-gif.
+"""
+from __future__ import annotations
+
+import argparse, csv, json, math, multiprocessing as mp, shutil, sys, time
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+
+OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
+import os as _os
+SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
+SETTLE_S, AFTER_S = 0.5, 1.0
+UNREACHABLE_LIMIT_S = 2.0
+
+# ---- this apartment's named cases (world metres; yaw radians or None = arrive facing along the path) --------------------
+SPAWN = (4.43, 3.07)
+HALL = (3.75, 6.5)
+ROOMS = dict(living=SPAWN, balcony=(4.2, 1.3), hall=HALL, guest_bedroom=(2.72, 4.4), open_bathroom=(1.1, 6.37),
+             master_bedroom=(7.05, 4.0), attached_toilet=(8.22, 6.35), kitchen=(8.45, 8.3), kids_room=(2.05, 9.3))
+NAMED = [
+    dict(name="room_guest_to_master", start=(*ROOMS["guest_bedroom"], math.pi / 2), goal=(*ROOMS["master_bedroom"], -math.pi / 2)),
+    dict(name="room_bath_to_toilet", start=(*ROOMS["open_bathroom"], 0.0), goal=(*ROOMS["attached_toilet"], None)),
+    dict(name="room_kitchen_to_guest", start=(*ROOMS["kitchen"], math.pi), goal=(*ROOMS["guest_bedroom"], -math.pi / 2)),
+    dict(name="room_toilet_to_hall", start=(*ROOMS["attached_toilet"], -math.pi / 2), goal=(*ROOMS["hall"], math.pi)),
+    dict(name="room_living_to_hall", start=(*ROOMS["living"], 0.0), goal=(*ROOMS["hall"], None)),
+    dict(name="room_living_to_balcony", start=(*ROOMS["living"], 0.0), goal=(*ROOMS["balcony"], -math.pi / 2)),
+    dict(name="room_hall_to_kids", start=(*ROOMS["hall"], 0.0), goal=(*ROOMS["kids_room"], None)),
+    # around the master bed (the largest piece of furniture): its west side then its foot
+    dict(name="around_master_bed", start=(7.05, 4.5, -math.pi / 2), goal=(8.0, 2.7, 0.0)),
+    # the narrowest corridor the planner can use: the kitchen galley, 0.395 m clearance on its centre line (smallest clearance
+    # on any ridge of the free space, apart from the two dead ends of the blocked passage west of the dining table)
+    dict(name="narrowest_corridor", start=(7.3, 9.8, 0.0), goal=(9.0, 9.8, 0.0)),
+    # goal behind a closed door: guest bedroom with door_03 shut; attached toilet with door_06 shut
+    dict(name="closed_door_guest", start=(*ROOMS["hall"], math.pi), goal=(*ROOMS["guest_bedroom"], None), doors={"door_03": 0.0}),
+    dict(name="closed_door_toilet", start=(6.0, 5.6, 0.0), goal=(*ROOMS["attached_toilet"], None), doors={"door_06": 0.0}),
+    # goal inside furniture: the middle of the master bed (must be rejected), and 0.15 m into its inflated edge (must snap)
+    dict(name="goal_in_bed", start=(7.1, 4.6, -math.pi / 2), goal=(8.5, 4.0, None)),
+    dict(name="goal_bed_edge", start=(7.1, 4.6, -math.pi / 2), goal=(7.32, 3.6, None)),
+]
+
+_W: dict = {}
+
+
+def _world():
+    """Per-process scene, walker, nav map (built once)."""
+    if not _W:
+        from robot.walker import Walker
+        from sim.scene import load_scene
+        from sim.nav_bridge import SceneNav
+        for k in range(6):          # Windows: a dozen workers opening the same mesh files at once sometimes get "error opening file"
+            try:
+                m, d = load_scene(SCENE); break
+            except (ValueError, OSError):
+                if k == 5:
+                    raise
+                time.sleep(0.5 + 0.5 * k)
+        w = Walker(m, d)
+        sn = SceneNav(m, d, w)
+        _W.update(m=m, d=d, w=w, sn=sn)
+    return _W
+
+
+def floor_z(m, d, x, y, root):
+    g = np.zeros(1, np.int32)
+    dist = mujoco.mj_ray(m, d, np.array([x, y, 0.5]), np.array([0.0, 0.0, -1.0]), None, 1, root, g)
+    return 0.0 if dist < 0 else 0.5 - dist
+
+
+def set_doors(m, d, doors: dict):
+    for n, v in (doors or {}).items():
+        j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
+        d.qpos[m.jnt_qposadr[j]] = v
+
+
+def run_case(case: dict, record: bool = False) -> dict:
+    from nav.navigator import Navigator, TERMINAL
+    from sim.scene import reset_scene
+    W = _world(); m, d, w, sn = W["m"], W["d"], W["w"], W["sn"]
+    reset_scene(m, d); set_doors(m, d, case.get("doors")); mujoco.mj_forward(m, d)
+    sx, sy, syaw = case["start"]
+    bx, by = sn.base_pose_for(sx, sy, syaw)
+    w.spawn_pos = np.array([bx, by, floor_z(m, d, sx, sy, sn.robot.root)]); w.spawn_yaw = syaw
+    w.reset()
+    rec = None
+    if record:
+        from floor_walk import Recorder
+        rec = Recorder(m, d, w.torso, syaw); rec.cam.distance, rec.cam.elevation = 3.4, -72.0
+    pose_src = sn.pose
+    nz = case.get("noise")
+    if nz:                                   # localisation-error mode: navigation sees a noisy pose; scoring uses the true one
+        from nav.pose import NoisyPose
+        pose_src = NoisyPose(sn.pose, lambda: d.time, sigma_xy=nz["xy"], sigma_yaw=math.radians(nz["yaw_deg"]), tau=nz["tau"],
+                             max_xy=nz["xy"], max_yaw=math.radians(nz["yaw_deg"]), seed=nz["seed"])
+    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen)
+    trace, contacts = [], dict(allowed=0, counted=0, allowed_by={}, counted_by={}, counted_at=[], allowed_at=[])
+    counted_ev = []                          # per tick with a counted contact: when, where the robot was, what it was doing
+
+    def tick(navigate: bool):
+        if navigate:
+            nav.update(d.time, w.policy_dt)
+        w.run(w.policy_dt)
+        x, y, yaw = sn.pose.pose()
+        trace.append((round(d.time, 2), round(x, 3), round(y, 3), round(yaw, 3)))
+        seen = {"allowed": set(), "counted": set()}
+        for rb, ob, allowed, zname, pos in sn.contacts():         # the rule of decision 45, shared with sim/server.py
+            kind = "allowed" if allowed else "counted"
+            key = f"{rb}->{ob}" + (f" in {zname}" if allowed else "")
+            if key in seen[kind]:
+                continue
+            seen[kind].add(key)
+            contacts[f"{kind}_by"][key] = contacts[f"{kind}_by"].get(key, 0) + 1
+            if len(contacts[f"{kind}_at"]) < 400:
+                contacts[f"{kind}_at"].append([round(float(pos[0]), 3), round(float(pos[1]), 3)])
+        for k in ("allowed", "counted"):
+            contacts[k] += 1 if seen[k] else 0
+        if seen["counted"] and len(counted_ev) < 80:
+            f = nav.follower
+            counted_ev.append(dict(t=round(d.time, 2), x=round(x, 3), y=round(y, 3), yaw=round(yaw, 3),
+                                   phase=None if f is None or not navigate else f.phase, status=nav.status,
+                                   e_lat=None if f is None else round(f.e_lat, 3), progress=None if f is None else round(f.progress, 2),
+                                   cmd=None if f is None else [round(float(v), 2) for v in f.cmd], pairs=sorted(seen["counted"])))
+        if rec:
+            rec.maybe()
+
+    for _ in range(int(round(SETTLE_S / w.policy_dt))):
+        tick(False)
+    t0 = d.time
+    gx, gy, gyaw = case["goal"]
+    wall0 = time.perf_counter()
+    status = nav.set_goal(gx, gy, gyaw, t=d.time)
+    cm_plan = nav.cm                                             # the map the first plan was made on
+    report_wall = time.perf_counter() - wall0
+    res = nav.result
+    astar_len = res.astar_length if res is not None and res.ok else float("nan")
+    plan_len = res.length if res is not None and res.ok else float("nan")
+    first_path = None if res is None or not res.ok else res.path.copy()
+    limit = case.get("limit") or (30.0 + 6.0 * (astar_len if np.isfinite(astar_len) else 0.0))
+    paths = [first_path] if first_path is not None else []
+    last_ver = nav.path_version
+    legs = list(case.get("then") or []); leg_log = []
+    while d.time - t0 < limit:
+        if nav.status in TERMINAL:
+            leg_log.append(dict(goal=[gx, gy], status=nav.status, reason=nav.reason, t=round(d.time - t0, 2)))
+            if nav.status == "arrived" and legs:                # next leg: plan at once from where the robot stands
+                gx, gy, gyaw = legs.pop(0)
+                nav.set_goal(gx, gy, gyaw, t=d.time)
+                if nav.result is not None and nav.result.ok:
+                    astar_len += nav.result.astar_length; paths.append(nav.result.path.copy()); last_ver = nav.path_version
+                limit += 30.0 + 6.0 * (nav.result.astar_length if nav.result is not None and nav.result.ok else 0.0)
+                continue
+            break
+        tick(True)
+        if nav.path_version != last_ver and nav.result is not None and nav.result.ok:
+            paths.append(nav.result.path.copy()); last_ver = nav.path_version
+    timed_out = nav.status not in TERMINAL
+    if timed_out:
+        nav.cancel()
+    t_nav = d.time - t0
+    for _ in range(int(round(AFTER_S / w.policy_dt))):          # stand still, then measure where it ended up
+        tick(False)
+    x, y, yaw = sn.pose.pose()
+    gyaw_used = gyaw if gyaw is not None else (nav.follower.goal_yaw if nav.follower else float("nan"))
+    tr = np.array([r[1:3] for r in trace if r[0] >= t0])
+    walked = float(np.hypot(*np.diff(tr[::10], axis=0).T).sum()) if len(tr) > 10 else 0.0     # sampled every 0.4 s: gait sway left out
+    moved = float(np.hypot(*(tr - tr[0]).T).max()) if len(tr) else 0.0
+    fin = nav.result
+    goal_used = fin.goal if fin is not None and fin.ok else np.array([gx, gy])
+    out = dict(name=case["name"], kind=case.get("kind", "named"), start=list(case["start"]), goal=[gx, gy, gyaw],
+               doors=case.get("doors") or {}, expected=case.get("expected", ""),
+               status="timeout" if timed_out else nav.status, reason=nav.reason, plan_ms=round(1000 * nav.plan_wall_s, 1),
+               report_wall_s=round(report_wall, 3), sim_s=round(t_nav, 2),
+               astar_m=round(astar_len, 3), plan_m=round(plan_len, 3), walked_m=round(walked, 3), moved_m=round(moved, 3),
+               goal_snap_m=round(res.goal_snapped, 3) if res is not None and res.ok else None,
+               final_err_m=round(float(np.hypot(x - goal_used[0], y - goal_used[1])), 3),
+               final_yaw_err_deg=round(abs(math.degrees((yaw - gyaw_used + math.pi) % (2 * math.pi) - math.pi)), 1) if np.isfinite(gyaw_used) else None,
+               fell=bool(w.fallen), contacts_counted=contacts["counted"], contacts_allowed=contacts["allowed"],
+               counted_by=contacts["counted_by"], allowed_by=contacts["allowed_by"], replans=nav.replans, restarts=nav.follower.restarts if nav.follower else 0, legs=leg_log,
+               events=[(round(t - t0, 2), e) for t, e in nav.events][:40])
+    # clearance (distance from the navigation centre to the nearest occupied cell) along the first plan (on the map it was planned
+    # on) and along the walk (on the final map: a brushed cupboard door may have moved); and the robot's position when it ended
+    _, cm_end = sn.map.current()
+    def clear_at(pts, cm_end=cm_end):
+        pts = np.asarray(pts, float).reshape(-1, 2)
+        if not len(pts):
+            return np.zeros(0)
+        iy, ix = cm_end.spec.cell_of(pts[:, 0], pts[:, 1]); ok = cm_end.spec.inside(iy, ix)
+        c = np.zeros(len(pts)); c[ok] = cm_end.dist[iy[ok], ix[ok]]
+        return c
+    walk_pts = np.array([r[1:3] for r in trace if t0 <= r[0] <= t0 + t_nav]) if trace else np.zeros((0, 2))
+    out["path_clear_min_m"] = round(float(clear_at(first_path, cm_plan).min()), 3) if first_path is not None and len(first_path) else None
+    out["walk_clear_min_m"] = round(float(clear_at(walk_pts).min()), 3) if len(walk_pts) else None
+    out["end_xy"] = [round(x, 3), round(y, 3)]
+    out["end_phase"] = nav.follower.phase if nav.follower else None
+    out["counted_ev"] = counted_ev
+    out["noise"] = nz or None
+    out["_trace"] = trace; out["_paths"] = [p.tolist() for p in paths]; out["_counted_at"] = contacts["counted_at"]; out["_allowed_at"] = contacts["allowed_at"]
+    out["_doors_end"] = {j: float(d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]]) for j in [dd.name for dd in sn.doors]}
+    if rec:
+        out["_rec"] = rec
+    return out
+
+
+def judge(r: dict) -> tuple[bool, str]:
+    """Pass rule. Reachable: arrived, no counted contact, no fall. Unreachable: reported 'unreachable' within 2 s, no motion."""
+    if r["expected"] == "unreachable":
+        ok = r["status"] == "unreachable" and r["report_wall_s"] <= UNREACHABLE_LIMIT_S and r["moved_m"] < 0.1
+        return ok, "" if ok else f"expected unreachable, got {r['status']} in {r['report_wall_s']} s"
+    why = []
+    if r["status"] != "arrived":
+        why.append(r["status"] + (f" ({r['reason']})" if r["reason"] else ""))
+    if r["fell"]:
+        why.append("fell")
+    if r["contacts_counted"]:
+        why.append(f"{r['contacts_counted']} contact ticks")
+    return not why, ", ".join(why)
+
+
+# ---- case generation ---------------------------------------------------------------------------------------------
+def free_cells(sn, cm):
+    """Cells free under the full inflation, outside zones, not in a component touching the grid border."""
+    border = set(np.unique(np.concatenate([cm.comp[0], cm.comp[-1], cm.comp[:, 0], cm.comp[:, -1]]))) - {-1}
+    ok = (~cm.blocked) & (cm.zone == 0) & ~np.isin(cm.comp, list(border))
+    iy, ix = np.nonzero(ok)
+    return iy, ix
+
+
+def random_pairs(sn, cm, n: int, seed: int):
+    rng = np.random.default_rng(seed)
+    iy, ix = free_cells(sn, cm)
+    cx, cy = cm.spec.centre_of(iy, ix)
+    out = []
+    while len(out) < n:
+        a, b = rng.integers(len(iy), size=2)
+        if math.hypot(cx[a] - cx[b], cy[a] - cy[b]) < 1.0:
+            continue
+        j = rng.uniform(-0.02, 0.02, 4)                         # off the cell centres
+        out.append(dict(name=f"pair_{len(out):03d}", kind="pair", start=(float(cx[a] + j[0]), float(cy[a] + j[1]), float(rng.uniform(-math.pi, math.pi))),
+                        goal=(float(cx[b] + j[2]), float(cy[b] + j[3]), float(rng.uniform(-math.pi, math.pi)))))
+    return out
+
+
+def doorway_cases(sn, cm):
+    """For every doorway zone, one run through it and back. "The other side" is found by cutting the opening (door line +- the
+    measured wall half-thickness) out of the free space and recomputing components. On each side: the nearest cell to the
+    opening's middle that is clear by the full inflation radius (the robot can stand and turn there) and only reachable
+    through this opening; failing that on one side, the farthest free cell along the door normal before an obstacle (marked
+    'tight': the robot cannot turn in place there). The run starts on a clear side, walks to the other side, then back."""
+    from nav.costmap import components
+    from nav.grid import rasterise_polygons
+    from nav.planner import nearest_free
+    out = []
+    sp = cm.spec
+    ys, xs = np.mgrid[0:sp.ny, 0:sp.nx]; cx, cy = sp.centre_of(ys, xs)
+    for z in sn.map.zones:
+        nf = nearest_free(cm, z.centre, 0.3)
+        if nf is None:
+            out.append(dict(name=f"door_{z.name}", kind="doorway", start=(*z.centre, 0.0), goal=(*z.centre, None), skip=f"opening of {z.name} blocked")); continue
+        comp = cm.comp[nf[0], nf[1]]
+        h = z.wall_half_m + sp.res; L = z.opening_m / 2 + sp.res
+        rect = np.array([z.centre + sa * z.along * L + sb * z.normal * h for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        cut = components(cm.blocked | rasterise_polygons(sp, [rect]))
+        side = (cx - z.centre[0]) * z.normal[0] + (cy - z.centre[1]) * z.normal[1]
+        r = np.hypot(cx - z.centre[0], cy - z.centre[1])
+        ends = []
+        for sg in (1, -1):
+            # the cut components touching this side of the opening
+            near = (cut >= 0) & (sg * side > h) & (sg * side < h + 3 * sp.res) & (np.abs((cx - z.centre[0]) * z.along[0] + (cy - z.centre[1]) * z.along[1]) < L)
+            mine = set(np.unique(cut[near])) - {-1}
+            ok = np.isin(cut, list(mine)) & (cm.comp == comp) & (cm.dist >= cm.params.r_full)
+            if ok.any():
+                k = np.unravel_index(int(np.argmin(np.where(ok, r, np.inf))), r.shape)
+                ends.append((np.array([cx[k], cy[k]]), True)); continue
+            best = None
+            for s in np.arange(0.0, 2.5, 0.05):
+                p = z.centre + sg * z.normal * s; iy, ix = sp.cell_of(*p)
+                if not sp.inside(iy, ix) or cm.blocked[iy, ix] or cm.comp[iy, ix] != comp:
+                    if best is not None:
+                        break
+                    continue
+                best = p
+            ends.append(None if best is None else (best, False))
+        if any(e is None for e in ends) or not (ends[0][1] or ends[1][1]):
+            out.append(dict(name=f"door_{z.name}", kind="doorway", start=(*z.centre, 0.0), goal=(*z.centre, None), skip=f"no usable point on both sides of {z.name}"))
+            continue
+        (a, _), (b, b_clear) = ends if ends[0][1] else ends[::-1]
+        ya = math.atan2(*(b - a)[::-1])
+        out.append(dict(name=f"door_{z.name}" + ("" if b_clear else "_tight"), kind="doorway", start=(float(a[0]), float(a[1]), ya),
+                        goal=(float(b[0]), float(b[1]), None), then=[(float(a[0]), float(a[1]), None)]))
+    return out
+
+
+def expectation(sn, cases):
+    """Reachable or not, from a plan on the case's own starting map (door overrides applied)."""
+    from nav.planner import plan
+    from sim.scene import reset_scene
+    W = _world(); m, d = W["m"], W["d"]
+    for c in cases:
+        if c.get("skip"):
+            c["expected"] = "skip"; continue
+        reset_scene(m, d); set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d)
+        _, cm = sn.map.current()
+        r = plan(cm, c["start"][:2], c["goal"][:2])
+        c["expected"] = "reachable" if r.ok else "unreachable"
+        c["expected_reason"] = r.reason
+    reset_scene(m, d)
+
+
+# ---- plots -------------------------------------------------------------------------------------------------------
+def plot_run(r: dict, path: Path):
+    from nav_plot import MapPicture
+    from sim.scene import reset_scene
+    W = _world(); m, d, sn = W["m"], W["d"], W["sn"]
+    reset_scene(m, d)
+    for j, v in r["_doors_end"].items():
+        d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]] = v
+    mujoco.mj_forward(m, d)
+    _, cm = sn.map.current()
+    xs = [p[0] for p in [r["start"], r["goal"]]] + [t[1] for t in r["_trace"]]
+    ys = [p[1] for p in [r["start"], r["goal"]]] + [t[2] for t in r["_trace"]]
+    pic = MapPicture(cm, 12, crop=(min(xs) - 1.2, min(ys) - 1.2, max(xs) + 1.2, max(ys) + 1.2))
+    for p in r["_paths"]:
+        pic.polyline(p, (60, 120, 255), 2)
+    pic.polyline([t[1:3] for t in r["_trace"]], (230, 120, 0), 2)
+    for p in r["_allowed_at"]:
+        pic.dot(p, (255, 200, 0), 2)
+    for p in r["_counted_at"]:
+        pic.dot(p, (220, 0, 0), 3)
+    pic.dot(r["start"], (0, 160, 0), 6); pic.arrow(r["start"], r["start"][2], (0, 160, 0))
+    pic.dot(r["goal"], (200, 0, 200), 6)
+    if r["goal"][2] is not None:
+        pic.arrow(r["goal"], r["goal"][2], (200, 0, 200))
+    pic.title(f"{r['name']}: {r['status']} {r['reason']}  {r['why']}  (blue plan, orange walked, red counted contact, yellow allowed)")
+    pic.save(path)
+    reset_scene(m, d)
+
+
+def _init():
+    _world()
+
+
+def _run(case):
+    try:
+        try:
+            r = run_case(case)
+        except (OSError, ImportError):                       # the same transient file-open failure, once more
+            time.sleep(1.0); r = run_case(case)
+    except Exception as e:                                   # a crash is a failed run, reported, not the end of the suite
+        import traceback
+        r = dict(name=case["name"], kind=case.get("kind", ""), start=list(case["start"]), goal=list(case["goal"]), doors=case.get("doors") or {},
+                 expected=case.get("expected", ""), status="error", reason=f"{type(e).__name__}: {e}", plan_ms=0, report_wall_s=0, sim_s=0,
+                 astar_m=float("nan"), plan_m=float("nan"), walked_m=0, moved_m=0, goal_snap_m=None, final_err_m=None, final_yaw_err_deg=None,
+                 fell=False, contacts_counted=0, contacts_allowed=0, counted_by={}, allowed_by={}, replans=0, restarts=0, legs=[], events=[traceback.format_exc()[-800:]])
+    r.pop("_rec", None)
+    return r
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pairs", type=int, default=100); ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=12); ap.add_argument("--only", nargs="*")
+    ap.add_argument("--no-pairs", action="store_true"); ap.add_argument("--no-named", action="store_true")
+    ap.add_argument("--no-gif", action="store_true"); ap.add_argument("--list", action="store_true", help="print the cases and exit")
+    ap.add_argument("--pose-noise", nargs=2, type=float, metavar=("XY_M", "YAW_DEG"),
+                    help="localisation-error mode: navigation sees the true pose plus a slowly varying error up to XY_M and YAW_DEG (nav.pose.NoisyPose)")
+    ap.add_argument("--noise-tau", type=float, default=1.0, help="correlation time of that error, s (default 1)")
+    ap.add_argument("--noise-seed", type=int, default=0)
+    ap.add_argument("--scene", help="scene MJCF (default model/scene_bhl_apartment.xml; e.g. model/scene_bhl_sensors_nav.xml for the sensor masses)")
+    ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
+    a = ap.parse_args()
+    global OUT, DOC, SCENE
+    if a.scene:                     # workers are spawned processes: they read it from the environment
+        import os
+        SCENE = Path(a.scene).resolve(); os.environ["NAV_EVAL_SCENE"] = str(SCENE)
+    if a.out:
+        OUT = Path(a.out).resolve(); DOC = OUT / "plots"
+    if a.only:                      # a partial run keeps the full run's results and pictures: it writes to work/nav_eval/only/
+        OUT = DOC = OUT / "only"
+    OUT.mkdir(parents=True, exist_ok=True); DOC.mkdir(parents=True, exist_ok=True)
+    t_all = time.perf_counter()
+    W = _world(); sn = W["sn"]
+    _, cm = sn.map.current()
+    cases = []
+    if not a.no_named:
+        cases += [dict(c, kind="named") for c in NAMED] + doorway_cases(sn, cm)
+    if not a.no_pairs:
+        cases += random_pairs(sn, cm, a.pairs, a.seed)
+    if a.only:
+        cases = [c for c in cases if c["name"] in a.only]
+    expectation(sn, cases)
+    if a.pose_noise:
+        import zlib
+        for c in cases:                     # seeded by the case's name, so --only replays the same noise as the full run
+            c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()))
+    if a.list:
+        for c in cases:
+            print(c["name"], c["kind"], np.round(c["start"][:2], 2), np.round(c["goal"][:2], 2), c["expected"], c.get("expected_reason", ""), c.get("skip", ""))
+        return
+    todo = [c for c in cases if c["expected"] != "skip"]
+    print(f"{len(todo)} runs on {a.workers} workers (robot r_full {sn.robot.footprint.r_full:.3f}, r_zone {sn.robot.footprint.r_zone:.3f})", flush=True)
+    results = []
+    with mp.get_context("spawn").Pool(max(1, min(a.workers, len(todo))), initializer=_init) as pool:
+        for r in pool.imap_unordered(_run, todo):
+            r["pass"], r["why"] = judge(r)
+            results.append(r)
+            print(f"{'PASS' if r['pass'] else 'FAIL'} {r['name']:28s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
+                  f"sim {r['sim_s']:6.1f}s walked {r['walked_m']:5.2f} A* {r['astar_m']:5.2f} counted {r['contacts_counted']:3d} "
+                  f"allowed {r['contacts_allowed']:3d} replans {r['replans']} err {r['final_err_m']} yaw {r['final_yaw_err_deg']} {r['why']}", flush=True)
+    results.sort(key=lambda r: (r["kind"] != "named", r["kind"] != "doorway", r["name"]))
+    for c in cases:
+        if c["expected"] == "skip":
+            results.append(dict(name=c["name"], kind=c["kind"], expected="skip", status="skipped", reason=c["skip"], **{"pass": False, "why": c["skip"]}))
+    write_outputs(results, a, time.perf_counter() - t_all)
+    fails = [r for r in results if not r["pass"] and r.get("_trace")]
+    if not a.only:                                             # a full run replaces the failure pictures of the last one
+        for f in list(DOC.glob("*.png")) + list(DOC.glob("*.gif")):
+            f.unlink()
+    for r in fails:
+        plot_run(r, DOC / f"{r['name']}.png")
+    if fails and not a.no_gif:
+        for r in fails:
+            c = next(c for c in cases if c["name"] == r["name"])
+            rr = run_case(c, record=True)
+            rr["_rec"].save(DOC / f"{r['name']}.gif")
+    print(f"done in {time.perf_counter() - t_all:.0f} s; see {OUT / 'summary.md'}")
+
+
+def write_outputs(results, a, wall):
+    cols = ["name", "kind", "expected", "status", "reason", "pass", "why", "plan_ms", "report_wall_s", "sim_s", "astar_m", "plan_m", "walked_m", "moved_m",
+            "goal_snap_m", "final_err_m", "final_yaw_err_deg", "path_clear_min_m", "walk_clear_min_m", "end_phase", "fell", "contacts_counted", "contacts_allowed", "replans", "restarts", "start", "goal", "doors"]
+    with open(OUT / "results.csv", "w", newline="") as fh:
+        wr = csv.DictWriter(fh, cols, extrasaction="ignore"); wr.writeheader()
+        for r in results:
+            wr.writerow({k: r.get(k) for k in cols})
+    json.dump([{k: v for k, v in r.items() if not k.startswith("_")} for r in results], open(OUT / "results.json", "w"), indent=1, default=str)
+    ran = [r for r in results if r["expected"] in ("reachable", "unreachable")]
+    reach = [r for r in ran if r["expected"] == "reachable"]; unreach = [r for r in ran if r["expected"] == "unreachable"]
+    pairs = [r for r in reach if r["kind"] == "pair"]
+    def rate(rs):
+        return f"{sum(r['pass'] for r in rs)}/{len(rs)}" + (f" ({100 * sum(r['pass'] for r in rs) / len(rs):.0f}%)" if rs else "")
+    arrived = [r for r in reach if r["status"] == "arrived"]
+    ratio = [r["walked_m"] / r["astar_m"] for r in arrived if r["astar_m"] and r["astar_m"] > 0.3]
+    S = dict(
+        runs=len(ran), wall_s=round(wall), seed=a.seed, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
+        pairs_reachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "reachable"]),
+        pairs_unreachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "unreachable"]),
+        success_pairs_reachable=rate(pairs), success_all_reachable=rate(reach), unreachable_reported=rate(unreach),
+        unreachable_report_wall_s_max=max([r["report_wall_s"] for r in unreach], default=None),
+        arrived=len(arrived), falls=sum(r["fell"] for r in ran),
+        runs_with_counted_contact=sum(1 for r in ran if r["contacts_counted"]), counted_contact_ticks=sum(r["contacts_counted"] for r in ran),
+        runs_with_allowed_contact=sum(1 for r in ran if r["contacts_allowed"]), allowed_contact_ticks=sum(r["contacts_allowed"] for r in ran),
+        walked_over_astar_median=round(float(np.median(ratio)), 3) if ratio else None,
+        walked_over_astar_p90=round(float(np.percentile(ratio, 90)), 3) if ratio else None,
+        sim_s_per_m_median=round(float(np.median([r["sim_s"] / r["walked_m"] for r in arrived if r["walked_m"] > 0.3])), 2) if arrived else None,
+        final_err_m_max=max([r["final_err_m"] for r in arrived], default=None),
+        final_yaw_err_deg_max=max([r["final_yaw_err_deg"] or 0 for r in arrived], default=None),
+        replans_total=sum(r["replans"] for r in ran), restarts_total=sum(r.get("restarts", 0) for r in ran),
+    )
+    agg_c, agg_a = {}, {}
+    for r in ran:
+        for k, v in r["counted_by"].items():
+            agg_c[k] = agg_c.get(k, 0) + v
+        for k, v in r["allowed_by"].items():
+            agg_a[k] = agg_a.get(k, 0) + v
+    S["counted_by"] = dict(sorted(agg_c.items(), key=lambda kv: -kv[1])); S["allowed_by"] = dict(sorted(agg_a.items(), key=lambda kv: -kv[1]))
+    json.dump(S, open(OUT / "summary.json", "w"), indent=1)
+    L = ["# nav_eval summary", "", "```", json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1), "```", "",
+         "| case | kind | expected | status | pass | why | sim s | walked / A* m | counted / allowed contact ticks | final err m / deg |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        if r["expected"] == "skip":
+            L.append(f"| {r['name']} | {r['kind']} | skip | - | - | {r['why']} | | | | |"); continue
+        L.append(f"| {r['name']} | {r['kind']} | {r['expected']} | {r['status']} {r['reason']} | {'yes' if r['pass'] else '**no**'} | {r['why']} | {r['sim_s']} | "
+                 f"{r['walked_m']} / {r['astar_m']} | {r['contacts_counted']} / {r['contacts_allowed']} | {r['final_err_m']} / {r['final_yaw_err_deg']} |")
+    L += ["", "Counted contacts by body pair (ticks):", ""] + [f"- {k}: {v}" for k, v in S["counted_by"].items()]
+    L += ["", "Allowed contacts by body pair (ticks):", ""] + [f"- {k}: {v}" for k, v in S["allowed_by"].items()]
+    (OUT / "summary.md").write_text("\n".join(L), encoding="utf-8")
+    print(json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1))
+
+
+if __name__ == "__main__":
+    main()
