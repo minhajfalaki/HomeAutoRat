@@ -1,0 +1,38 @@
+{
+ "scene": "model\\apartment_cam.xml",
+ "scene_sha256_16": "ac8b7637d8f21878",
+ "manifest": "model\\articulations.yaml",
+ "manifest_sha256_16": "ad722a3d57633cdb",
+ "spacing_m": 0.02,
+ "points": 3147390,
+ "surface_area_m2": 1674.7,
+ "meshes_kept": 120,
+ "left_out": {
+  "part_body_geoms": 172,
+  "transparent": [
+   "v_Apartment_67__0",
+   "v_Apartment_68__0",
+   "v_Apartment_96__0"
+  ],
+  "parts_without_body_kept_closed": [
+   "hall_door_01",
+   "living_flap_01",
+   "living_flap_02",
+   "living_flap_03",
+   "master_bedroom_door_01"
+  ]
+ },
+ "other_body_geoms": [],
+ "bounds": [
+  [
+   0.0,
+   -0.0,
+   -0.183
+  ],
+  [
+   9.79,
+   11.047,
+   3.123
+  ]
+ ]
+}

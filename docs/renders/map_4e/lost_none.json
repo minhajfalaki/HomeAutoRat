@@ -1,0 +1,25 @@
+{
+ "case": "none",
+ "seed": 21,
+ "route": [
+  "living",
+  "hall",
+  "kids_room"
+ ],
+ "teleport": null,
+ "lost": null,
+ "fell": false,
+ "status_end": "ok",
+ "sim_s": 33.44,
+ "wall_s": 263.1,
+ "detect_delay_s": null,
+ "speed_after_stop_mps": null,
+ "speed_at_lost_mps": null,
+ "matches_before": {
+  "n": 64,
+  "applied": 63
+ },
+ "matches_after": [],
+ "max_err_before_m": 0.022,
+ "max_heading_err_before_deg": 0.43
+}

@@ -481,3 +481,128 @@ time): `docs/renders/fusion_4d/{slow_loop,fast_loop,spin,doorways,plain_walls}.p
 Checklist: the filter's NEES within its 95% bounds on the recorded walks: **met for the navigation pose (x, y, heading)
 in both configurations and for the full pose with IMU + legs; not met for the full pose with VO (height overconfident,
 until 4e).**
+
+## 4e: map correction (gate approved by the owner 2026-12-26; decisions 96-106)
+
+- **What was built** (`perception/mapmatch.py` and `perception/estimate.py`, house-agnostic, no truth:
+  `tests/test_perception_no_truth.py` passes):
+  - **Reference map** (`tools/build_reference_map.py`): 3.15 M points with normals, one per 2 cm, sampled on the static
+    visual meshes of the camera's scene (walls, floor, ceiling, fixed furniture). Every manifest part (doors, cupboard
+    doors, drawers, sliders) and the 3 glass materials are left out. Plot: `docs/renders/map_4e/reference_map.png`.
+  - **Live cloud:** stereo depth of the projector-on frames, 0.3-3 m, 2.5 cm voxels, outlier removal: about 14,000 points,
+    30 ms.
+  - **Align:** Open3D point-to-plane ICP, seeded by the filter's pose at the frame's stamp, 20 -> 10 -> 5 cm, Tukey kernel,
+    2 Hz, one match at a time.
+  - **Accept:** fitness, RMSE, a plausible correction (under 0.3 m and 10 deg), and a "structure fitness" on the points not
+    on the floor (the floor matches anywhere; decision 99).
+  - **Weak directions:** from the alignment's information matrix. Along a weak direction the correction is dropped and the
+    sigma set to 1 m, so the filter keeps its own estimate there.
+  - **Lost:** 5 failed matches in a row and no fix for 3 s -> `status()` = 'lost'. A fix far outside what the filter
+    expects counts as a failure.
+  - **Height prior off with a matcher:** the floor in each match gives height.
+- **Open3D** 0.20.0 installs from PyPI on Python 3.11 here (added with uv, lock only gained packages); no WSL2 needed.
+- **4d's untested `pose_fix` input** is now tested (`tests/test_ekf_pose_fix.py`: gain, late fix, too late, gate, inflated
+  axis); it needed no change.
+- **How it was tuned:** on the 5 recorded walks only. `tools/mapmatch_cache.py` stores the live clouds once and
+  `tools/mapmatch_eval.py` replays the filter with the matcher. Match times are fixed at 0.8 s (seeded) and 10 s (start-up
+  search), pessimistic, so results do not depend on the PC's load (decision 104).
+
+### Error over each walk, beside 4d
+
+Full tables (match outcomes, NEES, weak directions): `docs/renders/map_4e/drift_table.md`.
+
+| walk | IMU + legs + VO (4d): max error, max heading error | **IMU + legs + VO + map (4e)**: max error, RMSE, max heading error | within 5 cm and 2 deg all walk |
+|---|---|---|---|
+| slow_loop, 44 m | 0.176 m, 1.74 deg | **0.026 m, 0.012 m, 0.52 deg** | yes |
+| fast_loop, 45 m | 0.154 m, 1.27 deg | **0.036 m, 0.015 m, 0.42 deg** | yes |
+| spin, 9.5 m | 0.045 m, 2.38 deg | **0.023 m, 0.012 m, 0.75 deg** | yes |
+| doorways, 40 m | 0.129 m, 1.44 deg | **0.019 m, 0.009 m, 0.46 deg** | yes |
+| plain_walls, 29 m | 0.059 m, 1.10 deg | **0.027 m, 0.010 m, 0.51 deg** | yes |
+
+- Matches applied: 118-216 per walk, 96-99% of those run. Rejected: 2-5 per walk for low fitness, 0-2 by the innovation
+  test. A single fix is 15-20 mm off (median; 95th percentile 30-71 mm) and 0.17-0.26 deg.
+- ICP takes 570-860 ms per match on this PC (median, with 5 evals in parallel; 230-400 ms alone).
+- **Without VO** (IMU + legs + map) the max error is 0.022-0.098 m: over 5 cm on slow_loop, fast_loop and doorways. VO is
+  still needed.
+
+NEES (`docs/renders/map_4e/nees.png`):
+
+| | expected | IMU + legs + VO + map |
+|---|---|---|
+| x, y, heading (what navigation uses) | 3 | **0.8-3.1**, 83-99% of samples inside the 95% bounds |
+| attitude | 3 | 1.0-3.2 |
+| position (x, y, height) | 3 | 3.6-9.4 |
+| full pose | 6 | 6.9-11.4 |
+
+- **Height is overconfident:** the base reads 1-2 cm low on average (worst 6.5 cm) against a claimed 9 mm. That alone
+  lifts the position and full-pose NEES. It is better than 4d's height (about 5 cm off), and outside the 5 cm / 2 deg
+  target, which is horizontal. Left open.
+
+Per-walk plots (true path against 4d and both 4e estimates; errors against time):
+`docs/renders/map_4e/{slow_loop,fast_loop,spin,doorways,plain_walls}.png`.
+
+### Corridors and doorways
+
+| matches accepted by ICP's checks | n | with a weak horizontal direction | sigma along it (median) | ICP's own error along it: median, max | sent to the filter along it: median, max |
+|---|---|---|---|---|---|
+| all walks | 888 | 26 (3%) | 0.94 m | 22 mm, 315 mm | 8 mm, 26 mm |
+| within 0.6 m of a doorway | 208 | 16 (8%) | 0.93 m | 20 mm, 315 mm | 6 mm, 18 mm |
+| elsewhere | 680 | 10 (1%) | 0.94 m | 23 mm, 69 mm | 13 mm, 26 mm |
+
+- Weak directions are about 5 times more common near doorways than elsewhere (8% against 1.5%). Where ICP alone would have moved the estimate up
+  to 315 mm along the weak direction, the filter got at most 26 mm: it keeps its own estimate there.
+- Two cases drawn with their covariance ellipses (`docs/renders/map_4e/weak_cases.png`): a corridor (slow_loop at 112.8 s,
+  sigma 0.94 m along, 92 mm across; ICP alone 69 mm off along it, 4 mm sent) and the doorway at door_04 (fast_loop at
+  182.1 s, sigma 0.95 m along, 94 mm across; ICP alone 315 mm off, 1 mm sent). Also `weak.png`.
+- `tests/test_mapmatch.py`: a synthetic corridor is weak along its length (sigma >= 0.9 m, the seed kept there, the offset
+  across recovered); a synthetic room is not weak and is recovered to under 1 cm.
+
+### Start-up
+
+8 starts per walk, offset by 0.3 m and 15 deg (the corners and axes of that box), given to the filter as 0.15 m and
+7.5 deg sigma; 30 s each. While the filter's sigma is above 0.10 m or 3 deg, a match searches wide (headings every 5 deg,
+then 0.25 m offsets). Table: `docs/renders/map_4e/startup.md`; plot: `startup.png`.
+
+| | result |
+|---|---|
+| converged (within 5 cm and 2 deg from then on) | **40 of 40**, median 11.3 s, max 20.5 s |
+| within 0.3 m (the owner's bar for this stage) | 40 of 40, all by 18.4 s |
+| reported 'lost' | 0 |
+
+- The first attempt converged in 27 of 40. The failures were at the right place but closing the last 0.2 m slowly, or
+  stuck 9-13 cm off. Two general changes fixed them, with no per-room or per-view rule (decisions 102, 103):
+  - a fix's weight now follows how sure the filter already is (the extra caution for correlated fixes applies once the
+    filter is as sure as one fix);
+  - a start-up fix carried forward over its 4-10 s search now gets the odometry drift 4d measured, plus the position
+    error its own heading error causes over the distance walked.
+- **Open:** the start-up search is still somewhat overconfident (heading errors 0.5-5.4 deg against a claimed 0.9-1.4 deg).
+  It no longer causes failures, and I have not tuned it further, to avoid fitting these 5 walks.
+
+### Lost detection (live, `tools/lost_test.py`)
+
+A live walk living -> hall -> kids_room on the estimate (VO + map), teleported at 20 s. On 'lost' the walk is cancelled
+and the robot told to stand.
+
+| case | teleport | reported | delay | speed at 'lost' -> 2 s later | fell |
+|---|---|---|---|---|---|
+| far | 5.33 m, +90 deg | 'lost' | 2.96 s | 0.288 -> 0.008 m/s | no |
+| near | 0.6 m sideways, +30 deg | 'lost' | 2.96 s | 0.078 -> 0.005 m/s | no |
+| none (control) | - | stays 'ok', max error 0.022 m, 0.43 deg | - | - | no |
+
+Plots: `docs/renders/map_4e/lost_{far,near,none}.png`; all three in `lost_test.json`. The 2.96 s is mostly the 3 s
+minimum with no fix (`lost_after_s`, tuning).
+
+### Not done, and for the owner
+
+- **Stretch goal (global relocalisation from an unknown start, FPFH + RANSAC) not done.**
+- **The map PLY is not committed** (76 MB, generated and deterministic, gitignored as `map/*.ply` like `assets/mjvis/`);
+  its summary `map/reference_cloud.json` with the scene and manifest hashes is. Rebuild with
+  `tools/build_reference_map.py` (about 1 min). The owner chose to keep it gitignored (decision 106).
+- Height overconfidence and the start-up search's overconfidence, above.
+
+Checklist:
+- [x] With map correction, the error stays within 5 cm and 2 deg for the whole of every recorded walk (table above).
+- [x] Corridors and doorways inflate the covariance instead of giving bad corrections (weak-direction table, `weak_cases.png`).
+- [x] A teleported robot is detected as `lost` and stops (lost test).
+- [x] No room names or coordinates from this flat in `sensors/`, `perception/` or `nav/` (`tests/test_perception_no_truth.py`).
+- The filter's NEES within its 95% bounds: met for x, y, heading; not met for height (open, above).

@@ -8,6 +8,7 @@ dependencies = [
     "mujoco>=3.2",
     "numpy",
     "onnxruntime",
+    "open3d>=0.20.0",
     "opencv-python-headless>=5.1.0.95",
     "pyyaml",
     "websockets>=12",

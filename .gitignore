@@ -15,3 +15,6 @@ MUJOCO_LOG.TXT
 assets/mjvis/
 # sensor logs (MCAP), SPEC_PERCEPTION 4b
 logs/
+# reference map for 4e map matching (~76 MB), generated from model/apartment_cam.xml + model/articulations.yaml by
+# tools/build_reference_map.py (deterministic: fixed seed); its summary map/reference_cloud.json is tracked
+map/*.ply
