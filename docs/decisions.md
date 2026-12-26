@@ -756,3 +756,145 @@
         rejections, no late measurement dropped. VO delay into the filter 42-49 ms median.
 95. **4d gate approved** (2026-12-25, owner): the fusion filter as in decisions 88-94, including the doubled leg
     covariance.
+
+## 2026-12-25: Phase 4e, map correction (SPEC_PERCEPTION.md; branch phase-4-perception)
+
+96. **Reference map** (2026-12-25; `tools/build_reference_map.py`, output `map/reference_cloud.ply` + `.json`):
+    - **From the camera's scene, not the collision boxes:** points are sampled on the visual meshes of `model/apartment_cam.xml`
+      (group 1), the surfaces the camera renders. The collision geometry (group 3) is a 4 cm voxel approximation that the
+      camera never sees.
+    - **Kept:** every visual mesh on the world body (walls, floor, ceiling, fixed furniture): 120 meshes, 1,675 m^2.
+    - **Left out:** every body built from a manifest part (172 geoms: house doors, cupboard doors, drawers, the balcony
+      slider, and the two `kind: fixed` parts, main_door and balcony_slider_b, which are doors whose real state is
+      unknown as well); the 3 transparent materials (alpha 0.15-0.23, glass panes): stereo sees through glass, as the
+      real camera does.
+    - **Kept although in the manifest:** five parts have no pivot (hall_door_01, living_flap_01-03,
+      master_bedroom_door_01: three flaps and two small cupboard doors). The MJCF builder never cut them out, so they are
+      in the static mesh, closed, and the manifest gives no position to remove them by. The robust kernel handles them if
+      they are open.
+    - **Sampling:** area-weighted random points (4 per spacing^2, seed 0), thinned to one per 2 cm voxel, each with its
+      triangle's normal. 2 cm is within the spec's 1-2 cm (tuning). 3,147,390 points, 76 MB.
+    - **Not committed:** the PLY is generated, deterministic, and 76 MB, so it is gitignored (`map/*.ply`) like
+      `assets/mjvis/`; its summary `map/reference_cloud.json` (scene and manifest hashes, counts, what was left out) is
+      tracked. Rebuild: `tools/build_reference_map.py` (about 1 min).
+    - **Height cut when matching:** the matcher loads the map up to 2.2 m (`tools/mapmatch_eval.MAP_Z_MAX`). Within its
+      3 m the camera (0.80 m, pitched 20 deg down, 58 deg vertical FOV) sees nothing above 0.80 + 3 sin 9 deg = 1.27 m; the
+      rest is margin for the robot's sway and floor steps.
+97. **Open3D installs on Python 3.11 here** (2026-12-25, spec 4e step 3): open3d 0.20.0 from PyPI via uv (`uv add open3d`;
+    pyproject.toml and uv.lock updated; only additions in the lock, no existing package changed). Point-to-plane ICP with a
+    Tukey kernel runs natively on Windows, so WSL2 is not needed.
+98. **Map matching** (2026-12-25; `perception/mapmatch.py`, house-agnostic; every value in `MatchParams`, tuning unless the
+    spec gives it):
+    - **Live cloud:** stereo depth of the projector-on frames (full fill; the projector-off frames stay with VO, decision
+      83), 0.3-3 m (spec), every 2nd pixel, 2.5 cm voxels (spec 2-3 cm), statistical outlier removal (16 neighbours, 2 sigma):
+      13,000-16,000 points, 30 ms.
+    - **ICP:** Open3D point-to-plane, seeded with the filter's pose at the frame's stamp (a 5 s pose history in
+      `EstimatedPose`), correspondence distance 20 -> 10 -> 5 cm (spec), Tukey biweight at half the stage's distance, at 2 Hz
+      (spec 1-2 Hz), one match at a time. 230-400 ms per match on this machine (median); the result reaches the filter at the
+      frame's stamp, a late measurement inside the 1 s history.
+    - **How good one match is** (seeded with the true pose, the spin walk): xy error 19 mm median, heading 0.2 deg, with a
+      forward bias of about 1 cm. The stereo depth itself is unbiased to a few mm (median along-ray residual at the true
+      pose -7 to +1 mm in every 25 cm band from 0.25 to 3 m), so the bias comes from the 1.25-2 m band, where most points
+      are and depth reads 2-7 mm short. Neither the distance schedule, more iterations nor the kernel scale moved it.
+    - **Accept** (tuning): fitness >= 0.6 and inlier RMSE <= 3 cm (good matches: 18-23 mm, the depth noise; the first 2 cm
+      limit refused most of them), a plausible correction under 0.3 m and 10 deg (spec), and the structure fitness below.
+    - **Covariance:** Gauss-Newton information of the final alignment, normalised by the total weight, times the residual
+      variance. `n_eff` = 1: a match's error is one bias shared by its thousands of points, so it does not shrink with the
+      point count (fix NEES 1.7-2.6 against 6: a little cautious). `seq_inflate` = 10: consecutive fixes share that bias
+      while the view stays similar. With n_eff 4 the filter's navigation NEES was 16.9-24.6 against 3, and with n_eff 1
+      and no inflation 8.3-8.6. With the factor 10 it is 1.0-3.4, and the max error also fell (doorways 4.6 -> 1.9 cm). 1 Hz
+      instead of 2 Hz was no better (2.3-4.5). Since decision 102 the factor is scaled by how sure the filter already is.
+    - **Weak directions** (spec step 4): eigen-decomposition of the normalised information, rotation scaled by 1 m. An
+      eigenvalue below 0.01 is weak (tuning: at 0.03 the open living room was flagged). Corrected 2026-12-26 from the 5
+      walks (the 0.002-0.007 first written here was not measured): the 26 matches flagged weak have a smallest eigenvalue
+      of 0.0036-0.0100 (median 0.0078); among the other accepted matches the smallest eigenvalue has a 1st percentile of
+      0.011 and a median of 0.028, so the line sits at the edge of the weak ones, not in a gap. Along a weak direction the correction is dropped and the covariance set to 1 m sigma, so the filter
+      keeps its own estimate there ("solution remapping", Zhang, Kaess & Singh, ICRA 2016). `tests/test_mapmatch.py`:
+      synthetic corridor (weak along it, sigma >= 0.9 m, the seed's value kept, the offset across it recovered) and room
+      (nothing weak, recovered to < 1 cm).
+    - **Height prior off with a matcher:** the floor in each match gives height, roll and pitch, so `EstimatedPose` drops
+      decision 90's height prior when it has a matcher (it stays for runs without one).
+99. **Structure fitness** (2026-12-25; `MatchParams.struct_min` 0.35, tuning): the camera looks 20 deg down, so the floor is
+    a large share of every cloud and matches at any x, y. In the synthetic room a seed 0.5 m off stopped 0.45 m off at
+    fitness 0.61 and was accepted. So the fitness is also measured on the points not matched to a horizontal surface: 0.21
+    in that case, 1.0 when right. On the walks, matches seeded from the true pose have a median of 0.69 and a 1st percentile
+    of 0.28-0.46 (far points with depth noise beyond 5 cm), so the limit is 0.35.
+100. **Innovation test and lost detection** (2026-12-25; `EstimatedPose.map_apply`, spec step 6):
+     - **Found by the first teleport test:** after the robot was moved 5.3 m, ICP still found locally good alignments
+       near the old estimate (fitness 0.6-0.87, corrections 0.1-0.2 m) for 10 s, and the filter took them. The cause is
+       `seq_inflate`: it makes each fix's covariance about 14 cm, so the filter's chi-square gate could not see a 20 cm
+       jump. Detection took 9.9 s.
+     - **Fix:** each fix is first tested against the filter's pose at its stamp with the filter's covariance plus the fix's
+       own single-fix covariance (`cov_single`, without `seq_inflate`, which exists for fusing correlated fixes, not for
+       judging one), chi-square 6 dof at 99.9% (as the filter's gate). Failing it counts as a large innovation. On the 5
+       walks it refuses 0-2 fixes per walk.
+     - **Lost:** 5 failed matches in a row (low fitness or structure fitness, high RMSE, implausible correction, or the
+       innovation test), with no fix applied for 3 s (both tuning) -> `status()` = 'lost', kept until `reset_status()`.
+       A view with too few points or no map near it counts neither way.
+101. **Start-up** (2026-12-25; spec step 5): the filter starts from the given pose with the uncertainty given to it (the test:
+     0.15 m, 7.5 deg: the 0.3 m, 15 deg bound is 2 sigma). While its sigma is above 0.10 m or 3 deg, a match runs a wide
+     search, and the plausibility limit becomes 3 sigma when that is larger than 0.3 m / 10 deg.
+     - **Wide search:** heading seeds every 5 deg across +-3 sigma (at most +-30), then position offsets of 0.25 m in x and y
+       around the best two, each refined down to 5 cm on clouds thinned 4 times. The best two by structure fitness are
+       refined at full resolution, and the better one wins. Choosing by fitness at 20 cm picked a heading 8-10 deg off (the
+       floor dominates). Heading seeds alone left one view of the balcony 0.26 m and 3 deg off, a minimum that later
+       matches kept confirming. 4-5 s per wide match.
+     - **Applied with its single-fix covariance:** with the inflated covariance, the first 15 deg correction landed only
+       partly, and the next seeded matches stalled 0.3 m off. (Replaced on 2026-12-26 by decision 102's general rule.)
+     - **Late fixes carried forward:** a fix older than the filter's 1 s history (a wide match) is applied as the rigid
+       world correction it is, T' = (T_meas T_seed^-1) T_now, stamped now, its covariance grown by odometry drift over the
+       gap. (The first drift model, 0.02 m/s and 0.1 deg/s, tuning, was replaced on 2026-12-26: decision 103.)
+     - **One match at a time** in the eval, as on the robot: before this, several wide searches were in flight with stale
+       seeds.
+
+## 2026-12-26: Phase 4e, start-up made reliable (after the owner's review of the start-up failures)
+
+The start-up test (8 starts per walk, offset by 0.3 m and 15 deg) converged in 27 of 40 starts. The owner asked for a fix
+in general terms rather than special cases ("when a new situation arises we have to create another if else loop"), and said
+that for this stage they would accept being within +-0.3 m (2026-12-26). The report gives both bars.
+
+102. **A fix's weight follows how sure the filter already is** (2026-12-26; `EstimatedPose.fix_cov`; replaces decision 101's
+     rule that only wide matches go in with their single-fix covariance):
+     - **Found:** 9 of the 13 failed starts were at the right place but closed the last 0.2 m slowly (20 s or more): every
+       fix after the wide one went in with `seq_inflate` 10, so each moved the filter only part of the way.
+     - **The rule:** `seq_inflate` (k) is there because consecutive fixes share one bias, so k of them know about as much as
+       one. That only matters once the filter's estimate comes from such fixes, i.e. once it is about as sure as one fix.
+       lam = the smallest ratio of single-fix variance to filter variance over the 6 pose directions (generalised
+       eigenvalue); the inflation is 1 + (k - 1) min(1, lam). Full once the filter is as sure as a fix in every direction,
+       near 1 while it is much less sure in some direction. One rule for every fix, wide or seeded, with no new parameter.
+     - **Normal walking unchanged:** on plain_walls the inflation was below 10 for 42 of 212 fixes, never below 2.95; max
+       error 0.023 m before and after, x/y/heading NEES 1.42 -> 1.41. `tests/test_mapmatch.py` tests the rule.
+103. **Carry-forward covariance from the measured drift and the fix's own heading error** (2026-12-26; `EstimatedPose._carry`):
+     - **Found:** a wide match takes 4-10 s, and its fix is carried forward over that gap. The first drift model (0.02 m/s,
+       tuning) made a 6 s carry add 0.12 m, so a fix good to 2 cm was taken as +-0.16-0.22 m and averaged with the old
+       guess. After decision 102 alone the start-up test gave 31 of 40, but 6 starts reported a false 'lost'.
+     - **Drift from 4d's measurements, not a guess:** position 1% of the distance walked during the carry
+       (`carry_drift_frac`; 4d's fused RPE over 1 m is 0.5-0.8%, rounded up), heading 1 deg/min (`carry_drift_dpm`; 4d's
+       fused heading drift is 0.16-0.88 deg/min, rounded up). The distance is the filter's path length, kept in the pose
+       history, which now spans 15 s (a wide match takes up to about 10 s).
+     - **The lever term:** carrying the correction turns the walked displacement d with the fix's rotation error, so the
+       fix's covariance is propagated through dp' = dp - [d]x R_m dth (and the attitude through R'^T R_m). Without it, a
+       1-2 deg heading error carried over about 3 m (5-10 cm) was left out: the filter took wide fixes 4-15 cm off as good
+       to 2-3 cm, then refused correct fixes (0.1-1 cm off) in the innovation test, and in one start that led to 'lost'.
+     - **Result:** 40 of 40 starts converge to 5 cm and 2 deg (median 11.3 s, max 20.5 s), none lost; all 40 are within
+       0.3 m by 18.4 s. Open: the wide fix is still overconfident (heading errors 0.5-5.4 deg against a claimed 0.9-1.4 deg,
+       NIS 12-14 against 6), but it no longer causes failures; not tuned further, to avoid fitting these 5 walks.
+104. **The eval uses fixed match times, not measured wall time** (2026-12-26; `tools/mapmatch_eval.LATENCY`):
+     - **Found:** with the measured ICP time, results depended on the PC's load: the same start settled to 1 cm in one run
+       and stopped 13 cm off in another, and the start-up count moved between 27 and 32 of 40 from run to run.
+     - **Now:** a seeded match takes 0.8 s of replay time (the 95th percentile of 112 measured, median 0.41 s) and a wide
+       match 10 s (3.7-9.9 s measured), both pessimistic. Two identical runs give identical results, so the evals run 5 in
+       parallel. `--measured-latency` restores the old timing. The robot will have its own latencies; the measured ICP times
+       are still reported. The live lost test needs no change: the simulation waits for each match.
+105. **4e results and what is left open** (2026-12-26; evidence in docs/report.md, 4e):
+     - With VO and the map, all 5 walks stay within 5 cm and 2 deg for the whole walk: max error 0.019-0.036 m, max heading
+       error 0.42-0.75 deg (4d: 0.045-0.176 m, 1.1-2.4 deg). x/y/heading NEES 0.8-3.1 (expected 3).
+     - **Height overconfident:** the base reads 1-2 cm low on average (worst 6.5 cm) against a claimed 9 mm, so the full-
+       pose NEES is 6.9-11.4 (expected 6) and the position NEES 3.6-9.4 (expected 3), from height alone (attitude 1.0-3.2).
+       Better than 4d's height (about 5 cm off), and outside the 5 cm / 2 deg target, which is horizontal. Left open.
+     - **Without VO** (legs + IMU + map), the max error is 0.022-0.098 m: over 5 cm on 3 walks. VO stays needed.
+     - **Lost test:** teleported 5.3 m or 0.6 m / 30 deg, 'lost' after 2.96 s, and the robot stops (0.29 -> 0.008 m/s);
+       without a teleport it stays 'ok'. The 3 s is mostly the `lost_after_s` minimum.
+     - **Stretch goal (global relocalisation) not done.**
+106. **4e gate approved by the owner** (2026-12-26). The map PLY stays gitignored (`map/*.ply`, rebuilt by
+     `tools/build_reference_map.py`); `map/reference_cloud.json` is tracked.

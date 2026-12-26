@@ -18,10 +18,22 @@ It runs the 4c sources and feeds the filter (perception/ekf.py):
                                      Zero-velocity update instead when both feet are planted and every joint's encoder speed
                                      has stayed under `still_rads` for `still_s`; at most every `zupt_every_s`, with the mean
                                      raw gyro since the last one (zero turn rate).
-  (every `height_every_s`)          the height prior: the base near its start height, `height_sigma` (single-level home)
+  (every `height_every_s`)          the height prior: the base near its start height, `height_sigma` (single-level home).
+                                     Only without a map matcher: the floor in the map match gives height (4e).
   camera_imu/gyro, d435i             perception.vo (emitter-off frames) -> filter.vo. Its stamps are on the camera clock:
                                      `cam_clock_offset_s` (calibration, 0 unless known) is taken off.
-A VOResult computed elsewhere (tools/fusion_eval.py replays cached ones) goes in through `vo_result`.
+  d435i (projector-on frames)       map matching (perception/mapmatch.py, 4e), at most every `map_every_s`: the live cloud,
+                                     ICP seeded with the filter's pose at the frame's stamp (from a 2 s pose history), and an
+                                     accepted match -> filter.pose_fix at the frame's stamp (a late measurement, 1 s history).
+A map fix older than the filter's 1 s history (a start-up match can take a few seconds) is carried forward to now (`_carry`).
+A VOResult computed elsewhere (tools/fusion_eval.py replays cached ones) goes in through `vo_result`; a camera-frame cloud built
+elsewhere (tools/mapmatch_eval.py) through `map_cloud` (match) and `map_apply` (into the filter), so the eval can deliver the
+result as late as its compute time makes it.
+
+Status (`status()`): 'ok', or 'lost' once map matching has failed `lost_min_fail` times in a row (low fitness, high RMSE, an
+implausible correction, or the filter's chi-square gate rejecting the fix: a large innovation) and no match has been accepted for
+`lost_after_s`. 'lost' is kept until `reset`: a lost robot stops (spec 4e step 6). A view with too few points or no map
+around it is no evidence either way and does not count.
 
 `offset` is the navigation centre in the base frame (xy), as nav/pose.py's GroundTruthPose takes it.
 No truth is read here: tests/test_perception_no_truth.py checks the package.
@@ -30,11 +42,12 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from collections import deque
 
 import numpy as np
 
-from perception.ekf import EKFParams, ErrorStateEKF, IP, ITH, N_FULL
-from perception.geometry import skew, yaw_of
+from perception.ekf import EKFParams, ErrorStateEKF, IP, ITH, N_FULL, chi2_ppf
+from perception.geometry import log_so3, skew, yaw_of
 from perception.legs import LegOdometry, LegParams
 from perception.robot import RobotModel
 
@@ -58,11 +71,25 @@ class EstParams:
     cam_clock_offset_s: float = 0.0    # camera clock minus IMU clock, if calibrated
     height_sigma: float = 0.05         # m, the height prior (0 = off): the base stays near its start height (tuning)
     height_every_s: float = 1.0        # (tuning)
+    use_map: bool = True               # map matching, when a matcher is given
+    map_every_s: float = 0.5           # 2 Hz (spec: 1-2 Hz)
+    map_modes: tuple = ("active", "")  # emitter states whose frames are matched: projector-on (full depth; '' = old logs).
+                                       # A camera in passive mode: ("passive",)
+    lost_min_fail: int = 5             # consecutive failed matches ... (tuning)
+    lost_after_s: float = 3.0          # ... with no accepted match for this long -> lost (tuning)
+    hist_every_s: float = 0.005        # pose history step, for seeding ICP at a frame's stamp
+    innov_gate_p: float = 0.999        # innovation test of each map fix, chi-square 6 dof (as the filter's gate, decision 90)
+    carry_margin_s: float = 0.1        # a fix older than the filter's history minus this is carried forward (decisions 101, 103)
+    carry_drift_frac: float = 0.01     # odometry error per metre walked while a fix is carried forward: 4d's fused RPE over
+                                       # 1 m is 0.5-0.8% (docs/report.md, 4d), rounded up
+    carry_drift_dpm: float = 1.0       # heading drift, deg/min: 4d's fused heading drift is 0.16-0.88 deg/min, rounded up
+    hist_s: float = 15.0               # pose history kept: a start-up (wide) match takes up to about 10 s here
 
 
 class EstimatedPose:
     def __init__(self, robot: RobotModel, p0, yaw0: float, K=None, offset=(0.0, 0.0), ekf: EKFParams | None = None,
-                 legs: LegParams | None = None, params: EstParams | None = None, vo_params=None, cfg=None, R0=None):
+                 legs: LegParams | None = None, params: EstParams | None = None, vo_params=None, cfg=None, R0=None,
+                 matcher=None):
         self.robot = robot; self.k = params or EstParams()
         if ekf is None:
             if cfg is None:
@@ -72,6 +99,8 @@ class EstimatedPose:
         self.f = ErrorStateEKF(robot.imu, ekf, robot.cam)
         self.lo = LegOdometry(robot, legs or LEGS_4D)
         self.vo = None
+        self.K = K
+        self.mm = matcher if self.k.use_map else None
         if K is not None and self.k.use_vo:
             from perception.vo import VisualOdometry
             self.vo = VisualOdometry(robot, K, vo_params)
@@ -81,8 +110,12 @@ class EstimatedPose:
         self._gyro: dict[float, np.ndarray] = {}; self._acc: dict[float, np.ndarray] = {}
         self._acc0: list = []
         self._wsum = np.zeros(3); self._wn = 0
-        self._t_moving = -1e9; self._t_zupt = -1e9; self._t_leg = -1e9; self._t_height = -1e9
+        self._t_moving = -1e9; self._t_zupt = -1e9; self._t_leg = -1e9; self._t_height = -1e9; self._t_map = -1e9
         self.n_zupt = 0
+        self._hist: deque = deque()                       # (t, p, R, path length so far) of the filter, every hist_every_s
+        self._odo = 0.0                                   # the filter's horizontal path length (m), for the carry-forward
+        self.matches: list = []                           # every MatchResult, with .applied (filter accepted it)
+        self._status = "ok"; self.lost_t = None; self._fails = 0; self._t_ok = None; self._t0 = None
 
     # ---- inputs ---------------------------------------------------------------------------------------------------------
     def feed(self, s) -> None:
@@ -103,6 +136,13 @@ class EstimatedPose:
                 r = self.vo.frame(s)
                 if r is not None:
                     self.vo_result(r)
+            fr = s.data
+            if self.mm is not None and fr.depth is not None and fr.mode in self.k.map_modes \
+                    and s.stamp - self._t_map >= self.k.map_every_s - 1e-6 and self.K is not None:
+                self._t_map = s.stamp
+                r = self.map_cloud(s.stamp, self.mm.live_cloud(fr.depth, self.K))
+                if r is not None:
+                    self.map_apply(r)
 
     def _imu(self, stamp, gyro=None, acc=None) -> None:
         if gyro is not None:
@@ -116,14 +156,20 @@ class EstimatedPose:
             w, a = self._gyro.pop(stamp), self._acc.pop(stamp)
             if not self.f.started:
                 if self.R0 is not None:
-                    self.f.start(stamp, self.p0, self.yaw0, R0=self.R0)
+                    self.f.start(stamp, self.p0, self.yaw0, R0=self.R0); self._t0 = stamp
                     return
                 self._acc0.append(a)
                 if len(self._acc0) >= self.k.align_n:
-                    self.f.start(stamp, self.p0, self.yaw0, np.mean(self._acc0, 0))
+                    self.f.start(stamp, self.p0, self.yaw0, np.mean(self._acc0, 0)); self._t0 = stamp
             else:
                 self.f.imu(stamp, w, a)
-                if self.k.height_sigma > 0 and stamp - self._t_height >= self.k.height_every_s:
+                if not self._hist or stamp - self._hist[-1][0] >= self.k.hist_every_s:
+                    if self._hist:
+                        self._odo += float(np.hypot(*(self.f.p[:2] - self._hist[-1][1][:2])))
+                    self._hist.append((stamp, self.f.p.copy(), self.f.R.copy(), self._odo))
+                    while self._hist and self._hist[0][0] < stamp - self.k.hist_s:
+                        self._hist.popleft()
+                if self.mm is None and self.k.height_sigma > 0 and stamp - self._t_height >= self.k.height_every_s:
                     self.f.height(stamp, self.p0[2], self.k.height_sigma); self._t_height = stamp
         if len(self._gyro) > 50 or len(self._acc) > 50:          # an unpaired sample (dropped partner): forget the old
             for d in (self._gyro, self._acc):
@@ -158,6 +204,130 @@ class EstimatedPose:
         if self.f.started and self.k.use_vo:
             o = self.k.cam_clock_offset_s
             self.f.vo(r.t - o, r.t_prev - o, r.R, r.p, r.cov, r.ok, r.reason)
+
+    # ---- map matching (4e) -------------------------------------------------------------------------------------------
+    def _hist_i(self, t):
+        ts = [h[0] for h in self._hist]
+        import bisect
+        i = min(max(bisect.bisect_left(ts, t), 0), len(ts) - 1)
+        if i > 0 and abs(ts[i - 1] - t) < abs(ts[i] - t):
+            i -= 1
+        return i
+
+    def pose_at(self, t):
+        """The filter's base pose (p, R) at time t, from the history (the nearest entry; now if t is newer)."""
+        if not self._hist or t >= self._hist[-1][0]:
+            return self.f.p.copy(), self.f.R.copy()
+        h = self._hist[self._hist_i(t)]
+        return h[1].copy(), h[2].copy()
+
+    def walked_since(self, t) -> float:
+        """Horizontal distance (m) the filter's base has moved along its path since time t."""
+        if not self._hist or t >= self._hist[-1][0]:
+            return 0.0
+        return self._odo - self._hist[self._hist_i(t)][3]
+
+    def sigmas(self) -> tuple[float, float]:
+        """(horizontal position sigma: the larger axis of the x, y ellipse, m; heading sigma, rad) of the base, now."""
+        P = self.f.P
+        sxy = math.sqrt(max(np.linalg.eigvalsh(P[0:2, 0:2]).max(), 0.0))
+        z = self.f.R[2]                                    # heading error ~ (R dth)_z
+        return sxy, math.sqrt(max(float(z @ P[6:9, 6:9] @ z), 0.0))
+
+    def map_cloud(self, stamp, q_cam):
+        """Match a camera-frame cloud of the frame at `stamp`: a MatchResult (not yet applied), or None before start."""
+        if self.mm is None or not self.f.started:
+            return None
+        p, R = self.pose_at(stamp)
+        sxy, syaw = self.sigmas()
+        return self.mm.match(stamp, q_cam, p, R, sxy, syaw)
+
+    def innovation(self, r) -> float:
+        """NIS (6 dof) of a match against the filter's pose at the frame's stamp, with the filter's covariance plus the fix's
+        own single-fix covariance (cov_single: without seq_inflate, which is there for fusing correlated fixes, not for
+        judging one)."""
+        p, R = self.pose_at(r.t)
+        y = np.concatenate([r.p - p, log_so3(R.T @ r.R)])
+        P = self.f.P[np.ix_([0, 1, 2, 6, 7, 8], [0, 1, 2, 6, 7, 8])]
+        try:
+            return float(y @ np.linalg.solve(P + r.cov_single, y))
+        except np.linalg.LinAlgError:
+            return float("inf")
+
+    def fix_cov(self, r) -> np.ndarray:
+        """The covariance a fix goes into the filter with. `seq_inflate` (k) is there because consecutive fixes share one
+        bias, so k of them together know about as much as one. That only matters once the filter's estimate comes from such
+        fixes, i.e. once the filter is about as sure as one fix. While it is much less sure (after a start, or a long gap),
+        the fix is its best information and goes in near its own single-fix covariance.
+        The rule: lam = the smallest ratio of fix variance to filter variance over the 6 pose directions (the generalised
+        eigenvalue of cov_single against the filter's pose covariance), and the inflation is 1 + (k - 1) min(1, lam): full
+        once the filter is as sure as one fix in every direction, near 1 when it is far less sure in some direction."""
+        P = self.f.P[np.ix_([0, 1, 2, 6, 7, 8], [0, 1, 2, 6, 7, 8])]
+        k = self.mm.k.seq_inflate if self.mm is not None else 1.0
+        try:
+            lam = float(np.min(np.linalg.eigvals(np.linalg.solve(P, r.cov_single)).real))
+        except np.linalg.LinAlgError:
+            lam = 1.0
+        r.inflate = 1.0 + (k - 1.0) * min(1.0, max(lam, 0.0))
+        if k <= 1.0:
+            return r.cov_single
+        # cov and cov_single differ only by k on the strong directions (weak ones and the floors are the same in both)
+        return r.cov_single + (r.inflate - 1.0) / (k - 1.0) * (r.cov - r.cov_single)
+
+    def _carry(self, r) -> None:
+        """A fix older than the filter's history (a slow start-up match): its correction is a rigid motion of the world
+        frame, T_c = T_meas T_seed^-1, and the estimate's error changes little over a few seconds of odometry, so the same
+        correction is applied to the pose now: T' = T_c T_now, stamped now, its covariance grown by the odometry's drift
+        over the gap: a share of the distance walked in position, a rate in heading (4d's measured drift)."""
+        R_m = r.R
+        R_c = R_m @ r.seed_R.T; t_c = r.p - R_c @ r.seed_p
+        gap = self.f.t - r.t
+        dist = self.walked_since(r.t)
+        d = R_c @ (self.f.p - r.seed_p)                    # the carried displacement, in the corrected world frame
+        r.p = R_c @ self.f.p + t_c; r.R = R_c @ self.f.R; r.t = self.f.t; r.carried_s = gap
+        # the fix's own error carried along: p' = p_m + R_c (p_now - p_seed), R' = R_c R_now. A rotation error dphi_w (world
+        # axes) of the fix turns d with it: dp' = dp_m - [d]x dphi_w, and dphi_w = R_m dth (base axes, filter convention);
+        # the orientation error in R''s base axes is R'^T R_m dth. Without this lever term a 1-2 deg heading error carried
+        # over 3 m (5-10 cm) was left out, and the filter took start-up fixes 4-15 cm off as accurate to 2-3 cm.
+        J = np.zeros((6, 6)); J[:3, :3] = np.eye(3)
+        J[:3, 3:] = -skew(d) @ R_m; J[3:, 3:] = r.R.T @ R_m
+        sp = self.k.carry_drift_frac * dist; sa = math.radians(self.k.carry_drift_dpm * gap / 60.0)
+        add = np.diag([sp ** 2] * 3 + [sa ** 2] * 3)
+        r.cov = J @ r.cov @ J.T + add; r.cov_single = J @ r.cov_single @ J.T + add
+
+    def map_apply(self, r) -> bool:
+        """An accepted match -> the filter's pose_fix at the frame's stamp; then the lost check. True if the filter took it.
+        First the innovation test: a fix whose NIS against its own single-fix covariance exceeds the chi-square gate
+        (`innov_gate_p`) is not applied and counts as a large innovation (spec 4e step 6)."""
+        r.applied = False; r.filter_reason = ""; r.carried_s = 0.0
+        if r.ok and self.f.t - r.t > self.f.k.history_s - self.k.carry_margin_s:
+            self._carry(r)
+        if r.ok:
+            r.nis_single = self.innovation(r)
+            if not r.nis_single <= chi2_ppf(self.k.innov_gate_p, 6):
+                r.filter_reason = "innovation"
+        if r.ok and not r.filter_reason:
+            seq = self.f._seq
+            self.f.pose_fix(r.t, r.p, r.R, self.fix_cov(r))
+            u = self.f.log.get(seq)
+            r.applied = bool(u is not None and u.accepted)
+            r.filter_reason = "" if u is None else u.reason
+            r.nis = float("nan") if u is None else u.nis
+        self.matches.append(r)
+        if r.applied:
+            self._fails = 0; self._t_ok = r.t
+        elif r.ok or r.reason in ("fitness", "rmse", "implausible"):
+            self._fails += 1                                 # a failed match, or a large innovation
+        t_ok = self._t_ok if self._t_ok is not None else self._t0
+        if self._status == "ok" and self._fails >= self.k.lost_min_fail and r.t - t_ok >= self.k.lost_after_s:
+            self._status = "lost"; self.lost_t = r.t
+        return r.applied
+
+    def status(self) -> str:
+        return self._status
+
+    def reset_status(self) -> None:
+        self._status = "ok"; self.lost_t = None; self._fails = 0; self._t_ok = None
 
     # ---- outputs (PoseSource) -------------------------------------------------------------------------------------
     def pose(self) -> tuple[float, float, float]:

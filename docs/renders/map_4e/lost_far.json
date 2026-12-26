@@ -1,0 +1,133 @@
+{
+ "case": "far",
+ "seed": 21,
+ "route": [
+  "living",
+  "hall",
+  "kids_room"
+ ],
+ "teleport": {
+  "t": 20.519999999997527,
+  "t_rel": 20.039999999997526,
+  "from_xy": [
+   3.354,
+   6.739
+  ],
+  "to_xy": [
+   8.45,
+   8.3
+  ],
+  "dyaw_deg": 90.0,
+  "jump_m": 5.33
+ },
+ "lost": {
+  "t": 23.47999999999063,
+  "t_rel": 22.999999999990628,
+  "est_lost_t": 23.46699999999066
+ },
+ "fell": false,
+ "status_end": "lost",
+ "sim_s": 25.04,
+ "wall_s": 203.2,
+ "detect_delay_s": 2.96,
+ "speed_after_stop_mps": 0.008,
+ "speed_at_lost_mps": 0.288,
+ "matches_before": {
+  "n": 39,
+  "applied": 38
+ },
+ "matches_after": [
+  {
+   "t_rel": 0.28,
+   "ok": false,
+   "reason": "implausible",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.647,
+   "dp": 0.488,
+   "dth_deg": 11.16
+  },
+  {
+   "t_rel": 0.81,
+   "ok": true,
+   "reason": "",
+   "applied": false,
+   "filter_reason": "innovation",
+   "fitness": 0.617,
+   "dp": 0.145,
+   "dth_deg": 1.68
+  },
+  {
+   "t_rel": 1.35,
+   "ok": true,
+   "reason": "",
+   "applied": false,
+   "filter_reason": "innovation",
+   "fitness": 0.705,
+   "dp": 0.184,
+   "dth_deg": 1.71
+  },
+  {
+   "t_rel": 1.88,
+   "ok": true,
+   "reason": "",
+   "applied": false,
+   "filter_reason": "innovation",
+   "fitness": 0.724,
+   "dp": 0.242,
+   "dth_deg": 4.31
+  },
+  {
+   "t_rel": 2.41,
+   "ok": false,
+   "reason": "fitness",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.603,
+   "dp": 0.171,
+   "dth_deg": 1.47
+  },
+  {
+   "t_rel": 2.95,
+   "ok": false,
+   "reason": "fitness",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.5,
+   "dp": 0.092,
+   "dth_deg": 4.1
+  },
+  {
+   "t_rel": 3.48,
+   "ok": false,
+   "reason": "fitness",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.473,
+   "dp": 0.31,
+   "dth_deg": 4.29
+  },
+  {
+   "t_rel": 4.01,
+   "ok": false,
+   "reason": "fitness",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.524,
+   "dp": 0.565,
+   "dth_deg": 6.95
+  },
+  {
+   "t_rel": 4.55,
+   "ok": false,
+   "reason": "fitness",
+   "applied": false,
+   "filter_reason": "",
+   "fitness": 0.504,
+   "dp": 0.305,
+   "dth_deg": 4.36
+  }
+ ],
+ "max_err_before_m": 0.011,
+ "max_heading_err_before_deg": 0.36
+}
