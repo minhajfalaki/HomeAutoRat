@@ -17,6 +17,9 @@ Protocol (see SPEC_NAV.md, Phase 0)
       {"type":"state", "fallen", "cmd":[vx,vy,wz], "pos":[x,y,z], "yaw", "tilt", "torso_height",
        "contacts":[{"robot","other","allowed","zone"}] (robot contacts with anything but floor since the last state message)}
       {"type":"nav", "status", "reason", "goal":[x,y,yaw|null]|null, "look":[x,y]|null, "phase", "replans", "path_version"}
+  with --pose estimate (SPEC_PERCEPTION 4f) the state message also carries
+      "est":{"pose":[x,y,yaw], "true":[x,y,yaw] (navigation centre, same instant), "cov":[xx,xy,yy] m^2, "sigma" m, "status"}
+  and nav status may be 'lost', 'uncertain' or 'blocked' (sim/supervisor.py).
   server -> client when they change (text JSON; navigation, SPEC_NAV Phase 3):
       {"type":"nav_path", "version", "pts":[[x,y],...]}                 the planned path (robot -> goal)
       {"type":"nav_grid", "x0","y0","res","nx","ny", "data": base64 uint8 per cell, row-major from (x0,y0)}
@@ -64,7 +67,7 @@ STATE_HZ = 5
 class SimWorld:
     """The MuJoCo model + data, and the little the protocol needs from them."""
 
-    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False):
+    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False, estimate: bool = False, seed: int = 0):
         self.model = mujoco.MjModel.from_xml_path(str(scene))
         self.data = mujoco.MjData(self.model)
         m = self.model
@@ -105,14 +108,39 @@ class SimWorld:
         if self.walker and not no_nav:
             self._make_nav()
         self.rig = None
-        if sensors and self.walker:
+        self.sensors, self.seed = sensors, seed
+        self.estimate = bool(estimate and self.nav)
+        self.stack = self.sup = None
+        if self.estimate:
+            self._make_estimate()
+        elif sensors and self.walker:
             self._make_rig()
+
+    def _make_estimate(self):
+        """A new estimator, started from the pose the robot stands at now (its known start pose): at start-up and after every
+        reset or place. Navigation reads it instead of the true pose, under sim/supervisor.py's rules."""
+        from nav.navigator import Navigator
+        from sim.estimated import EstimateStack
+        from sim.supervisor import Rules, Supervisor
+        if self.stack is not None:
+            self.stack.close()
+        sn = self.scene_nav
+        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed)
+        self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen)
+        self.sup = Supervisor(self.nav, Rules.from_config(self.stack.cfg, self.stack.sensor_cfg), sigma=self.stack.sigma,
+                              lost=self.stack.lost, tof=self.stack.tof_range)
+        self._path_sent = -1
+        if self.sensors:
+            self._view_rig(self.stack.rig)
 
     def _make_rig(self):
         """All simulated sensors (needs a model with them: model/scene_bhl_sensors*.xml)."""
         from sensors.rig import SensorRig
+        self._view_rig(SensorRig(self.model, lockstep=False))
+
+    def _view_rig(self, rig):
         m = self.model
-        self.rig = SensorRig(m, lockstep=False)
+        self.rig = rig
         self._tof_latest: dict = {}; self._cam_latest = None; self._cam_sent_t = -1.0
         self._tof_dirs = {}
         for t in self.rig.tofs:
@@ -123,7 +151,10 @@ class SimWorld:
               f" {self.rig.cam.mode}", flush=True)
 
     def _rig_step(self):
-        for smp in self.rig.step(self.model, self.data):
+        samples = self.stack.step() if self.stack else self.rig.step(self.model, self.data)
+        if not self.rig:                              # estimate without --sensors: nothing to show
+            return
+        for smp in samples:
             if smp.sensor.startswith("tof/"):
                 self._tof_latest[smp.sensor] = smp
             elif smp.sensor == "d435i":
@@ -201,9 +232,16 @@ class SimWorld:
         if not self.walker:
             return None
         s = self.walker.state()
-        return json.dumps({"type": "state", "fallen": bool(s.fallen), "cmd": [round(float(v), 3) for v in s.command],
-                           "pos": [round(float(v), 3) for v in s.pos], "yaw": round(float(s.yaw), 3), "tilt": round(float(s.tilt_deg), 1),
-                           "torso_height": round(float(s.torso_height), 3), "contacts": self._take_contacts()})
+        msg = {"type": "state", "fallen": bool(s.fallen), "cmd": [round(float(v), 3) for v in s.command],
+               "pos": [round(float(v), 3) for v in s.pos], "yaw": round(float(s.yaw), 3), "tilt": round(float(s.tilt_deg), 1),
+               "torso_height": round(float(s.torso_height), 3), "contacts": self._take_contacts()}
+        if self.stack:
+            C = self.stack.cov()
+            msg["est"] = {"pose": [round(float(v), 4) for v in self.stack.pose()],
+                          "true": [round(float(v), 4) for v in self.scene_nav.pose.pose()],
+                          "cov": [float(C[0, 0]), float(C[0, 1]), float(C[1, 1])], "sigma": round(self.stack.sigma(), 4),
+                          "status": "lost" if self.stack.lost() else "ok"}
+        return json.dumps(msg)
 
     def _take_contacts(self) -> list[dict]:
         """Robot contacts (not with floor) since the last state message; allowed = arm in a doorway zone (decision 45)."""
@@ -260,15 +298,20 @@ class SimWorld:
                 if self._script and (self._n // self.walker.substeps == self._script_at
                                      or (self._script_at < 0 and self.nav.status == "arrived")):
                     g = self._script.pop(0); self._script_at = -1    # scheduled goal (place): same tick as nav_eval
-                    self.goal = tuple(g); self.nav.set_goal(*g, t=self.data.time)
+                    self.goal = tuple(g); self._set_goal(g)
                 elif self._script and self._script_at < 0 and self.nav.status in ("unreachable", "stuck", "fell", "idle"):
                     self._script = []
-                self.nav.update(self.data.time, self.walker.policy_dt)      # before the policy tick that will use its command
+                if self.sup:                                                # before the policy tick that will use its command
+                    self.sup.update(self.data.time, self.walker.policy_dt, self.walker.cmd)
+                    if self.nav.status != "walking" and any(self.last_walk) and self.sup.obstructed(self.last_walk):
+                        self.last_walk = (0.0, 0.0, 0.0); self.walker.walk(0.0, 0.0, 0.0)     # the safety stop, on teleop
+                else:
+                    self.nav.update(self.data.time, self.walker.policy_dt)
                 for rb, ob, allowed, zname, _ in self.scene_nav.contacts():   # robot contacts since the last state message
                     self._contacts.add((rb, ob, allowed, zname))
             self._n += 1
             self.walker.step()                        # policy every `substeps` steps, PD torques, mj_step
-            if self.rig:
+            if self.rig or self.stack:
                 self._rig_step()
         else:
             mujoco.mj_step(self.model, self.data)
@@ -281,6 +324,8 @@ class SimWorld:
         self._contacts.clear()
         if self.walker:
             self.walker.reset()
+        if self.estimate:
+            self._make_estimate()
         self._n = 0
 
     def place(self, x: float, y: float, yaw: float, parts: dict) -> None:
@@ -300,7 +345,12 @@ class SimWorld:
         self.walker.spawn_pos = np.array([bx, by, 0.0 if dist < 0 else 0.5 - dist]); self.walker.spawn_yaw = yaw
         self.walker.reset()
         self.walker.spawn_pos, self.walker.spawn_yaw = self._spawn0[0].copy(), self._spawn0[1]   # R still goes to the real spawn
+        if self.estimate:
+            self._make_estimate()                     # the placed pose is the new known start pose
         self._n = 0
+
+    def _set_goal(self, g):
+        (self.sup or self.nav).set_goal(*g, t=self.data.time)
 
     def handle(self, msg: dict):
         t = msg.get("type")
@@ -333,7 +383,7 @@ class SimWorld:
             if fin(x) and fin(y) and (yaw is None or fin(yaw)):
                 self.goal = (float(x), float(y), None if yaw is None else float(yaw))
                 if self.nav and not self.walker.fallen:
-                    self.nav.set_goal(*self.goal, t=self.data.time)
+                    self._set_goal(self.goal)
         elif t == "place":
             x, y, yaw = msg.get("x"), msg.get("y"), msg.get("yaw", 0.0)
             fin = lambda v: isinstance(v, (int, float)) and np.isfinite(v)
@@ -399,10 +449,12 @@ async def serve(world: SimWorld, host: str, port: int, speed: float):
                 t0, sim0 = time.perf_counter(), 0.0   # a reset rewound the clock: re-anchor
             last_t = world.data.time
             target = (time.perf_counter() - t0) * speed + sim0
-            n = 0
-            while world.data.time < target and n < 500:  # cap catch-up so a slow machine runs in slow motion
+            n = 0; w0 = time.perf_counter()
+            # cap the catch-up, in steps and in wall time (the estimator runs well under real time), so a slow machine runs in
+            # slow motion and frames and commands keep flowing
+            while world.data.time < target and n < 500 and time.perf_counter() - w0 < 0.05:
                 world.step(); n += 1
-            if n == 500:
+            if world.data.time < target:
                 t0 = time.perf_counter() - (world.data.time - sim0) / speed
             now = world.data.time
             if now >= next_send or now < next_send - 1.0:
@@ -440,12 +492,16 @@ def main():
     ap.add_argument("--speed", default="1", help="real-time multiple, or 'max' (headless only)")
     ap.add_argument("--seconds", type=float, default=10.0, help="sim seconds to run when --headless")
     ap.add_argument("--no-nav", action="store_true", help="do not build the navigation map (faster start, teleop only)")
+    ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation reads (default: config/nav.yaml pose_source)."
+                    " 'estimate' runs the sensors and the estimator (model/scene_bhl_sensors.xml), well under real time")
     ap.add_argument("--sensors", action="store_true", help="run the simulated sensors (needs model/scene_bhl_sensors.xml) and "
                     "stream camera, depth, ToF and foot contacts to the viewer")
     a = ap.parse_args()
-    if a.sensors and a.scene == DEFAULT_SCENE:
+    from sim.estimated import nav_config
+    pose = a.pose or (nav_config()["pose_source"] if a.scene == DEFAULT_SCENE and not a.no_nav else "truth")
+    if (a.sensors or pose == "estimate") and a.scene == DEFAULT_SCENE:
         a.scene = ROOT / "model" / "scene_bhl_sensors.xml"
-    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors)
+    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate")
     if a.headless:
         run_headless(world, a.seconds, a.speed)
     else:

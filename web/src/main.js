@@ -12,6 +12,7 @@ import { connectRemote } from './remote.js';
 import { createRobotMeshes, loadRobotModel } from './robot_mesh.js';
 import { createNav } from './nav.js';
 import { createSensors } from './sensors.js';
+import { createEstimate } from './estimate.js';
 import { Walker, ortSession, CMD_LIMIT } from './walk/walker.js';
 import { createControls } from './walk/controls.js';
 
@@ -58,6 +59,8 @@ async function main() {
   if (hasRobot) robot = await setupRobot({ sim, view });
   const nav = hasRobot ? createNav({ sim, view, canvas }) : null;   // Python mode only (null in the browser-only mode)
   if (hasRobot && sim.remote) createSensors({ sim, view });         // shown once the server sends sensor messages (--sensors)
+  // ghost robot + covariance ellipse: shown once the server sends state.est (--pose estimate)
+  const estimate = hasRobot && sim.remote ? createEstimate({ sim, view, makeMeshes: robot.makeMeshes }) : null;
   T.ready = performance.now() - T.start;
   const ui = hasRobot ? null : createInteraction({ canvas, sim, view, config, partsMeta: meta.parts, hud });
   $('loading').remove();
@@ -90,6 +93,7 @@ async function main() {
     }
     view.syncPoses();
     robot?.draw();
+    estimate?.draw();
     view.render();
     hud.tick();
     robot?.hud(now);
@@ -100,7 +104,7 @@ async function main() {
 
   // read-only debug/test hooks
   window.__apt = {
-    sim, view, ui, hud, config, timings: T, robot, nav,
+    sim, view, ui, hud, config, timings: T, robot, nav, estimate,
     state: () => Object.fromEntries(sim.parts.map((p) => [p.name, { q: sim.q(p), ctrl: p.ctrl, frac: sim.frac(p) }])),
     screenOf: (name) => view.project(sim.byName.get(name), 'centre'),
     /** test helper: orbit the camera to the first angle (8 azimuths x 3 elevations) from which the part's centre is the first thing hit */
@@ -121,13 +125,14 @@ async function main() {
 /** Robot in the apartment: draws it, drives it from the keyboard / on-screen sticks, follow camera, HUD lines. */
 async function setupRobot({ sim, view }) {
   const F = view.F;
-  let meshes, walker = null, torsoPose;
+  let meshes, walker = null, torsoPose, makeMeshes = null;
   if (sim.remote) {
     say('Loading robot meshes…');
     const mj = await loadMujoco({ locateFile: (p) => (p.endsWith('.wasm') ? wasmUrl : p) });
     const { model, rootBody } = await loadRobotModel(mj, getBytes, sim.robot.root);
     const nameOf = (b) => mj.mj_id2name(model, 1, b);
-    meshes = createRobotMeshes({ mj, model, rootBody, F, poseOf: (b) => sim.poseByName(nameOf(b)) });
+    makeMeshes = () => createRobotMeshes({ mj, model, rootBody, F, poseOf: (b) => sim.poseByName(nameOf(b)) });
+    meshes = makeMeshes();
     torsoPose = () => sim.poseByName(sim.robot.torso);
   } else {
     say('Loading policy…');
@@ -173,7 +178,7 @@ async function setupRobot({ sim, view }) {
   let lastSent = 'stop', lastSentT = 0;
   const st = $('rst'), cmdEl = $('rcmd'), posEl = $('rpos');
   const api = {
-    walker, meshes, controls, setFollow, get follow() { return follow; },
+    walker, meshes, makeMeshes, controls, setFollow, get follow() { return follow; },
     /** keyboard / sticks -> walk(); remote: sent when it changes and re-sent every 0.5 s while moving. 'stop' is sent once, when
      *  the keys are released: the server cancels a navigation goal on stop, so it must not be repeated while the robot navigates */
     command() {

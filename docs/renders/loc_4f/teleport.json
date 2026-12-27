@@ -1,0 +1,92 @@
+[
+ {
+  "case": "far",
+  "seed": 21,
+  "status_end": "lost",
+  "detect_delay_s": 10.44,
+  "speed_at_lost_mps": 0.005,
+  "speed_after_stop_mps": 0.007,
+  "fell": false,
+  "sim_s": 32.48
+ },
+ {
+  "case": "near",
+  "seed": 21,
+  "status_end": "lost",
+  "detect_delay_s": 2.96,
+  "speed_at_lost_mps": 0.078,
+  "speed_after_stop_mps": 0.005,
+  "fell": false,
+  "sim_s": 25.04
+ },
+ {
+  "case": "none",
+  "seed": 21,
+  "status_end": "ok",
+  "detect_delay_s": null,
+  "speed_at_lost_mps": null,
+  "speed_after_stop_mps": null,
+  "fell": false,
+  "sim_s": 33.44
+ },
+ {
+  "case": "far",
+  "seed": 22,
+  "status_end": "lost",
+  "detect_delay_s": 3.48,
+  "speed_at_lost_mps": 0.133,
+  "speed_after_stop_mps": 0.001,
+  "fell": false,
+  "sim_s": 25.56
+ },
+ {
+  "case": "near",
+  "seed": 22,
+  "status_end": "lost",
+  "detect_delay_s": 2.96,
+  "speed_at_lost_mps": 0.078,
+  "speed_after_stop_mps": 0.005,
+  "fell": false,
+  "sim_s": 25.04
+ },
+ {
+  "case": "none",
+  "seed": 22,
+  "status_end": "ok",
+  "detect_delay_s": null,
+  "speed_at_lost_mps": null,
+  "speed_after_stop_mps": null,
+  "fell": false,
+  "sim_s": 33.44
+ },
+ {
+  "case": "far",
+  "seed": 23,
+  "status_end": "lost",
+  "detect_delay_s": 10.44,
+  "speed_at_lost_mps": 0.005,
+  "speed_after_stop_mps": 0.007,
+  "fell": false,
+  "sim_s": 32.48
+ },
+ {
+  "case": "near",
+  "seed": 23,
+  "status_end": "lost",
+  "detect_delay_s": 2.96,
+  "speed_at_lost_mps": 0.078,
+  "speed_after_stop_mps": 0.005,
+  "fell": false,
+  "sim_s": 25.04
+ },
+ {
+  "case": "none",
+  "seed": 23,
+  "status_end": "ok",
+  "detect_delay_s": null,
+  "speed_at_lost_mps": null,
+  "speed_after_stop_mps": null,
+  "fell": false,
+  "sim_s": 33.44
+ }
+]

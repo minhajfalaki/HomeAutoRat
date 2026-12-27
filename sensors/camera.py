@@ -165,6 +165,16 @@ class StereoCamera(Sensor):
             out = [cv2.GaussianBlur(o, (ks, ks), self.dot_r) * (2 * math.pi * self.dot_r ** 2) for o in out]
         return out
 
+    def next_lit(self) -> bool:
+        """Whether the projector is on for the next frame."""
+        return self.mode == "active" or (self.mode == "alternate" and self._frame_i % 2 == 0)
+
+    def skip(self, t: float) -> None:
+        """Let the frame due at time t pass without rendering it; the grid and the projector's alternation stay."""
+        while self.t_next <= t + 1e-9:
+            self.t_next += self.period
+        self._frame_i += 1
+
     def measure(self, m, d, t):
         import time
         w0 = time.perf_counter()
@@ -173,7 +183,7 @@ class StereoCamera(Sensor):
             dist = np.linalg.norm(self._lights - d.xpos[self.body], axis=1)
             self._m.light_active[:] = 0; self._m.light_active[np.argsort(dist)[:8]] = 1
         # the ray cast runs on the CPU while the GPU renders (mj_multiRay and the render calls release the GIL)
-        on = self.mode == "active" or (self.mode == "alternate" and self._frame_i % 2 == 0)
+        on = self.next_lit()
         self._frame_i += 1
         fut = self._pool.submit(self._cast_dots, m, d) if on else None
         for c in self.cams:

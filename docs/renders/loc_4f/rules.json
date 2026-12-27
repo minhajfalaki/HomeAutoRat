@@ -1,0 +1,27 @@
+{
+ "uncertain": {
+  "camera_dies_t": 8.04,
+  "leg_sensors_die_t": 20.04,
+  "half_speed_from_t": 22.88,
+  "stop_t": 24.52,
+  "status_end": "uncertain",
+  "sigma_at_half_cm": 10.3,
+  "sigma_at_stop_cm": 20.4,
+  "error_at_stop_cm": 6.4,
+  "mean_cmd_vx_before": 0.347,
+  "mean_cmd_vx_half": 0.2,
+  "speed_after_stop_mps": 0.007,
+  "fell": false,
+  "counted_contacts": 0
+ },
+ "tof": {
+  "placed_t": 1.64,
+  "stop_t": 3.08,
+  "touches": 6,
+  "gap_end_m": 0.292,
+  "gap_at_stop_m": 0.1,
+  "tof_range_at_stop_m": 0.122,
+  "status_end": "blocked",
+  "fell": false
+ }
+}

@@ -57,7 +57,8 @@ class Timing:
 class SensorRig:
     def __init__(self, m, cfg: SensorConfig | None = None, seed: int = 0, camera: bool = True, match: bool = True,
                  mode: str | None = None, lockstep: bool = True, tof: bool = True,
-                 queue: bool = False):
+                 queue: bool = False, frame_filter=None):
+        self.frame_filter = frame_filter     # (t, lit) -> bool: False skips rendering a frame nothing will read
         self.cfg = cfg or SensorConfig()
         ss = np.random.SeedSequence(seed)
         rngs = [np.random.default_rng(s) for s in ss.spawn(8)]   # one stream per sensor group: adding one doesn't shift the rest
@@ -93,6 +94,9 @@ class SensorRig:
             if not self.lockstep and t + 1e-9 < self._busy_until:
                 while self.cam.t_next <= t + 1e-9:                      # perception still busy: this frame is lost
                     self.cam.t_next += self.cam.period
+                self.timing.skipped += 1
+            elif self.frame_filter is not None and not self.frame_filter(t, self.cam.next_lit()):
+                self.cam.skip(t)
                 self.timing.skipped += 1
             else:
                 smp = self.cam.poll(m, d)
