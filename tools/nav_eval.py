@@ -3,8 +3,15 @@
     .venv/Scripts/python.exe tools/nav_eval.py [--pairs 100] [--seed 0] [--workers 12] [--only NAME ...] [--no-pairs] [--no-gif]
 
 Runs the real stack: sim.nav_bridge.SceneNav (scene + manifest -> nav map) and nav.navigator.Navigator driving
-robot.walker.Walker through walk() only, with nav.pose.GroundTruthPose. Each run starts from the scene's starting state
-(sim.scene.reset_scene) with the robot stood at the start for 0.5 s.
+robot.walker.Walker through walk() only. Each run starts from the scene's starting state (sim.scene.reset_scene) with the
+robot stood at the start for 0.5 s.
+
+The pose navigation sees is picked by config/nav.yaml (`pose_source`), or --pose here:
+  truth     nav.pose.GroundTruthPose;
+  estimate  perception/estimate.py on the simulated sensors (sim/estimated.py), with the rules of sim/supervisor.py (half
+            speed, 'uncertain', 'lost', the ToF safety stop), on model/scene_bhl_sensors.xml. Slow: a few workers, about 0.1x
+            real time each. --noise-seed seeds the sensors.
+Scoring (contacts, success, falls, final error) always uses the true pose.
 
 Cases
   pairs     100 random start/goal pairs in free space (fixed seed): cells free under the full inflation, outside doorway zones,
@@ -28,6 +35,8 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+
+STOPS = ("lost", "uncertain", "blocked")   # sim.supervisor.STOPS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
@@ -103,6 +112,7 @@ def run_case(case: dict, record: bool = False) -> dict:
     from sim.scene import reset_scene
     W = _world(); m, d, w, sn = W["m"], W["d"], W["w"], W["sn"]
     reset_scene(m, d); set_doors(m, d, case.get("doors")); mujoco.mj_forward(m, d)
+    wall_case = time.perf_counter()
     sx, sy, syaw = case["start"]
     bx, by = sn.base_pose_for(sx, sy, syaw)
     w.spawn_pos = np.array([bx, by, floor_z(m, d, sx, sy, sn.robot.root)]); w.spawn_yaw = syaw
@@ -117,15 +127,40 @@ def run_case(case: dict, record: bool = False) -> dict:
         from nav.pose import NoisyPose
         pose_src = NoisyPose(sn.pose, lambda: d.time, sigma_xy=nz["xy"], sigma_yaw=math.radians(nz["yaw_deg"]), tau=nz["tau"],
                              max_xy=nz["xy"], max_yaw=math.radians(nz["yaw_deg"]), seed=nz["seed"])
+    stack = sup = None
+    ec = case.get("est")
+    if ec is not None:                       # navigation on the estimate; scoring below stays on the true pose
+        from sim.estimated import EstimateStack
+        from sim.supervisor import Rules, Supervisor
+        stack = EstimateStack(m, d, w, sn.robot.centre_offset, seed=ec["seed"], overrides=ec.get("overrides"), emitter=ec.get("emitter"))
+        pose_src = stack
     nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen)
+    if stack is not None:
+        sup = Supervisor(nav, Rules.from_config(stack.cfg, stack.sensor_cfg), sigma=stack.sigma, lost=stack.lost, tof=stack.tof_range)
+    loc = []                                 # per tick: (t, position error, heading error, sigma) of the estimate
+    def done():
+        return nav.status in TERMINAL or (sup is not None and nav.status in STOPS)
+    def set_goal(*g):
+        return sup.set_goal(*g, t=d.time) if sup is not None else nav.set_goal(*g, t=d.time)
     trace, contacts = [], dict(allowed=0, counted=0, allowed_by={}, counted_by={}, counted_at=[], allowed_at=[])
     counted_ev = []                          # per tick with a counted contact: when, where the robot was, what it was doing
 
     def tick(navigate: bool):
         if navigate:
-            nav.update(d.time, w.policy_dt)
-        w.run(w.policy_dt)
+            if sup is not None:
+                sup.update(d.time, w.policy_dt, w.cmd)
+            else:
+                nav.update(d.time, w.policy_dt)
+        if stack is None:
+            w.run(w.policy_dt)
+        else:
+            for _ in range(w.substeps):
+                w.step(); stack.step()
         x, y, yaw = sn.pose.pose()
+        if stack is not None:
+            ex, ey, eyaw = stack.pose()
+            loc.append((round(d.time, 2), math.hypot(ex - x, ey - y), (eyaw - yaw + math.pi) % (2 * math.pi) - math.pi, stack.sigma(),
+                        ex, ey))
         trace.append((round(d.time, 2), round(x, 3), round(y, 3), round(yaw, 3)))
         seen = {"allowed": set(), "counted": set()}
         for rb, ob, allowed, zname, pos in sn.contacts():         # the rule of decision 45, shared with sim/server.py
@@ -147,13 +182,15 @@ def run_case(case: dict, record: bool = False) -> dict:
                                    cmd=None if f is None else [round(float(v), 2) for v in f.cmd], pairs=sorted(seen["counted"])))
         if rec:
             rec.maybe()
+        if case.get("hook"):                     # tools/loc_eval.py, in this process only: fault injection, recording
+            case["hook"](d=d, stack=stack, nav=nav, sup=sup, walker=w, sn=sn)
 
     for _ in range(int(round(SETTLE_S / w.policy_dt))):
         tick(False)
     t0 = d.time
     gx, gy, gyaw = case["goal"]
     wall0 = time.perf_counter()
-    status = nav.set_goal(gx, gy, gyaw, t=d.time)
+    status = set_goal(gx, gy, gyaw)
     cm_plan = nav.cm                                             # the map the first plan was made on
     report_wall = time.perf_counter() - wall0
     res = nav.result
@@ -165,11 +202,11 @@ def run_case(case: dict, record: bool = False) -> dict:
     last_ver = nav.path_version
     legs = list(case.get("then") or []); leg_log = []
     while d.time - t0 < limit:
-        if nav.status in TERMINAL:
+        if done():
             leg_log.append(dict(goal=[gx, gy], status=nav.status, reason=nav.reason, t=round(d.time - t0, 2)))
             if nav.status == "arrived" and legs:                # next leg: plan at once from where the robot stands
                 gx, gy, gyaw = legs.pop(0)
-                nav.set_goal(gx, gy, gyaw, t=d.time)
+                set_goal(gx, gy, gyaw)
                 if nav.result is not None and nav.result.ok:
                     astar_len += nav.result.astar_length; paths.append(nav.result.path.copy()); last_ver = nav.path_version
                 limit += 30.0 + 6.0 * (nav.result.astar_length if nav.result is not None and nav.result.ok else 0.0)
@@ -178,7 +215,7 @@ def run_case(case: dict, record: bool = False) -> dict:
         tick(True)
         if nav.path_version != last_ver and nav.result is not None and nav.result.ok:
             paths.append(nav.result.path.copy()); last_ver = nav.path_version
-    timed_out = nav.status not in TERMINAL
+    timed_out = not done()
     if timed_out:
         nav.cancel()
     t_nav = d.time - t0
@@ -219,6 +256,16 @@ def run_case(case: dict, record: bool = False) -> dict:
     out["end_phase"] = nav.follower.phase if nav.follower else None
     out["counted_ev"] = counted_ev
     out["noise"] = nz or None
+    out["wall_s"] = round(time.perf_counter() - wall_case, 1)
+    if stack is not None:
+        L = np.array(loc)
+        out["loc"] = dict(n=len(L), max_m=round(float(L[:, 1].max()), 4), rmse_m=round(float(np.sqrt(np.mean(L[:, 1] ** 2))), 4),
+                          max_yaw_deg=round(float(np.degrees(np.abs(L[:, 2]).max())), 2),
+                          rmse_yaw_deg=round(float(np.degrees(np.sqrt(np.mean(L[:, 2] ** 2)))), 2),
+                          max_sigma_m=round(float(L[:, 3].max()), 3), slow_s=round(sup.slow_s, 1), seed=ec["seed"],
+                          matches=len(stack.est.matches), applied=sum(r.applied for r in stack.est.matches))
+        out["_loc"] = loc
+        stack.close()
     out["_trace"] = trace; out["_paths"] = [p.tolist() for p in paths]; out["_counted_at"] = contacts["counted_at"]; out["_allowed_at"] = contacts["allowed_at"]
     out["_doors_end"] = {j: float(d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]]) for j in [dd.name for dd in sn.doors]}
     if rec:
@@ -389,11 +436,21 @@ def main():
     ap.add_argument("--pose-noise", nargs=2, type=float, metavar=("XY_M", "YAW_DEG"),
                     help="localisation-error mode: navigation sees the true pose plus a slowly varying error up to XY_M and YAW_DEG (nav.pose.NoisyPose)")
     ap.add_argument("--noise-tau", type=float, default=1.0, help="correlation time of that error, s (default 1)")
-    ap.add_argument("--noise-seed", type=int, default=0)
+    ap.add_argument("--noise-seed", type=int, default=0, help="seed of --pose-noise, or of the sensors with --pose estimate")
+    ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation sees (default: config/nav.yaml pose_source)")
+    ap.add_argument("--emitter", choices=("alternate", "active", "passive"), help="estimate: the projector (default: config/nav.yaml)")
+    ap.add_argument("--clock-offset", type=float, help="estimate: camera clock minus IMU clock, s (robustness run)")
     ap.add_argument("--scene", help="scene MJCF (default model/scene_bhl_apartment.xml; e.g. model/scene_bhl_sensors_nav.xml for the sensor masses)")
     ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
     a = ap.parse_args()
     global OUT, DOC, SCENE
+    from sim.estimated import SCENE as SENSOR_SCENE, nav_config
+    pose = a.pose or ("truth" if a.pose_noise else nav_config()["pose_source"])
+    if pose == "estimate":
+        if a.pose_noise:
+            ap.error("--pose-noise is a test mode on the true pose: use it with --pose truth")
+        a.no_gif = True             # a GIF re-runs the case: too slow on the estimate
+        a.scene = a.scene or str(SENSOR_SCENE)
     if a.scene:                     # workers are spawned processes: they read it from the environment
         import os
         SCENE = Path(a.scene).resolve(); os.environ["NAV_EVAL_SCENE"] = str(SCENE)
@@ -417,6 +474,11 @@ def main():
         import zlib
         for c in cases:                     # seeded by the case's name, so --only replays the same noise as the full run
             c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()))
+    if pose == "estimate":
+        import zlib
+        over = {} if a.clock_offset is None else {"camera_imu.clock_offset_s": a.clock_offset}
+        for c in cases:                     # sensor noise seeded by the case's name, so --only replays a case
+            c["est"] = dict(seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()), overrides=over, emitter=a.emitter)
     if a.list:
         for c in cases:
             print(c["name"], c["kind"], np.round(c["start"][:2], 2), np.round(c["goal"][:2], 2), c["expected"], c.get("expected_reason", ""), c.get("skip", ""))
@@ -435,6 +497,7 @@ def main():
     for c in cases:
         if c["expected"] == "skip":
             results.append(dict(name=c["name"], kind=c["kind"], expected="skip", status="skipped", reason=c["skip"], **{"pass": False, "why": c["skip"]}))
+    a.pose = pose
     write_outputs(results, a, time.perf_counter() - t_all)
     fails = [r for r in results if not r["pass"] and r.get("_trace")]
     if not a.only:                                             # a full run replaces the failure pictures of the last one
@@ -466,7 +529,8 @@ def write_outputs(results, a, wall):
     arrived = [r for r in reach if r["status"] == "arrived"]
     ratio = [r["walked_m"] / r["astar_m"] for r in arrived if r["astar_m"] and r["astar_m"] > 0.3]
     S = dict(
-        runs=len(ran), wall_s=round(wall), seed=a.seed, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
+        runs=len(ran), wall_s=round(wall), seed=a.seed, pose=a.pose, noise_seed=a.noise_seed, emitter=a.emitter,
+        clock_offset_s=a.clock_offset, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
         pairs_reachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "reachable"]),
         pairs_unreachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "unreachable"]),
         success_pairs_reachable=rate(pairs), success_all_reachable=rate(reach), unreachable_reported=rate(unreach),
@@ -487,6 +551,17 @@ def write_outputs(results, a, wall):
             agg_c[k] = agg_c.get(k, 0) + v
         for k, v in r["allowed_by"].items():
             agg_a[k] = agg_a.get(k, 0) + v
+    est = [r for r in ran if r.get("loc")]
+    if est:
+        n = sum(r["loc"]["n"] for r in est)
+        S["loc"] = dict(max_m=max(r["loc"]["max_m"] for r in est),
+                        rmse_m=round(math.sqrt(sum(r["loc"]["rmse_m"] ** 2 * r["loc"]["n"] for r in est) / n), 4),
+                        max_yaw_deg=max(r["loc"]["max_yaw_deg"] for r in est),
+                        rmse_yaw_deg=round(math.sqrt(sum(r["loc"]["rmse_yaw_deg"] ** 2 * r["loc"]["n"] for r in est) / n), 2),
+                        runs_over_5cm=sum(r["loc"]["max_m"] > 0.05 for r in est), runs_over_2deg=sum(r["loc"]["max_yaw_deg"] > 2.0 for r in est),
+                        max_sigma_m=max(r["loc"]["max_sigma_m"] for r in est),
+                        stops={k: sum(r["status"] == k for r in ran) for k in STOPS},
+                        worker_wall_s=round(sum(r["wall_s"] for r in est)), sim_s=round(sum(r["sim_s"] for r in est)))
     S["counted_by"] = dict(sorted(agg_c.items(), key=lambda kv: -kv[1])); S["allowed_by"] = dict(sorted(agg_a.items(), key=lambda kv: -kv[1]))
     json.dump(S, open(OUT / "summary.json", "w"), indent=1)
     L = ["# nav_eval summary", "", "```", json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1), "```", "",

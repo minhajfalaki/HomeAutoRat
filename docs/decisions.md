@@ -898,3 +898,27 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      - **Stretch goal (global relocalisation) not done.**
 106. **4e gate approved by the owner** (2026-12-26). The map PLY stays gitignored (`map/*.ply`, rebuilt by
      `tools/build_reference_map.py`); `map/reference_cloud.json` is tracked.
+
+## 4f: navigate on the estimate (2026-12-26)
+
+107. **One config line selects the pose source** (`config/nav.yaml`, `pose_source`). `sim.server` and `tools/nav_eval.py`
+     default to the estimate; `--pose truth` gives the old behaviour (needed by `tools/nav_replay.py` and `tour_remote.py`).
+108. **The stop and slow rules live outside `nav/`** (`sim/supervisor.py`). Half speed applies to forward walking, not to
+     turns in place or floor steps (the policy stalls when slowed there; tuning choice). Thresholds 10 cm, 20 cm and ToF
+     0.15 m are the spec's (4f steps 2 and 3); the ToF rule acts above 0.05 m/s (tuning).
+109. **Live runs model latency in sim time:** a match reaches the filter 0.8 s (seeded) or 10 s (wide) after its frame, as
+     decision 104. One match at a time. Camera frames nobody uses are not rendered, to save time.
+110. **ToF stop range stays at 0.15 m** (owner, 2026-12-26), although the robot still touches a surprise box at that range
+     (about 9 cm stopping distance). 0.30 m avoided it in one trial but was not tested near walls and doorways.
+111. **The 4e 'lost' rule gave false alarms on the way into the balcony** (11 of 12 'lost' stops in the first evaluation).
+     Superseded by 114.
+112. **The uncertainty demo cuts the camera and then the leg sensors**, because a camera cut alone did not reach 20 cm.
+113. **Recording:** simulation speed (25 fps, one frame per policy tick); rendered from a copy of the model with the near
+     plane at 1.8 m to cut the ceiling.
+114. **'lost' rule revised** (owner asked, 2026-12-26). A low-fitness or high-RMSE match counts towards 'lost' only if its
+     live cloud has at least `lost_min_points` = 10,000 points (tuning; good views give 14,000-17,000, the balcony approach
+     2,000-9,000). A rejected fix or implausible correction always counts. Gating on the filter's sigma was proposed first and
+     dropped: sigma is 1.2 cm after a teleport against 1.4-1.8 cm at the balcony. Checked with the teleport test on 3 seeds
+     (all detected; far case 3.5-10.4 s, was 3.0 s) and `nav_eval` on new seeds 3-5.
+115. **4f gate (Phase 4's final gate) approved by the owner** (2026-12-27), after trying it in the viewer. Recorded as known
+     issues: one fall in seed 5 (cause unknown) and one 2-tick counted contact in seed 3.

@@ -1,0 +1,19 @@
+# Which pose navigation runs on, and the rules that come with the estimate (SPEC_PERCEPTION.md 4f).
+# Every value: a source, or `tuning: true`.
+
+pose_source: estimate            # estimate (perception/estimate.py, from the sensors) | truth (the simulator's pose; SPEC 4f step 1)
+
+uncertainty:                     # position, 1 sigma, the larger axis of the navigation centre's x, y covariance
+  half_speed_m: 0.10             # spec 4f step 2: above this, half speed
+  stop_m: 0.20                   # spec 4f step 2: above this, stop and report 'uncertain'
+
+tof_stop:                        # safety stop only, no avoidance
+  range_m: 0.15                  # spec 4f step 3: anything closer than this in the walking direction
+  mount: tof_front               # config/sensors.yaml tof.mounts; the walking direction must be inside its horizontal field of view
+  min_speed: 0.05                # m/s, tuning: slower commands (the follower's position hold in turns) are not "walking"
+
+estimator:
+  emitter: alternate             # decision 83: projector-on frames for the map, projector-off frames for visual odometry
+  map_latency_s: {seeded: 0.8, wide: 10.0}     # decision 104: sim time from a frame to its match reaching the filter
+  map_file: map/reference_cloud.ply            # tools/build_reference_map.py
+  map_z_max_m: 2.2                             # decision 96

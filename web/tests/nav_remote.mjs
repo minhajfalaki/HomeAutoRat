@@ -78,6 +78,20 @@ const tog = await pg.evaluate(() => {
   return out;
 });
 check(Object.values(tog).every((v) => v === false), `overlay toggles switch off: ${JSON.stringify(tog)}`);
+// the estimate (server with --pose estimate only): ghost robot and ellipse drawn, one toggle for both
+if (await pg.evaluate(() => !!window.__apt.sim.robotState?.est)) {
+  const e = await pg.evaluate(async () => {
+    const a = window.__apt.estimate, tick = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const on = [a.ghost.visible, a.ellipse.visible];
+    document.getElementById('est_show').click(); await tick();
+    const off = [a.ghost.visible, a.ellipse.visible];
+    document.getElementById('est_show').click(); await tick();
+    return { on, off, meshes: a.ghost.children.length, d: a.data, line: document.getElementById('rest').textContent };
+  });
+  const off = Math.hypot(e.d.pose[0] - e.d.true[0], e.d.pose[1] - e.d.true[1]);
+  check(e.on.every(Boolean) && e.off.every((v) => !v) && e.meshes > 10 && off < 0.1,
+    `ghost (${e.meshes} meshes) and ellipse shown, hidden by the toggle; estimate ${(100 * off).toFixed(1)} cm off; "${e.line}"`);
+}
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 await b.close();
 console.log(ok ? 'PASS' : 'FAIL');

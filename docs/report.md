@@ -606,3 +606,140 @@ Checklist:
 - [x] A teleported robot is detected as `lost` and stops (lost test).
 - [x] No room names or coordinates from this flat in `sensors/`, `perception/` or `nav/` (`tests/test_perception_no_truth.py`).
 - The filter's NEES within its 95% bounds: met for x, y, heading; not met for height (open, above).
+
+## 4f: navigation on the estimate, evaluation (final gate approved by the owner 2026-12-27; decisions 107-115)
+
+**Result: the final gate's target is not fully met.** With the revised 'lost' rule (decision 114), `nav_eval` on the
+estimate reaches **98%, 98% and 96%** of the 100 pairs on three new noise seeds (target at least 95%), against 99% on the
+true pose. But "zero contacts and zero falls" holds on only one of the three: seed 3 has one run with a 2-tick counted
+contact, and seed 5 has one fall.
+
+### What was built
+
+- `config/nav.yaml`: one line, `pose_source: estimate` (or `truth`), plus the uncertainty and ToF thresholds. Nothing in
+  `nav/` changed.
+- `sim/estimated.py`: sensors, estimator and map matcher as one `PoseSource`, starting from the known spawn pose.
+- `sim/supervisor.py`: the rules outside `nav/`. 'lost' stops. Above 10 cm (1 sigma) the forward speed is halved (not on
+  floor steps; turns in place keep their rate). Above 20 cm it stops with 'uncertain'. Forward ToF under 0.15 m in the
+  walking direction stops with 'blocked'.
+- `tools/nav_eval.py --pose truth|estimate`, `sim.server --pose`, the viewer's ghost robot, covariance ellipse (3 sigma) and
+  toggle (`docs/renders/loc_4f/viewer.png`), and `tools/loc_eval.py`.
+
+Every run below is live and closed-loop: the estimator reads only the simulated sensors, navigation reads only the
+estimate, and the true pose is used for scoring. A map match reaches the filter 0.8 s of simulated time after its camera
+frame (10 s for a start-up search), as in 4e. Sensor samples arrive with their configured latency. The simulation waits for
+the computation, so these numbers do not show what happens on a PC too slow to keep up: here one process runs at about 0.2
+to 0.3 times real time.
+
+### nav_eval: 100 pairs plus the named and doorway cases (122 runs)
+
+| pose | pairs | all reachable | unreachable reported | falls | runs with counted contact | 'lost' stops | max error | RMSE | max heading error |
+|---|---|---|---|---|---|---|---|---|---|
+| true | 99/100 | 117/119 | 3/3 | 0 | 0 | - | - | - | - |
+| estimate, seed 3 | **98/100** | 116/119 | 3/3 | 0 | 1 (2 ticks) | 0 | 3.7 cm | 1.2 cm | 1.45 deg |
+| estimate, seed 4 | **98/100** | 116/119 | 3/3 | 0 | 0 | 0 | 4.0 cm | 1.2 cm | 0.94 deg |
+| estimate, seed 5 | **96/100** | 114/119 | 3/3 | **1** | 0 | 1 | 10.2 cm (the fall) | 1.2 cm | 40 deg (the fall) |
+
+Outside the fallen run, the estimate stayed within 4.2 cm and 1.5 deg. The true-pose run uses the same sensor scene.
+
+Failures:
+
+- **The fall** (`pair_015`, seed 5, on the way to the balcony, at 23.7 s). No contacts were recorded. It is before the point
+  where the old 'lost' rule stopped that trip (25.5-27 s), so the old rule would not have prevented it. Six repeats of the
+  same case all arrive. The run's timeline was not kept, so the cause is unknown, including whether the estimate's error
+  came before the fall or from it.
+- **The counted contact** (`pair_003`, seed 3): a foot touched the world for 2 ticks near (8.40, 5.74), about 20 cm off the
+  planned path, and the run ended 'stuck'. It passes on the true pose.
+- **'stuck' near (7.70, 8.33)** (`door_door_05`, `pair_083`, `pair_075`): the first two get stuck there on the true pose too.
+- **Other:** `pair_027` 'stuck' (seed 4); `pair_084` 'lost' (seed 5, and seed 2 before).
+
+**Live runs do not repeat exactly**, even with the same sensor seed (seen in repeats of single cases and of the walks), so
+one run of one case is weak evidence, and seed-to-seed differences include this variation. The 4e replay evaluations do
+repeat (decision 104).
+
+#### The 'lost' rule change (decision 114)
+
+The first evaluation (seeds 0-2, rule from 4e) reached **95%, 94% and 92%**, with no falls and no counted contacts. 11 of
+its 12 'lost' stops were false alarms on the way into the balcony: matches were rejected for low fitness while the estimate
+was at most 3.6 cm off, because the live cloud shrinks from about 16,000 points to 2,000-9,000 there.
+
+A rule based on the filter's uncertainty (the first idea) cannot work: after a teleport the sigma is 1.2 cm, **lower** than
+the 1.4-1.8 cm at the balcony. Instead, a low-fitness or high-RMSE match now counts towards 'lost' only if its live cloud
+has at least 10,000 points. A fix the filter rejects, or an implausible correction, always counts. The threshold was chosen
+looking at the failing runs above, so seeds 0-2 are not used to claim success; seeds 3-5 are new noise on the same 122
+cases, not new cases.
+
+Teleport test rerun with the new rule, 3 seeds (`docs/renders/loc_4f/teleport.json`; 4e: 2.96 s):
+
+| case | detected | delay, seeds 21 / 22 / 23 | fell |
+|---|---|---|---|
+| far (5.3 m, 90 deg) | 3/3 | **10.4** / 3.5 / **10.4** s | no |
+| near (0.6 m, 30 deg) | 3/3 | 3.0 / 3.0 / 3.0 s | no |
+| no teleport | stays 'ok' 3/3 | - | no |
+
+The price of the change: a far teleport can now take longer to detect (in the two 10.4 s cases the robot was already
+standing still by then).
+
+### The walk through every room, 3 noise seeds
+
+| run | end | legs | max error | RMSE | max heading error |
+|---|---|---|---|---|---|
+| seed 0 | arrived | 11/11 | 2.4 cm | 1.1 cm | 0.50 deg |
+| seed 1 | 'stuck' against door_03 | 4/11 | 2.1 cm | 1.1 cm | 0.47 deg |
+| seed 2 | 'unreachable' on the last leg | 10/11 | 3.4 cm | 1.4 cm | 0.34 deg |
+
+The Phase 4 target (within 5 cm and 2 deg at every moment) held on all three, but **only one completed the walk**. Both
+failures are at door leaves: on seed 2 the robot's arm pushed door_04 partly closed (to 0.71 rad), leaving no path. The
+same walk on the true pose arrives (one run). The first evaluation had the same pattern (one of three complete). No counted
+contacts, no falls. Plots: `docs/renders/loc_4f/every_room__seed{0,1,2}.png`.
+
+### Robustness runs (may miss the target; must not crash or fall)
+
+| run | end | max error | max heading error | against the target |
+|---|---|---|---|---|
+| projector off (passive), every room | 'lost' after 27 s, 2 of 11 legs | 2.7 cm | 0.37 deg | error within it; walk not completed |
+| 5 ms camera-IMU clock offset, every room | arrived, 11/11 | 4.2 cm | 2.12 deg | heading over by 0.12 deg |
+| plainest walls, projector alternating | arrived, 7/7 | 3.3 cm | 0.56 deg | within it |
+
+No crash and no fall in any of them.
+
+### The rules, shown working
+
+- **Uncertainty** (`rule_uncertain.png`): the camera is cut at 8 s and the leg sensors at 20 s. Half speed from 22.9 s
+  (sigma 10.3 cm; commanded vx 0.35 -> 0.20 m/s), 'uncertain' stop at 24.5 s (sigma 20.4 cm, true error 6.4 cm), speed
+  after the stop 0.007 m/s.
+- **Camera cut alone** (`rule_uncertain_camera_only.png`): sigma reached 10 cm only 35 s later and never 20 cm; the robot
+  ended 'stuck' against door_03. **The true error reached 20 cm while sigma was about 10 cm**, so without the camera the
+  filter is overconfident and the 20 cm rule does not protect it. Left open.
+- **ToF stop** (`rule_tof.png`): a box in no map is placed 0.8 m ahead. The robot stops 'blocked' but **still touches the
+  box** (6 ticks; no fall). The ToF read 0.122 m at the stop with a true gap of 0.10 m, and the robot needs about 9 cm to
+  stop from 0.4 m/s. One trial each at 0.25 m (touched) and 0.30 m (did not). The owner kept the spec's 0.15 m.
+
+### Recording
+
+`docs/renders/loc_4f/tap_to_go.mp4`: 79 s, two taps (kitchen, then the kids' room) on the estimate only, at simulation
+speed (computing it took about 6 minutes). Follow view with the ghost and ellipse, beside a top-down map with both trails.
+Both legs arrived, max error 1.8 cm, no counted contact. The robot is briefly hidden behind doors.
+
+### Phase 4 acceptance checklist
+
+- [ ] 4a: >= 98% with the true pose and >= 95% with 5 cm / 2 deg noise: **not met** (97% and 94%; accepted, decision 77).
+- [x] Sensor masses added; 60 s walk test and `nav_eval` still pass (4b: no fall; 98% with 1 fall in 300 pairs).
+- [x] Every sensor value in `config/sensors.yaml` cites its datasheet page or is marked tuning (4b; a pending value refuses
+  to run).
+- [x] Depth error grows with distance; fill rate reported passive and active (4b: `docs/renders/sensors_4b/`, fill table).
+- [x] Allan deviation of both IMUs matches the datasheets (4b: within 0.3-2% at tau = 1 s).
+- [x] All streams and the true pose logged to MCAP, replayable and openable in Foxglove (4b, `tools/sensor_record.py`).
+- [x] Drift reported for VO, leg odometry and IMU alone on the 5 walks (4c).
+- [ ] Filter NEES within its 95% bounds: **met for x, y, heading; not met for height** (4e).
+- [x] With map correction, within 5 cm and 2 deg for every recorded walk (4e: max 0.036 m, 0.75 deg).
+- [x] Corridors and doorways inflate the covariance (4e weak-direction table).
+- [x] A teleported robot is detected as 'lost' and stops (4e lost test; rerun in 4f with the new rule).
+- [ ] `nav_eval` on the estimate >= 95% success, zero wall or furniture contacts, zero falls: **success met** (98, 98,
+  96%); **contacts and falls not met** on all seeds (one 2-tick counted contact on seed 3, one fall on seed 5). The contact
+  rule allows arm touches inside doorway zones and the dining-table passage (decisions 45, 61): 18-22 runs had them.
+- [x] Robustness runs reported, no crash or fall (above).
+- [x] No room names or coordinates from this flat in `sensors/`, `perception/` or `nav/` code. Two older comments in `nav/`
+  name door_02 and door_04.
+
+Data: `work/loc_4f/` (not committed; the first evaluation's walks in `old_rule/`). Tables: `docs/renders/loc_4f/loc_eval.md`.

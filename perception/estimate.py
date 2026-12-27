@@ -33,7 +33,8 @@ result as late as its compute time makes it.
 Status (`status()`): 'ok', or 'lost' once map matching has failed `lost_min_fail` times in a row (low fitness, high RMSE, an
 implausible correction, or the filter's chi-square gate rejecting the fix: a large innovation) and no match has been accepted for
 `lost_after_s`. 'lost' is kept until `reset`: a lost robot stops (spec 4e step 6). A view with too few points or no map
-around it is no evidence either way and does not count.
+around it is no evidence either way and does not count. Nor does a low fitness or high RMSE from a view of under
+`lost_min_points` points (`lost_evidence`): looking out of the house's mapped surfaces leaves little to match.
 
 `offset` is the navigation centre in the base frame (xy), as nav/pose.py's GroundTruthPose takes it.
 No truth is read here: tests/test_perception_no_truth.py checks the package.
@@ -78,12 +79,23 @@ class EstParams:
     lost_min_fail: int = 5             # consecutive failed matches ... (tuning)
     lost_after_s: float = 3.0          # ... with no accepted match for this long -> lost (tuning)
     hist_every_s: float = 0.005        # pose history step, for seeding ICP at a frame's stamp
+    lost_min_points: int = 10000       # a low-fitness / high-RMSE match of a live cloud under this many points is not
+                                       # counted towards 'lost' (tuning, decision 114; good views give 14,000-17,000)
     innov_gate_p: float = 0.999        # innovation test of each map fix, chi-square 6 dof (as the filter's gate, decision 90)
     carry_margin_s: float = 0.1        # a fix older than the filter's history minus this is carried forward (decisions 101, 103)
     carry_drift_frac: float = 0.01     # odometry error per metre walked while a fix is carried forward: 4d's fused RPE over
                                        # 1 m is 0.5-0.8% (docs/report.md, 4d), rounded up
     carry_drift_dpm: float = 1.0       # heading drift, deg/min: 4d's fused heading drift is 0.16-0.88 deg/min, rounded up
     hist_s: float = 15.0               # pose history kept: a start-up (wide) match takes up to about 10 s here
+
+
+def lost_evidence(r, min_points: int) -> bool:
+    """Does a match the filter did not take count towards 'lost'? An accepted-by-ICP fix the filter rejected, or an
+    implausible correction, contradicts the estimate: it counts. A low fitness or high RMSE only counts when the view had
+    enough points to have matched well. Too few points or no map never counts."""
+    if r.ok or r.reason == "implausible":
+        return True
+    return r.reason in ("fitness", "rmse") and r.n_points >= min_points
 
 
 class EstimatedPose:
@@ -316,7 +328,7 @@ class EstimatedPose:
         self.matches.append(r)
         if r.applied:
             self._fails = 0; self._t_ok = r.t
-        elif r.ok or r.reason in ("fitness", "rmse", "implausible"):
+        elif lost_evidence(r, self.k.lost_min_points):
             self._fails += 1                                 # a failed match, or a large innovation
         t_ok = self._t_ok if self._t_ok is not None else self._t0
         if self._status == "ok" and self._fails >= self.k.lost_min_fail and r.t - t_ok >= self.k.lost_after_s:

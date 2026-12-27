@@ -1,0 +1,161 @@
+"""Navigation on the estimated pose, live in the simulator (SPEC_PERCEPTION 4f step 1): the sensor rig, the estimator and the
+map matcher on one scene with a walker. House-agnostic.
+
+    stack = EstimateStack(m, d, walker, offset, seed=0)     # after walker.reset(): the robot stands at its known start pose
+    for each physics step:  walker.step(); stack.step()
+    stack.pose(), stack.sigma(), stack.lost(), stack.tof_range()
+
+The estimator is given the start pose once (the known spawn pose) and after that only sensor samples, in the order and as late
+as their latencies deliver them. A map match is computed when its frame arrives (the simulation waits) and reaches the filter
+`map_latency_s` of sim time later, one match at a time, as on the robot and as in tools/mapmatch_eval.py (decision 104).
+Camera frames nothing reads (projector-on frames between two matches) are not rendered, to save time.
+
+The truth is read here only to set the start pose; scoring is the caller's job.
+"""
+from __future__ import annotations
+
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+from perception.estimate import EstimatedPose, EstParams
+from perception.geometry import quat_to_mat, yaw_of
+from perception.mapmatch import MapMatcher, MatchParams, ReferenceMap
+from perception.robot import RobotModel
+from sensors.config import SensorConfig
+from sensors.rig import SensorRig
+
+ROOT = Path(__file__).resolve().parent.parent
+SCENE = ROOT / "model" / "scene_bhl_sensors.xml"
+_CACHE: dict = {}
+
+
+def nav_config(path: str | Path = ROOT / "config" / "nav.yaml") -> dict:
+    return yaml.safe_load(open(path, encoding="utf-8"))
+
+
+def robot_model() -> RobotModel:
+    """The estimator's robot model, loaded once per process. Windows: several processes opening the same mesh files at once
+    sometimes get "error opening file"; the files are fine, so try again."""
+    if "robot" not in _CACHE:
+        for k in range(6):
+            try:
+                _CACHE["robot"] = RobotModel(); break
+            except (ValueError, OSError):
+                if k == 5:
+                    raise
+                time.sleep(0.5 + 0.5 * k)
+    return _CACHE["robot"]
+
+
+def reference_map(cfg: dict) -> ReferenceMap:
+    e = cfg["estimator"]
+    f = ROOT / e["map_file"]
+    if "map" not in _CACHE:
+        if not f.exists():
+            raise FileNotFoundError(f"{f} is missing: build it with tools/build_reference_map.py")
+        _CACHE["map"] = ReferenceMap.load(f, z_max=e["map_z_max_m"])
+    return _CACHE["map"]
+
+
+class EstimateStack:
+    def __init__(self, m, d, walker, offset, seed: int = 0, nav_cfg: dict | None = None, overrides: dict | None = None,
+                 emitter: str | None = None):
+        """offset: the navigation centre in the base frame (sim.nav_bridge). overrides: config/sensors.yaml values for a
+        robustness run, e.g. {"camera_imu.clock_offset_s": 0.005}. emitter: alternate | active | passive."""
+        self.m, self.d, self.walker = m, d, walker
+        self.cfg = nav_cfg or nav_config()
+        e = self.cfg["estimator"]
+        self.sensor_cfg = SensorConfig(overrides=overrides)
+        emitter = emitter or e["emitter"]
+        self.latency = e["map_latency_s"]
+        ref = reference_map(self.cfg)
+        robot = robot_model()
+        self.rig = SensorRig(m, self.sensor_cfg, seed=seed, camera=True, mode=emitter, lockstep=True, queue=True,
+                             frame_filter=self._wants_frame)
+        self.matcher = MapMatcher(ref, robot.cam, MatchParams())
+        # matching is driven here (map_modes empty), so that its result can arrive late; VO stays inside the estimator
+        self.map_modes = ("passive",) if emitter == "passive" else ("active",)
+        p0 = d.qpos[walker.bq:walker.bq + 3].copy(); R0 = quat_to_mat(d.qpos[walker.bq + 3:walker.bq + 7].copy())
+        self.est = EstimatedPose(robot, p0, yaw_of(R0), K=self.rig.cam.K.K(), offset=offset, R0=R0, cfg=self.sensor_cfg,
+                                 matcher=self.matcher, params=EstParams(map_modes=()))
+        self._pending = None          # (sim time due, MatchResult)
+        self._t_map = -1e9            # stamp of the last frame matched
+        self._asked = False           # a lit frame has been rendered and not yet delivered
+        self._tof = None              # latest delivered forward ToF sample
+        self._tof_name = "tof/" + self.cfg["tof_stop"]["mount"]
+        self.wall = dict(match_s=0.0, feed_s=0.0)
+        self.dead: tuple = ()         # sensor name prefixes the estimator no longer gets (fault tests: a dead camera)
+
+    # ---- per physics step ------------------------------------------------------------------------------------------
+    def step(self) -> list:
+        """Call after every physics step. Returns the samples the sensors took at this step (for the viewer)."""
+        d = self.d
+        taken = self.rig.step(self.m, d)
+        for s in self.rig.queue.ready(float(d.time)):
+            if s.sensor == self._tof_name:
+                self._tof = s
+            if self.dead and s.sensor.startswith(self.dead):
+                continue
+            w0 = time.perf_counter()
+            self.est.feed(s)
+            self.wall["feed_s"] += time.perf_counter() - w0
+            if s.sensor == "d435i":
+                self._match(s)
+        if self._pending is not None and d.time >= self._pending[0]:
+            r = self._pending[1]; self._pending = None
+            self.est.map_apply(r)
+        return taken
+
+    def _match_due(self, stamp: float) -> bool:
+        return self._pending is None and stamp - self._t_map >= self.est.k.map_every_s - 1e-6
+
+    def _wants_frame(self, t: float, lit: bool) -> bool:
+        if not lit or self.map_modes == ("passive",):
+            return True                                             # visual odometry uses every projector-off frame
+        if not self._asked and self._match_due(t + self.rig.clock_offset):
+            self._asked = True
+            return True
+        return False
+
+    def _match(self, s) -> None:
+        fr = s.data
+        if fr.mode not in self.map_modes:
+            return
+        self._asked = False
+        if not (self.est.f.started and fr.depth is not None and self._match_due(s.stamp)):
+            return
+        self._t_map = s.stamp
+        w0 = time.perf_counter()
+        r = self.est.map_cloud(s.stamp, self.matcher.live_cloud(fr.depth, self.rig.cam.K))
+        self.wall["match_s"] += time.perf_counter() - w0
+        if r is not None:
+            self._pending = (float(self.d.time) + self.latency["wide" if r.wide else "seeded"], r)
+
+    # ---- what navigation and its rules read ------------------------------------------------------------------------
+    def pose(self) -> tuple[float, float, float]:
+        return self.est.pose()
+
+    def cov(self) -> np.ndarray:
+        return self.est.cov()
+
+    def sigma(self) -> float:
+        """Position 1 sigma of the navigation centre: the larger axis of its x, y covariance, m."""
+        return math.sqrt(max(float(np.linalg.eigvalsh(self.est.cov()[:2, :2]).max()), 0.0))
+
+    def lost(self) -> bool:
+        return self.est.status() == "lost"
+
+    def tof_range(self) -> float:
+        """Nearest valid zone of the latest forward ToF frame, m (inf: nothing, or no frame yet)."""
+        if self._tof is None:
+            return math.inf
+        r = self._tof.data[np.isfinite(self._tof.data)]
+        return float(r.min()) if len(r) else math.inf
+
+    def close(self) -> None:
+        if self.rig.cam is not None:
+            self.rig.cam.renderer.close()

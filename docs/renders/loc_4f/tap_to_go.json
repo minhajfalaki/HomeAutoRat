@@ -1,0 +1,40 @@
+{
+ "video": "docs\\renders\\loc_4f\\tap_to_go.mp4",
+ "frames": 1976,
+ "seconds": 79.0,
+ "status": "arrived",
+ "legs": [
+  {
+   "goal": [
+    8.45,
+    8.3
+   ],
+   "status": "arrived",
+   "reason": "",
+   "t": 37.84
+  },
+  {
+   "goal": [
+    2.05,
+    9.3
+   ],
+   "status": "arrived",
+   "reason": "",
+   "t": 77.56
+  }
+ ],
+ "loc": {
+  "n": 1976,
+  "max_m": 0.0184,
+  "rmse_m": 0.0087,
+  "max_yaw_deg": 0.37,
+  "rmse_yaw_deg": 0.12,
+  "max_sigma_m": 0.016,
+  "slow_s": 0.0,
+  "seed": 3119580453,
+  "matches": 91,
+  "applied": 89
+ },
+ "counted_contacts": 0,
+ "fell": false
+}
