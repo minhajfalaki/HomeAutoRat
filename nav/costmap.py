@@ -11,7 +11,7 @@ r_full elsewhere. Cost per metre:
   - inside a zone, the band r_zone <= dist < r_full (the arms can touch something there) costs a further
     arm_weight * (r_full - dist) / (r_full - r_zone): A* uses that band only where a doorway forces it, and crosses it at its
     middle (decision 48); plus movable_weight times the same ramp measured to movable parts only, because an arm brushing a
-    passive door leaf moves it (Phase 2 saw door_04 dragged shut), so a gap between a leaf and something static is crossed
+    passive door leaf moves it (Phase 2 saw one dragged shut), so a gap between a leaf and something static is crossed
     nearer the static side;
   - centring (SPEC_PERCEPTION 4a): outside zones, where the passage is narrow (the largest clearance within `centre_window` of a
     cell, M, is below r_full + gradient, i.e. a corridor under ~1.24 m wide), a further centre_weight * ((M - dist) / (M - r_full))^2:

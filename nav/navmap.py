@@ -24,7 +24,7 @@ class RobotFootprint:
     half_noarm: float        # the same without the arm geoms (decision 45)
     height: float            # top of the collision geoms above the soles
     margin: float = 0.02       # outside doorway zones; the spec's 0.05 split the apartment at 0.72 m passages (decision 56)
-    margin_zone: float = 0.05  # inside doorway zones (decision 45; not shrunk for door_02)
+    margin_zone: float = 0.05  # inside doorway zones (decision 45; not shrunk for the narrowest doorway)
 
     @property
     def r_full(self) -> float:

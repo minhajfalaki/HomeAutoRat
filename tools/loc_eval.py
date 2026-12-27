@@ -4,14 +4,14 @@ are simulated, the estimator reads only them, navigation reads the estimate; the
     .venv/Scripts/python.exe tools/loc_eval.py walks   [--workers 3]     # the walk through every room, 3 sensor-noise seeds
     .venv/Scripts/python.exe tools/loc_eval.py robust  [--workers 3]     # passive projector, 5 ms clock offset, plainest walls
     .venv/Scripts/python.exe tools/loc_eval.py nav     [--workers 8]     # nav_eval, 100 pairs: true pose, then 3 seeds
-    .venv/Scripts/python.exe tools/loc_eval.py rules                     # 'uncertain' with half speed, and the ToF stop
+    .venv/Scripts/python.exe tools/loc_eval.py rules   [--workers 2] [--only tof camera uncertain flight | tofonly]   # the safety rules, shown working
     .venv/Scripts/python.exe tools/loc_eval.py record                    # video of a tap-to-go trip on the estimate
     .venv/Scripts/python.exe tools/loc_eval.py report                    # tables (docs/renders/loc_4f/loc_eval.md)
 
 A walk is a tools/nav_eval.py case with one goal per leg, so it is scored the same way (contacts, falls, arrival), plus the
 estimate's error at every policy tick (25 Hz): horizontal position of the navigation centre and heading.
 House-specific (routes, points in this flat), like the rest of tools/.
-Outputs: work/loc_4f/ (full data, not committed), docs/renders/loc_4f/ (tables, plots, the video).
+Outputs: work/changing_5a/ (full data and flight recordings, not committed), docs/renders/changing_5a/ (tables, plots, the video).
 """
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ import nav_eval as NE
 import odom_walks as OW
 from sim.estimated import SCENE
 
-WORK = ROOT / "work/loc_4f"
-REN = ROOT / "docs/renders/loc_4f"
+WORK = ROOT / "work/changing_5a"
+REN = ROOT / "docs/renders/changing_5a"     # 4f's evidence stays in docs/renders/loc_4f
 SEEDS = (0, 1, 2)
 PY = sys.executable
 
@@ -50,7 +50,7 @@ def walk_case(name: str, route: str, seed: int, **est) -> dict:
     p = waypoints(route)
     yaw0 = math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0])
     return dict(name=name, kind="walk", expected="reachable", start=(p[0][0], p[0][1], yaw0), goal=p[1], then=p[2:],
-                est=dict(seed=seed * 100003 + zlib.crc32(name.split("__")[0].encode()), **est))
+                flight=str(WORK / "flights"), est=dict(seed=seed * 100003 + zlib.crc32(name.split("__")[0].encode()), **est))
 
 
 def walk_cases() -> list[dict]:
@@ -66,23 +66,29 @@ def robust_cases() -> list[dict]:
             walk_case("plain_walls__nominal", plain, 0)]
 
 
+def repeats(cases: list[dict], n: int = 3) -> list[dict]:
+    """Each case n times with its own sensor noise (SPEC_CHANGING_HOME 5a.3)."""
+    return [dict(c, rep=k, est=dict(c["est"], seed=c["est"]["seed"] + 7919 * k)) for c in cases for k in range(n)]
+
+
 def run_walk(case: dict) -> dict:
     NE.SCENE = SCENE
     r = NE._run(case)
     r["pass"], r["why"] = NE.judge(r)
     WORK.mkdir(parents=True, exist_ok=True); REN.mkdir(parents=True, exist_ok=True)
-    json.dump(r, open(WORK / f"{case['name']}.json", "w"), default=str)
+    json.dump(r, open(WORK / f"{NE.run_name(case)}.json", "w"), default=str)
     if r.get("_loc"):
-        plot_walk(r, REN / f"{case['name']}.png")
+        plot_walk(r, REN / f"{NE.run_name(case)}.png")
     return r
 
 
 def walks(cases: list[dict], workers: int) -> None:
     os.environ["NAV_EVAL_SCENE"] = str(SCENE)
+    cases = repeats(cases)
     with mp.get_context("spawn").Pool(min(workers, len(cases))) as pool:
         for r in pool.imap_unordered(run_walk, cases):
             L = r.get("loc") or {}
-            print(f"{r['name']:26s} {r['status']:10s} {r['why']}  legs {sum(g['status'] == 'arrived' for g in r['legs'])}  sim {r['sim_s']} s"
+            print(f"{NE.run_name(r):30s} {r['status']:10s} {r['why']}  legs {sum(g['status'] == 'arrived' for g in r['legs'])}  sim {r['sim_s']} s"
                   f"  max {100 * L.get('max_m', math.nan):.1f} cm  rmse {100 * L.get('rmse_m', math.nan):.1f} cm"
                   f"  heading {L.get('max_yaw_deg')} deg  contacts {r['contacts_counted']}  fell {r['fell']}  wall {r.get('wall_s')} s", flush=True)
 
@@ -129,15 +135,15 @@ def nav(workers: int, seeds) -> None:
 
 # ---- the rules, shown working ---------------------------------------------------------------------------------------------
 def rule_uncertain() -> dict:
-    """The camera dies mid-walk (the estimator gets no frames and no camera IMU): no VO, no map matching. 12 s later the leg
+    """The camera dies mid-walk (the estimator gets no frames and no camera IMU): no VO, no map matching. 1 s later the leg
     sensors die too (encoders, foot contacts), because on IMU + legs the position sigma grows too slowly to reach 20 cm on this
-    route. Expected: half speed above 10 cm, stop with 'uncertain' above 20 cm."""
+    route. (Since 5a the camera's own rule stops the robot after 10 s, so the legs die 1 s after the camera here.) Expected: half speed above 10 cm, stop with 'uncertain' above 20 cm."""
     case = walk_case("rule_uncertain", OW.WALKS["slow_loop"]["args"][1], 0)
     log = []
     def hook(d, stack, nav, sup, walker, sn):
         if d.time >= 8.0 and not stack.dead:
             stack.dead = ("d435i", "camera_imu"); log.append(("camera dies", round(d.time, 2)))
-        if d.time >= 20.0 and "encoders" not in stack.dead:
+        if d.time >= 9.0 and "encoders" not in stack.dead:
             stack.dead += ("encoders", "contact/"); log.append(("legs die", round(d.time, 2)))
         x, y, _ = sn.pose.pose()
         log.append((round(d.time, 2), x, y, sup.slow, nav.status, float(walker.cmd[0])))
@@ -181,51 +187,157 @@ def rule_uncertain() -> dict:
     return out
 
 
-def rule_tof() -> dict:
-    """A box that is in no map is put on the path ahead of the walking robot. Expected: stop with 'blocked', no touch."""
-    spec = mujoco.MjSpec.from_file(str(SCENE))
-    box = spec.worldbody.add_body(name="obstacle", mocap=True, pos=[0.0, 0.0, -5.0])     # parked under the floor
-    half = (0.05, 0.25, 0.45)
-    box.add_geom(name="obstacle_box", type=mujoco.mjtGeom.mjGEOM_BOX, size=list(half), rgba=[0.8, 0.3, 0.2, 1.0],
-                 group=1)     # a visual group: what the sensors see (sensors/raycast.py)
-    m = spec.compile(); d = mujoco.MjData(m)
+_BOX: dict = {}
+
+
+def _box_world(half) -> dict:
+    """The sensor scene plus one box that is not part of the house, parked under the floor."""
     from robot.walker import Walker
     from sim.nav_bridge import SceneNav
     from sim.scene import reset_scene
+    spec = mujoco.MjSpec.from_file(str(SCENE))
+    box = spec.worldbody.add_body(name="obstacle", mocap=True, pos=[0.0, 0.0, -5.0])
+    box.add_geom(name="obstacle_box", type=mujoco.mjtGeom.mjGEOM_BOX, size=list(half), rgba=[0.8, 0.3, 0.2, 1.0],
+                 group=1)     # a visual group: what the sensors see (sensors/raycast.py)
+    m = spec.compile(); d = mujoco.MjData(m)
     reset_scene(m, d)
-    w = Walker(m, d); sn = SceneNav(m, d, w)
+    w = Walker(m, d)
+    return dict(m=m, d=d, w=w, sn=SceneNav(m, d, w, new_bodies=("obstacle",)))
+
+
+def rule_tof(v: float = 0.4, rep: int = 0, live: bool = True) -> dict:
+    """The 4f box test at a given top speed (SPEC_CHANGING_HOME 5a.4): a box that is in no map is put 0.8 m ahead of the walking
+    robot. Expected: stop with 'blocked', no touch (checked at every physics step). Repeats differ in sensor noise and in where
+    the box appears, so in the gait phase at the stop. live: the whole estimator; else the true pose with the forward ToF alone."""
+    half = (0.05, 0.25, 0.45)
+    if not _BOX:                                  # one model per process
+        for k in range(6):                        # Windows: a mesh file another process is opening sometimes fails to open
+            try:
+                _BOX.update(_box_world(half)); break
+            except (ValueError, OSError):
+                if k == 5:
+                    raise
+                time.sleep(0.5 + 0.5 * k)
+    m, d, w, sn = (_BOX[k] for k in ("m", "d", "w", "sn"))
+    d.mocap_pos[0] = [0.0, 0.0, -5.0]
     NE._W.clear(); NE._W.update(m=m, d=d, w=w, sn=sn)
     gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "obstacle_box")
-    sid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, "tof_front")
-    case = walk_case("rule_tof", "living,balcony", 0)
-    log = dict(placed_t=None, stop_t=None, touches=0)
-    start = np.array(case["start"][:2])
+    from sim.nav_bridge import geom_points
+    case = walk_case(f"rule_tof_{v:g}{'' if live else '_tofonly'}", "living,balcony", 0)
+    case.update(v_max=v, rep=rep, then=[])
+    if live:
+        case["est"]["seed"] += 7919 * rep
+    else:
+        case.pop("est"); case.update(tof_stop=True, tof_seed=rep)
+    log = dict(v=v, rep=rep, live=live, placed_t=None, stop_t=None)
+    start = np.array(case["start"][:2]); xs = []
     def gap():
-        """True distance from the forward ToF to the box's near face, along the box's x axis."""
-        R = d.geom_xmat[gid].reshape(3, 3)
-        return float(abs((d.geom_xpos[gid] - d.site_xpos[sid]) @ R[:, 0]) - half[0])
+        """True distance from the robot's foremost point to the box's near face, along the box's x axis."""
+        ax = d.geom_xmat[gid].reshape(3, 3)[:, 0]; face = float(d.geom_xpos[gid] @ ax) - half[0]
+        return face - max(float((geom_points(m, d, g) @ ax).max()) for g in sn.robot.geoms)
     def hook(d, stack, nav, sup, walker, sn):
-        x, y, yaw = sn.pose.pose()
-        if log["placed_t"] is None and nav.status == "walking" and math.hypot(x - start[0], y - start[1]) > 0.3 and walker.cmd[0] > 0.15:
+        x, y, yaw = sn.pose.pose(); xs.append((d.time, x, y))
+        if log["placed_t"] is None and nav.status == "walking" and math.hypot(x - start[0], y - start[1]) > 0.3 + 0.008 * rep and walker.cmd[0] > 0.15:
             d.mocap_pos[0] = [x + 0.8 * math.cos(yaw), y + 0.8 * math.sin(yaw), half[2]]
             d.mocap_quat[0] = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
+            mujoco.mj_kinematics(m, d)
             log["placed_t"] = round(d.time, 2)
         if log["placed_t"] is not None:
-            log["touches"] += any(gid in (d.contact[i].geom1, d.contact[i].geom2) for i in range(d.ncon))
+            g = gap(); log["gap_min_m"] = round(min(g, log.get("gap_min_m", 9.0)), 3); log["gap_end_m"] = round(g, 3)
             if log["stop_t"] is None and nav.status == "blocked":
-                log.update(stop_t=round(d.time, 2), gap_at_stop_m=round(gap(), 3), tof_range_at_stop_m=round(stack.tof_range(), 3))
-            log["gap_end_m"] = round(gap(), 3)
+                a = xs[-26] if len(xs) > 26 else xs[0]
+                log.update(stop_t=round(d.time, 2), tof_range_at_stop_m=round(sup.tof(), 3), gap_at_stop_m=round(g, 3),
+                           speed_before_mps=round(math.hypot(x - a[1], y - a[2]) / (d.time - a[0]), 3), cmd_before=round(log["cmd"], 2))
+            log["cmd"] = float(walker.cmd[0])
     case["hook"] = hook
     r = run_walk(case)
-    NE._W.clear()
-    return dict(**log, status_end=r["status"], fell=r["fell"])
+    NE._W.clear(); log.pop("cmd", None)
+    return dict(log, touched_ticks=r.get("contact_classes", {}).get("ticks", {}).get("new_obstacle"), status_end=r["status"], fell=r["fell"],
+                reason=r.get("reason"))
 
 
-def rules() -> None:
+def rule_camera(rep: int = 0, floor: str = "open") -> dict:
+    """The camera dies 8 s into the walk (no frames, no camera IMU), nothing else does (SPEC_CHANGING_HOME 5a.5). Expected: half
+    speed 2 s later, stop with 'degraded' 10 s later, whatever sigma says. floor 'open': a route without floor steps, where half speed
+    shows; 'sill': the camera dies just before a sill, which is crossed at full speed all the same (sim/supervisor.py)."""
+    case = walk_case(f"rule_camera_{floor}", "hall,kitchen,hall" if floor == "open" else OW.WALKS["slow_loop"]["args"][1], 0)
+    case["rep"] = rep; case["est"]["seed"] += 7919 * rep; case["limit"] = 40.0
+    T, log = 2.2 + 0.3 * rep if floor == "open" else 8.0 + 0.7 * rep, []
+    def hook(d, stack, nav, sup, walker, sn):
+        if d.time >= T and not stack.dead:
+            stack.dead = ("d435i", "camera_imu")
+        log.append((float(d.time), sup.slow, nav.status, float(walker.cmd[0]), stack.vision_age(), bool(nav.follower and nav.follower.near_step())))
+    case["hook"] = hook
+    r = run_walk(case); L = np.array(r["_loc"])
+    slow = next((e for e in log if e[1] and e[0] > T), None); stop = next((e for e in log if e[2] == "degraded"), None)
+    at = lambda t, col: round(100 * float(L[np.searchsorted(L[:, 0], t).clip(0, len(L) - 1), col]), 1)
+    blind = [e for e in log if slow and slow[0] + 0.5 <= e[0] and e[2] == "walking"]        # 0.5 s: the command's own ramp
+    out = dict(rep=rep, floor=floor, camera_dies_t=T, half_speed_after_s=round(slow[0] - T, 2) if slow else None, top_cmd_before=round(max(e[3] for e in log if e[0] < T), 2),
+               top_cmd_half_speed=round(max([e[3] for e in blind if not e[5]], default=0.0), 2),
+               s_at_full_speed_near_step=round(0.04 * sum(e[5] and e[3] > 0.25 for e in blind), 1),
+               stop_after_s=round(stop[0] - T, 2) if stop else None, status_end=r["status"],
+               longest_camera_gap_before_s=round(max(e[4] for e in log if e[0] < T), 2),
+               sigma_at_stop_cm=at(stop[0], 3) if stop else None, error_at_stop_cm=at(stop[0], 1) if stop else None, fell=r["fell"])
+    if rep == 0 and floor == "open":
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 5), sharex=True)
+        a1.plot(L[:, 0], 100 * L[:, 3], color="#888888", label="position sigma"); a1.plot(L[:, 0], 100 * L[:, 1], color="#f2a600", label="true error")
+        a1.set_ylabel("cm"); a1.legend(fontsize=8); a1.set_title("Camera cut: half speed after 2 s, 'degraded' stop after 10 s", fontsize=10, loc="left")
+        a2.plot([e[0] for e in log], [e[3] for e in log], color="#191919", lw=0.8); a2.set_ylabel("commanded vx (m/s)"); a2.set_xlabel("sim time (s)")
+        for a in (a1, a2):
+            for t, c in ((T, "#3a8bff"), (slow and slow[0], "#888888"), (stop and stop[0], "#d03b3b")):
+                if t:
+                    a.axvline(t, color=c, lw=1)
+        fig.tight_layout(); fig.savefig(REN / "rule_camera.png", dpi=110); plt.close(fig)
+    return out
+
+
+def rule_flight() -> dict:
+    """A deliberate failure for the flight recorder (SPEC_CHANGING_HOME 5a.2): the robot is shoved sideways late enough in a walk
+    that the recorder's 30 s have rolled over, and falls."""
+    case = walk_case("deliberate_fall", OW.WALKS["slow_loop"]["args"][1], 0)
+    case["limit"] = 60.0; T = 36.0; done = []
+    def hook(d, stack, nav, sup, walker, sn):
+        if d.time >= T and not done:
+            done.append(float(d.time)); yaw = sn.pose.pose()[2]
+            d.qvel[walker.bd:walker.bd + 2] += 2.5 * np.array([-math.sin(yaw), math.cos(yaw)])
+    case["hook"] = hook
+    r = run_walk(case)
+    return dict(shoved_t=done[0] if done else None, status_end=r["status"], fell=r["fell"], flights=r.get("flights"))
+
+
+def _rule(job):
+    os.environ["NAV_EVAL_SCENE"] = str(SCENE)
     REN.mkdir(parents=True, exist_ok=True)
-    out = dict(uncertain=rule_uncertain(), tof=rule_tof())
-    json.dump(out, open(REN / "rules.json", "w"), indent=1)
-    print(json.dumps(out, indent=1))
+    name, kw = job
+    t0 = time.perf_counter()
+    r = globals()[f"rule_{name}"](**kw)
+    try:
+        import psutil
+        r["peak_mb"] = round(psutil.Process().memory_info().peak_wset / 1e6)
+    except (ImportError, AttributeError):
+        pass
+    return name, dict(r, wall_s=round(time.perf_counter() - t0))
+
+
+def rules(workers: int = 2, only=None) -> None:
+    """Every rule test as its own job; results are merged into rules.json."""
+    jobs = [("tof", dict(v=v, rep=k)) for v in (0.25, 0.4) for k in range(3)] + [("camera", dict(rep=k, floor=f)) for f in ("open", "sill") for k in range(3)] \
+        + [("uncertain", {}), ("flight", {})]
+    if only == ["tofonly"]:
+        jobs = [("tof", dict(v=v, rep=k, live=False)) for v in (0.25, 0.4) for k in range(12)]
+    elif only:
+        jobs = [j for j in jobs if j[0] in only]
+    REN.mkdir(parents=True, exist_ok=True); f = REN / "rules.json"
+    got: dict = {}
+    with mp.get_context("spawn").Pool(min(workers, len(jobs)), maxtasksperchild=4) as pool:
+        for name, r in pool.imap_unordered(_rule, jobs):
+            print(name, json.dumps(r), flush=True); got.setdefault(name + ("_tofonly" if r.get("live") is False else ""), []).append(r)
+    out = json.load(open(f)) if f.exists() else {}            # read now: another run may have added its tests meanwhile
+    out.update({k: sorted(v, key=lambda r: (r.get("v", 0), r.get("floor", ""), r.get("rep", 0))) for k, v in got.items()})
+    json.dump(out, open(f, "w"), indent=1)
 
 
 # ---- the recording --------------------------------------------------------------------------------------------------------
@@ -344,12 +456,12 @@ def report() -> None:
     L = ["# loc_eval (SPEC_PERCEPTION 4f)", "", "## Walks", "",
          "| run | end | legs | sim s | max error cm | RMSE cm | max heading deg | heading RMSE deg | max sigma cm | counted contact ticks | fell |",
          "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for c in walk_cases() + robust_cases():
-        f = WORK / f"{c['name']}.json"
+    for c in repeats(walk_cases() + robust_cases()):
+        f = WORK / f"{NE.run_name(c)}.json"
         if not f.exists():
             continue
         r = json.load(open(f)); e = r.get("loc") or {}
-        L.append(f"| {r['name']} | {r['status']} {r.get('reason', '')} | {sum(g['status'] == 'arrived' for g in r['legs'])}/{1 + len(c['then'])} "
+        L.append(f"| {NE.run_name(r)} | {r['status']} {r.get('reason', '')} | {sum(g['status'] == 'arrived' for g in r['legs'])}/{1 + len(c['then'])} "
                  f"| {r['sim_s']} | {100 * e.get('max_m', math.nan):.1f} | {100 * e.get('rmse_m', math.nan):.1f} | {e.get('max_yaw_deg')} "
                  f"| {e.get('rmse_yaw_deg')} | {100 * e.get('max_sigma_m', math.nan):.1f} | {r['contacts_counted']} | {'yes' if r['fell'] else 'no'} |")
     L += ["", "## nav_eval, 100 pairs and the named and doorway cases", "",
@@ -374,6 +486,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=("walks", "robust", "nav", "rules", "record", "report"))
     ap.add_argument("--workers", type=int, help="processes (default: 3 for walks, 8 for nav)")
+    ap.add_argument("--only", nargs="*", help="rules: which tests (tof, camera, uncertain, flight; or tofonly: 24 box stops without the estimator)")
     ap.add_argument("--seeds", type=int, nargs="*", default=list(SEEDS))
     a = ap.parse_args()
     if a.what == "walks":
@@ -383,7 +496,7 @@ def main():
     elif a.what == "nav":
         nav(a.workers or 8, a.seeds)
     elif a.what == "rules":
-        rules()
+        rules(a.workers or 2, a.only)
     elif a.what == "record":
         record()
     if a.what != "nav" and a.what != "report":

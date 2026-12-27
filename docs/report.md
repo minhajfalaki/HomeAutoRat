@@ -743,3 +743,100 @@ Both legs arrived, max error 1.8 cm, no counted contact. The robot is briefly hi
   name door_02 and door_04.
 
 Data: `work/loc_4f/` (not committed; the first evaluation's walks in `old_rule/`). Tables: `docs/renders/loc_4f/loc_eval.md`.
+
+# Phase 5: changing home (SPEC_CHANGING_HOME.md)
+
+## 5a: Phase 4 close-out and safety fixes (gate approved by the owner 2026-12-27; decisions 116-123)
+
+| Gate item | Result |
+|---|---|
+| Box stop test, 0.25 and 0.4 m/s | **No touch in 6 of 6 live runs** (3 per speed), nor in 24 faster runs without the estimator |
+| Camera-cut test | **6 of 6 stop with 'degraded'**, 10.1-10.9 s after the cut; half speed after 2.1-2.9 s, except on floor steps |
+| Flight-recorder file from a deliberate failure | `work/changing_5a/flights/deliberate_fall__fell.mcap` (371 MB, not committed) |
+
+### Box stop test
+
+`tools/loc_eval.py rules --only tof`: a box in no map appears 0.8 m ahead of the walking robot. Touches are checked at every
+physics step; the gap is from the robot's foremost point (usually a foot) to the box.
+
+| top speed | runs | touched | ToF range at the stop | smallest gap | fell |
+|---|---|---|---|---|---|
+| 0.25 m/s, live estimate | 3 | 0 | 0.25-0.28 m | 12.9 cm | 0 |
+| 0.4 m/s, live estimate | 3 | 0 | 0.42-0.44 m | 13.3 cm | 0 |
+| 0.25 m/s, true pose + ToF | 12 | 0 | 0.24-0.28 m | 7.9 cm | 0 |
+| 0.4 m/s, true pose + ToF | 12 | 0 | 0.38-0.44 m | 7.2 cm | 0 |
+
+The 24 runs without the estimator are not all independent: several share the same gait phase (10 and 7 distinct outcomes).
+
+Stopping measured on flat floor (`tools/stop_bench.py`, 12 gait phases per speed, no falls):
+
+| command m/s | sensor travels, mean / max | foot ahead of the sensor, max | range needed, max |
+|---|---|---|---|
+| 0.2 | 6.7 / 7.4 cm | 7.2 cm | 12.6 cm |
+| 0.25 | 9.4 / 10.1 cm | 6.8 cm | 16.4 cm |
+| 0.3 | 13.2 / 13.7 cm | 6.6 cm | 19.4 cm |
+| 0.35 | 16.6 / 17.5 cm | 7.4 cm | 22.9 cm |
+| 0.4 | 21.5 / 24.2 cm | 8.3 cm | 30.5 cm |
+
+This is more than the 9 cm 4f reported from one trial. The range needed excludes sensor delay (up to 0.17 s, 7 cm at 0.4 m/s)
+and the 5 cm margin. The rule adds the foot's reach to the spec's formula (decision 117).
+
+**Cost: two new false stops.** All 122 `nav_eval` cases, once each, true pose with the ToF rule on (`--pose truth --tof-stop`):
+115/119 reachable cases pass, against 117/119 without the rule in 4f. `room_bath_to_toilet` and `pair_003` now end 'blocked' at the
+same place: the step into the attached toilet, which must be crossed at 0.4 m/s, with the room's own open door leaf (door_06) 0.42 m from the sensor. The other
+two failures (`door_door_05`, `pair_083`, 'stuck') are 4f's. Left as it is; see the next paragraph.
+
+**A fix was tried on the recordings and dropped** (2026-12-27, decision 122): counting only ToF readings on the curve the robot is walking
+(speed and turn rate, robot half width). Replayed on the three saved stops, it would still have stopped the robot every time: the leaf is
+12-23 cm off the curve and the robot is 32 cm wide to each side. Nothing was built, so the box test and `nav_eval` were not rerun.
+What the recordings show instead: the robot passes the corner in its path by about 15-20 cm before turning into the room, then steers
+back left to the path at step speed, which points it at the open door leaf.
+
+**The same stop happens on the live estimate.** One walk through every room (`every_room`, seed 0, one run, 153 s): 8 legs arrive, then
+'blocked' on the way into the attached toilet at (8.25, 5.63), the same place. Seed 0 completed all 11 legs in 4f. So this is a repeatable
+regression for that doorway, not noise. Otherwise the walk was normal: max error 2.5 cm and 0.58 deg, no counted contact, no fall, longest
+camera gap 0.19 s, never slowed.
+
+### Camera-cut test
+
+`tools/loc_eval.py rules --only camera`: the camera and its IMU die mid-walk, nothing else.
+
+| where | runs | half speed after | commanded speed | stop after | sigma / true error at the stop |
+|---|---|---|---|---|---|
+| open floor (hall to kitchen) | 3 | 2.1-2.7 s | 0.4 -> 0.2 m/s | 10.1-10.7 s | 3.5-3.7 / 6.9-7.3 cm |
+| just before the balcony sill | 3 | 2.2-2.9 s | stays 0.4 m/s near the sill, then 0.2 | 10.2-10.9 s | 2.9-3.1 / 2.9-5.8 cm |
+
+- Up to 0.9 s of the delay is a map match of the last good frame still arriving (matches take 0.8 s).
+- The true error is up to twice sigma at the stop, so the sigma rule alone would not have acted.
+- **On floor steps the robot does not slow down** (up to about 3.4 s at 0.4 m/s while blind): below about 0.35 m/s the
+  walking policy stalls on the edge (decisions 57, 108).
+- The longest normal gap between camera results in these runs was 0.16 s, far from the 2 s limit.
+- The 'uncertain' rule still works: with the leg sensors cut 1 s after the camera it stops at sigma 20.8 cm (`rule_uncertain.png`).
+
+Plots: `docs/renders/changing_5a/rule_camera.png` (open floor) and `rule_camera_sill__r{0,1,2}.png`.
+
+### Flight recorder
+
+The robot was shoved sideways at 36 s of a live walk and fell. The file holds 30 s before the fall and 1 s after: both IMUs, the
+encoders, 4 foot switches, 3 ToF sensors, 502 camera frames (left, right, depth), the estimate, the true pose, the commands,
+the navigation state and the scene's joint state. It was read back with `sensors.replay`: every stream spans the window. Its one-line
+summary (`.txt` beside it, and in the metadata):
+
+> deliberate_fall: fell at 36.44 s, at (3.39, 6.30) heading 175 deg, nav walking/turn, cmd (0.00, 0.00, 0.00), tilt 49 deg;
+> estimate off 97.9 cm, sigma 1.5 cm, camera age 0.0 s; last contact 36.28 s: base->world
+
+A live recording is 200-400 MB, so many failures fill the disk quickly (`work/` is not committed). True-pose runs have no
+sensors to record; theirs are under 2 MB. The recorder was also useful at once: it explained the two false stops above.
+
+### Repeats and contact classes
+
+- `nav_eval` and `loc_eval` run every case 3 times by default and report passes out of 3 per case (`cases_by_passes`, and a table
+  of every case that failed a run).
+- Contacts in the 122 true-pose runs: new obstacles 0, static house 16 runs, movable parts 6 runs. **door_04 was pushed 44 deg by
+  an arm in a run that passes the old rule**, which allows arm contact in doorways. 5e and 5f address this.
+
+### Not done here
+
+- **The full `nav_eval` on the live estimate, 3 runs per case**, was not run: from 4f's timings it takes about 1 h 45 min or more. The
+  figures above come from the true pose, one run per case.
+- `main` was fast-forwarded locally to Phase 4's end but not pushed (decision 116).

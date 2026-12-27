@@ -130,7 +130,9 @@ class SceneNav:
     """Everything the navigator needs from one MuJoCo scene with a walker in it."""
 
     def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict = DEFAULT_MANIFEST,
-                 cfg: MapConfig = MapConfig()):
+                 cfg: MapConfig = MapConfig(), new_bodies=()):
+        """new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
+        and never count as floor; contacts with them are never allowed. For scoring: navigation is not told about them."""
         self.m, self.d, self.walker = m, d, walker
         man = manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
         self.robot = robot_geometry(m, walker)
@@ -142,6 +144,11 @@ class SceneNav:
         self.q_hinge = np.array([m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE for j in self.house_joints], bool)
         coll = [g for g in range(m.ngeom) if (m.geom_contype[g] or m.geom_conaffinity[g]) and m.geom_type[g] != mujoco.mjtGeom.mjGEOM_PLANE
                 and m.body_rootid[m.geom_bodyid[g]] != self.robot.root]
+        new = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in new_bodies}
+        if -1 in new:
+            raise ValueError(f"new_bodies not in the scene: {new_bodies}")
+        self.new_geoms = {g for g in coll if int(m.geom_bodyid[g]) in new}
+        coll = [g for g in coll if g not in self.new_geoms]
         self.static_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] == 0]
         self.movable_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] != 0]
         band = (cfg.band_lo, self.robot.footprint.height + cfg.band_above_robot)
@@ -174,7 +181,7 @@ class SceneNav:
                 continue
             ob = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.body_weldid[m.geom_bodyid[og]])) or "static"
             rb = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[rg]))
-            allowed = rg in arm and zone > 0
+            allowed = rg in arm and zone > 0 and og not in self.new_geoms
             out.append((rb, ob, allowed, zname if allowed else None, np.array(c.pos[:2])))
         return out
 
