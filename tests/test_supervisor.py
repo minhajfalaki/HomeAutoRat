@@ -1,4 +1,4 @@
-"""sim/supervisor.py (SPEC_PERCEPTION 4f steps 2-3): the uncertainty rules, the safety stop and 'lost', around a real Navigator
+"""sim/supervisor.py (SPEC_PERCEPTION 4f steps 2-3, SPEC_CHANGING_HOME 5a.4-5): the uncertainty rules, the safety stop, camera loss and 'lost', around a real Navigator
 with a stub map and follower.
 
     .venv/Scripts/python.exe tests/test_supervisor.py       (or pytest)
@@ -43,10 +43,11 @@ class Nav:
 
 
 def make(step=False, **state):
-    s = dict(sigma=0.02, lost=False, tof=math.inf)
+    s = dict(sigma=0.02, lost=False, tof=math.inf, age=0.0)
     s.update(state)
     nav = Nav(step)
-    return nav, Supervisor(nav, Rules(), sigma=lambda: s["sigma"], lost=lambda: s["lost"], tof=lambda: s["tof"]), s
+    return nav, Supervisor(nav, Rules(), sigma=lambda: s["sigma"], lost=lambda: s["lost"], tof=lambda: s["tof"],
+                           vision_age=lambda: s["age"]), s
 
 
 def test_sigma_rules():
@@ -77,9 +78,44 @@ def test_tof_stops_only_in_the_walking_direction():
         nav, sup, _ = make(tof=0.12)
         sup.update(0.0, 0.04, cmd)
         assert (nav.status == "blocked") == stops, (cmd, nav.status)
-    nav, sup, _ = make(tof=0.16)
-    sup.update(0.0, 0.04, (0.3, 0.0, 0.0))
+    nav, sup, _ = make(tof=0.60)
+    sup.update(0.0, 0.04, (0.4, 0.0, 0.0))
     assert nav.status == "walking"
+
+
+def test_tof_range_grows_with_speed():
+    r = Rules(tof_braking=0.5, tof_latency_s=0.2, tof_margin_m=0.05, tof_front_m=0.1)
+    assert abs(r.stop_range(0.4) - (0.16 + 0.08 + 0.15)) < 1e-9 and abs(r.stop_range(0.0) - 0.15) < 1e-9
+    for v, stops in ((0.4, True), (0.2, False)):                  # the same range: too close at 0.4 m/s, fine at 0.2
+        nav, sup, _ = make(tof=0.32)
+        sup.update(0.0, 0.04, (v, 0.0, 0.0))
+        assert (nav.status == "blocked") == stops, v
+
+
+def test_camera_loss_slows_then_stops_whatever_sigma_says():
+    nav, sup, s = make(sigma=0.01, age=1.9)
+    base = FollowerParams()
+    sup.update(0.0, 0.04)
+    assert nav.follower.p.v_max == base.v_max
+    s["age"] = 2.1
+    sup.update(0.1, 0.04)
+    assert nav.follower.p.v_max == base.v_max / 2 and nav.status == "walking"
+    s["age"] = 0.0
+    sup.update(0.2, 0.04)
+    assert nav.follower.p.v_max == base.v_max                     # the camera is back
+    s["age"] = 10.1
+    sup.update(0.3, 0.04)
+    assert nav.status == "degraded" and nav.cancelled == 1
+    assert sup.set_goal(1.0, 1.0) == "degraded" and nav.goals == 0
+    s["age"] = 0.1
+    assert sup.set_goal(1.0, 1.0) == "walking" and nav.goals == 1
+
+
+def test_config_matches_the_rules():
+    from sensors.config import SensorConfig
+    from sim.estimated import nav_config
+    r = Rules.from_config(nav_config(), SensorConfig())
+    assert r == Rules(), r
 
 
 def test_lost_stops_and_refuses_goals():

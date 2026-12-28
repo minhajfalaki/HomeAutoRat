@@ -922,3 +922,57 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      (all detected; far case 3.5-10.4 s, was 3.0 s) and `nav_eval` on new seeds 3-5.
 115. **4f gate (Phase 4's final gate) approved by the owner** (2026-12-27), after trying it in the viewer. Recorded as known
      issues: one fall in seed 5 (cause unknown) and one 2-tick counted contact in seed 3.
+
+## Phase 5a: close-out and safety fixes (2026-12-27, SPEC_CHANGING_HOME.md)
+
+116. **`main` brought up to date by a local fast-forward** (`b1b832a` -> `cb478b5`). PRs 6-10 had been merged into
+     `step-1a-isolate-and-close`, which is GitHub's default branch, so `origin/main` stopped at Phase 4c. Not pushed: a push
+     to `main` publishes the Pages site, so that is the owner's step.
+117. **The ToF stop range has a fourth term, `front_m` = 0.083 m** (`config/nav.yaml`, `sim/supervisor.py`). The spec's formula
+     is v^2 / (2 braking) + v latency + margin. The foot swings up to 8 cm ahead of the sensor, more than the 5 cm margin, so
+     without this term the formula describes where the sensor stops, not the robot. v is the commanded speed (the estimate's
+     own speed carries the gait's sway).
+     - **Measured** (`tools/stop_bench.py`, flat floor, 0.2-0.4 m/s, 12 gait phases each): braking 0.40 m/s^2, reaction 0.095 s,
+       fitted to the largest travel per speed (largest residual 0.9 cm). From 0.4 m/s the sensor travels 21.5 cm on average and
+       24.2 cm at most, not the 9 cm of 4f's single trial.
+     - **Latency** 0.27 s = reaction 0.095 + ToF frame period 0.067 + ToF latency 0.067 + policy tick 0.04, all worst case.
+     - Stop range: 0.28 m at 0.25 m/s, 0.44 m at 0.4 m/s (was 0.15 m at any speed; replaces decision 110).
+118. **Camera loss is judged by what the filter accepted**, not by whether frames arrive: `EstimatedPose.vision_age()` is the
+     time since a visual-odometry result or map fix last passed the filter's gates. While 'degraded', new goals are refused
+     until the camera gives something again. Half speed follows the existing slow rule, so floor steps are still crossed at
+     full speed (decision 108).
+119. **Repeats:** each case runs 3 times (`--repeats`), each with its own sensor-noise seed; repeat 0 keeps the seed used
+     before 5a. Results, plots and recordings are named `<case>__r<k>`.
+120. **Contact classes are looked at after every physics step** (`sim/contacts.py`); the older counted / allowed rule (decision
+     45) still decides pass or fail and still looks once per policy tick (40 ms), so results stay comparable with 4f. New:
+     touching a new obstacle always fails a run. A moved part does not fail a run yet; the 5 deg limit is a 5f target.
+121. **Flight recorder** (`sim/flight.py`): the 30 s buffer is on disk in 5 s segments, because 30 s of camera frames would take
+     several hundred MB of memory per process. One file per kind of failure and run, written 1 s after the failure. It also
+     keeps the whole scene's joint state at 50 Hz, so a fall can be posed again. Used by `nav_eval` and `loc_eval`;
+     `lost_test`, `sensor_record` and the Phase 2 `floor_walk` tools have their own loops and do not have it.
+122. **Curve-based ToF check dropped; the straight-ahead rule stays** (2026-12-27). The owner approved trying it with checks, the first
+     being a replay on the saved stops at the attached toilet's step. It failed that one on 3 of 3 (docs/report.md, 5a), so it was
+     not built. The obstacle there is the open leaf of door_06, not a wall. That doorway stays blocked until the approach to it
+     changes (5e, or earlier if the owner says so).
+123. **5a gate approved by the owner** (2026-12-27), with the attached toilet's doorway left for 5e: the robot overshoots the corner
+     in its path there, steers back towards the open door_06 at step speed, and the stop rule halts it (decision 122).
+
+## Phase 5b: narrower robot trial (2026-12-27, SPEC_CHANGING_HOME.md)
+
+124. **The robot is chosen in `config/robot.yaml`** (`robot`, or the `ROBOT` environment variable for one run). `Walker` runs either policy; joints the
+     policy does not drive are held by their own PD at the pose given there. Each entry can also carry the follower speeds that robot
+     needs (`follower`), so choosing the robot chooses its speeds.
+125. **Tuck pose of `legs_tucked`** (left; right mirrored): shoulder pitch -0.2, roll -0.25, yaw 0.75, elbow pitch 0.9, elbow roll 0. The spec's
+     "within the hips' width" is impossible (shoulders reach +-0.211 m against +-0.147 m). Chosen for width, 4 cm from the torso, and nothing in the
+     view of the ToF sensors or the camera.
+126. **Follower settings for the legs policy: slowest walk 0.3 m/s, turns on the spot 1.0-1.1 rad/s** (tuning, on 25 pairs of seed 77). It stands still at
+     0.25 m/s and turns unreliably below 1.0 rad/s. Stored with the robot in `config/robot.yaml` since 129; `humanoid` keeps the old speeds.
+127. **Both robots were evaluated with both settings**, because the new settings alone make the current robot faster and touch doors more.
+128. **Repeats on the true pose start with a small offset** (`nav_eval --start-jitter`, up to 1 cm and 2 deg, same for both robots). Without it, three
+     runs of a case are identical.
+129. **5b gate approved by the owner; the default robot is now `legs_tucked`** (2026-12-27), with the settings of 126. The spec's three conditions were met.
+     `ROBOT=humanoid` runs the old one. Still to settle: 5e's planned 0.25 and 0.15 m/s are below what this robot walks.
+130. **The ToF stop's values from 5a are kept for `legs_tucked`** (2026-12-27): measured again, its stopping distance and reach ahead are within them
+     (docs/report.md, 5b). The own fit of the new data gives a negative reaction time, so it is not used.
+131. **Two doorways with false 'blocked' stops are left for 5e** (owner, 2026-12-28): the attached toilet (known from 5a) and, new, the way out of the
+     bathroom (1 of 3 live walks). With the ToF stop on, the walk through every room does not finish yet (docs/report.md, 5b).

@@ -61,6 +61,34 @@ def reference_map(cfg: dict) -> ReferenceMap:
     return _CACHE["map"]
 
 
+def _nearest(tof) -> float:
+    if tof is None:
+        return math.inf
+    r = tof.data[np.isfinite(tof.data)]
+    return float(r.min()) if len(r) else math.inf
+
+
+class TofOnly:
+    """The forward ToF alone, for testing the safety stop on the true pose without the slow estimator (nav_eval --tof-stop)."""
+
+    def __init__(self, m, d, seed: int = 0, nav_cfg: dict | None = None):
+        self.m, self.d = m, d
+        self.cfg = nav_cfg or nav_config(); self.sensor_cfg = SensorConfig()
+        self.rig = SensorRig(m, self.sensor_cfg, seed=seed, camera=False, queue=True)
+        self._name = "tof/" + self.cfg["tof_stop"]["mount"]
+        self.rig.sensors = [s for s in self.rig.sensors if s.name == self._name]
+        self._tof = None
+
+    def step(self) -> list:
+        taken = self.rig.step(self.m, self.d)
+        for s in self.rig.queue.ready(float(self.d.time)):
+            self._tof = s
+        return taken
+
+    def tof_range(self) -> float:
+        return _nearest(self._tof)
+
+
 class EstimateStack:
     def __init__(self, m, d, walker, offset, seed: int = 0, nav_cfg: dict | None = None, overrides: dict | None = None,
                  emitter: str | None = None):
@@ -149,12 +177,12 @@ class EstimateStack:
     def lost(self) -> bool:
         return self.est.status() == "lost"
 
+    def vision_age(self) -> float:
+        return self.est.vision_age()
+
     def tof_range(self) -> float:
         """Nearest valid zone of the latest forward ToF frame, m (inf: nothing, or no frame yet)."""
-        if self._tof is None:
-            return math.inf
-        r = self._tof.data[np.isfinite(self._tof.data)]
-        return float(r.min()) if len(r) else math.inf
+        return _nearest(self._tof)
 
     def close(self) -> None:
         if self.rig.cam is not None:

@@ -1,7 +1,8 @@
 """Walker: runs the Berkeley Humanoid Lite ONNX policy inside a MuJoCo model. One loop, no UDP, no gamepad.
 
 Public surface (SPEC_NAV): walk(vx, vy, wz), stop(), state(), reset(). Navigation uses only these.
-Contract: docs/policy_contract.md. Nothing here knows about a particular house; the robot is found by joint names.
+Contract: docs/policy_contract.md. config/robot.yaml picks the policy: `humanoid` drives all 22 joints; `legs_tucked` drives the 12
+leg joints and holds the arms at a fixed pose with their own PD. ROBOT=<name> overrides the choice for one process. Nothing here knows about a particular house; the robot is found by joint names.
 
 Timing: step() advances ONE physics step. Every `substeps` physics steps (policy_dt / physics_dt = 80) the policy runs
 (25 Hz); PD torques are recomputed every physics step against the held target, as upstream's MujocoSimulator does.
@@ -27,6 +28,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 UPSTREAM = REPO / "third_party" / "Berkeley-Humanoid-Lite"
 DEFAULT_CONFIG = UPSTREAM / "configs" / "policy_humanoid.yaml"
+ROBOTS = REPO / "config" / "robot.yaml"
 
 # Safe command envelope: 80% of the fully-surviving box measured in docs/envelope_sweep.csv (policy_contract.md section 7).
 CMD_LIMIT = np.array([0.4, 0.3, 1.2])            # |vx| m/s, |vy| m/s, |wz| rad/s
@@ -35,6 +37,21 @@ KICK_VX_MIN, KICK_VX_BELOW = -0.35, 0.35          # kick only if the new command
 CMD_RATE = np.array([0.8, 0.8, 2.5])             # max change per second (m/s^2, m/s^2, rad/s^2); validated by tools/bhl/walk_test.py
 STANDING_HEIGHT = 0.627                          # torso above lowest foot corner, docs/robot_notes.md section 3
 FALL_FRACTION, FALL_TILT_DEG = 0.6, 45.0
+
+
+def robot_name(name: str | None = None) -> str:
+    """The robot to use: the argument, else the environment variable ROBOT, else config/robot.yaml's `robot`."""
+    return name or os.environ.get("ROBOT") or yaml.safe_load(open(ROBOTS, encoding="utf-8"))["robot"]
+
+
+def robot_entry(name: str) -> dict:
+    """One entry of config/robot.yaml: policy_config (absolute path), hold ({joint: rad}, joints the policy does not drive) and
+    follower ({setting: value}, the speeds navigation must use with this robot)."""
+    robots = yaml.safe_load(open(ROBOTS, encoding="utf-8"))["robots"]
+    if name not in robots:
+        raise ValueError(f"robot {name!r} is not in {ROBOTS}: {sorted(robots)}")
+    e = robots[name]
+    return dict(policy_config=REPO / e["policy_config"], hold=dict(e.get("hold") or {}), follower=dict(e.get("follower") or {}))
 
 
 def quat_rotate_inverse(q: np.ndarray, v: np.ndarray) -> np.ndarray:
@@ -58,34 +75,47 @@ class PolicyRunner:
 
     Matches upstream RlController.update (policy_contract.md sections 6 and 8): previous action is the raw clipped
     policy output; target = clipped action * action_scale + default_joint_positions.
+    A policy may drive a subset of the joints (`action_indices`): it then observes only those, and the others' target is their
+    default position, or `hold` ({joint name: rad}) if given. Joint arrays in and out always cover every joint, in config order.
     """
 
-    def __init__(self, config: str | Path = DEFAULT_CONFIG, policy: str | Path | None = None):
+    def __init__(self, config: str | Path = DEFAULT_CONFIG, policy: str | Path | None = None, hold: dict | None = None):
         cfg = yaml.safe_load(open(config))
         self.cfg = cfg
         self.n = int(cfg["num_joints"])
-        if int(cfg["num_actions"]) != self.n or list(cfg["action_indices"]) != list(range(self.n)):
-            raise NotImplementedError("only full-joint policies (policy_humanoid) are supported; legs variant is a documented fallback")
-        self.default = np.asarray(cfg["default_joint_positions"], dtype=np.float32)
+        self.act_idx = np.asarray(cfg["action_indices"], dtype=int)            # joints the policy observes and drives
+        self.n_act = len(self.act_idx)
+        if int(cfg["num_actions"]) != self.n_act or int(cfg["num_observations"]) != 9 + 3 * self.n_act:
+            raise ValueError(f"{config}: num_actions, action_indices and num_observations do not fit together")
+        self.default = np.array(cfg["default_joint_positions"], dtype=np.float32)
+        for name, v in (hold or {}).items():
+            i = list(cfg["joints"]).index(name)
+            if i in self.act_idx:
+                raise ValueError(f"{name} is driven by the policy: it cannot be held")
+            self.default[i] = v
         self.scale = float(cfg["action_scale"])
         self.act_lo, self.act_hi = float(cfg["action_limit_lower"]), float(cfg["action_limit_upper"])
         path = Path(policy) if policy else UPSTREAM / cfg["policy_checkpoint_path"]
-        self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+        opts = ort.SessionOptions(); opts.intra_op_num_threads = 1     # a small network: a thread pool only slows parallel workers down
+        self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
         self.in_name = self.session.get_inputs()[0].name
         if self.in_name != "obs" or self.session.get_inputs()[0].shape != [1, int(cfg["num_observations"])]:
             raise ValueError(f"unexpected policy input {self.in_name} {self.session.get_inputs()[0].shape}")
-        self.prev_action = np.zeros(self.n, dtype=np.float32)
+        self.prev_action = np.zeros(self.n_act, dtype=np.float32)
 
     def reset(self) -> None:
         self.prev_action[:] = 0.0
 
     def act(self, cmd, gyro, quat, joint_pos, joint_vel):
-        """One policy tick. Returns (raw clipped action, target joint positions), both float32."""
+        """One policy tick. Returns (raw clipped action, target positions of every joint), both float32."""
+        k = self.act_idx
         obs = build_observation(np.asarray(cmd, np.float32), np.asarray(gyro, np.float32), np.asarray(quat, np.float32),
-                                np.asarray(joint_pos, np.float32), np.asarray(joint_vel, np.float32), self.prev_action, self.default)
+                                np.asarray(joint_pos, np.float32)[k], np.asarray(joint_vel, np.float32)[k], self.prev_action,
+                                self.default[k])
         act = np.clip(self.session.run(None, {self.in_name: obs[None]})[0][0], self.act_lo, self.act_hi).astype(np.float32)
         self.prev_action = act
-        return act, act * self.scale + self.default
+        target = self.default.copy(); target[k] = act * self.scale + self.default[k]
+        return act, target
 
 
 @dataclasses.dataclass
@@ -104,18 +134,24 @@ class WalkerState:
 
 
 class Walker:
-    def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, config: str | Path = DEFAULT_CONFIG,
+    def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, config: str | Path | None = None,
                  policy: str | Path | None = None, base_joint: str = "base_freejoint", torso_body: str = "imu_2",
                  foot_body_suffix: str = "ankle_roll", quat_sensor: str = "imu_quat", gyro_sensor: str = "imu_gyro",
-                 standing_height: float = STANDING_HEIGHT, spawn_pos=None, spawn_yaw: float | None = None):
+                 standing_height: float = STANDING_HEIGHT, spawn_pos=None, spawn_yaw: float | None = None,
+                 robot: str | None = None):
+        """robot: a name in config/robot.yaml (default: see robot_name). config: a policy config file instead, nothing held."""
         self.m, self.d = model, data
+        self.robot = None if config else robot_name(robot)
+        entry = robot_entry(self.robot) if self.robot else dict(policy_config=config, hold={}, follower={})
+        config = entry["policy_config"]
+        self.follower = entry["follower"]             # for sim.nav_bridge.SceneNav.nav_params
         cfg = yaml.safe_load(open(config))
         self.cfg = cfg
         self.policy_dt, self.physics_dt = float(cfg["policy_dt"]), float(cfg["physics_dt"])
         self.substeps = int(round(self.policy_dt / self.physics_dt))
         if abs(model.opt.timestep - self.physics_dt) > 1e-12:
             raise ValueError(f"model timestep {model.opt.timestep} != policy physics_dt {self.physics_dt}; set model.opt.timestep")
-        self.policy = PolicyRunner(config, policy)
+        self.policy = PolicyRunner(config, policy, entry["hold"])
         n = self.policy.n
         self.names = list(cfg["joints"])
         j = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, nm) for nm in self.names]
@@ -231,6 +267,10 @@ class Walker:
         cmd_in = self.cmd
         if self._kick_t > 0:
             cmd_in = np.array([KICK_VX, 0.0, 0.0]); self._kick_t -= self.policy_dt
+        self._act(cmd_in)
+
+    def _act(self, cmd_in) -> None:
+        """Run the policy on this command and hold its joint targets until the next tick."""
         _, tgt = self.policy.act(cmd_in, self.d.sensordata[self._gyro_sl], self.d.sensordata[self._quat_sl],
                                  self.d.qpos[self.qadr], self.d.qvel[self.dadr])
         self.target = tgt.astype(np.float64)

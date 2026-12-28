@@ -7,8 +7,16 @@ uncertainty:                     # position, 1 sigma, the larger axis of the nav
   half_speed_m: 0.10             # spec 4f step 2: above this, half speed
   stop_m: 0.20                   # spec 4f step 2: above this, stop and report 'uncertain'
 
-tof_stop:                        # safety stop only, no avoidance
-  range_m: 0.15                  # spec 4f step 3: anything closer than this in the walking direction
+camera_loss:                     # neither visual odometry nor map matching gives the filter anything (SPEC_CHANGING_HOME 5a.5)
+  half_speed_after_s: 2.0        # spec
+  stop_after_s: 10.0             # spec: stop with 'degraded', whatever sigma says
+
+tof_stop:                        # safety stop only, no avoidance. Stops when range < v^2 / (2 braking) + v latency + margin + front
+                                 # (SPEC_CHANGING_HOME 5a.4; v = commanded speed). Measured by tools/stop_bench.py on flat floor
+  braking_mps2: 0.40             # fit to the largest travel after a stop command, 0.2-0.4 m/s, 12 gait phases each
+  latency_s: 0.27                # 0.095 robot reaction (same fit) + ToF 0.067 frame + 0.067 latency + 0.04 policy tick, all worst case
+  margin_m: 0.05                 # spec: starting value
+  front_m: 0.083                 # the swinging foot's furthest reach ahead of the ToF while stopping (same runs)
   mount: tof_front               # config/sensors.yaml tof.mounts; the walking direction must be inside its horizontal field of view
   min_speed: 0.05                # m/s, tuning: slower commands (the follower's position hold in turns) are not "walking"
 

@@ -1,4 +1,4 @@
-"""The rules around navigation on an estimated pose (SPEC_PERCEPTION 4f steps 2-3, 4e step 6). nav/ is not changed: the
+"""The rules around navigation on an estimated pose (SPEC_PERCEPTION 4f steps 2-3, 4e step 6; SPEC_CHANGING_HOME 5a.4-5). nav/ is not changed: the
 supervisor sits between the caller and nav.navigator.Navigator.
 
     sup = Supervisor(nav, rules, sigma=..., lost=..., tof=...)
@@ -8,12 +8,16 @@ supervisor sits between the caller and nav.navigator.Navigator.
 Stops (the goal is cancelled, the robot told to stand, and the reason reported in nav.status):
   'lost'        the estimator reports lost (map matching has failed for too long). No goal is accepted while it stays lost.
   'uncertain'   position sigma above `stop_m`.
-  'blocked'     the forward ToF sees something closer than `range_m` and the robot is walking that way (safety stop only).
-Slow: position sigma above `half_speed_m` halves the follower's top speed, never below its slowest command (below that the
+  'degraded'    the camera has given nothing for `vision_stop_s` (neither visual odometry nor map matching), whatever sigma says:
+                without it the filter is overconfident (4f). No goal is accepted until it gives something again.
+  'blocked'     the forward ToF sees something closer than the robot needs to stop (`Rules.stop_range`: braking distance at the
+                commanded speed, reaction time, margin, and how far the feet reach ahead of the ToF) and it is walking that way
+                (safety stop only).
+Slow: position sigma above `half_speed_m`, or no camera result for `vision_slow_s`, halves the follower's top speed, never below its slowest command (below that the
 walking policy stands still, decision 51). Within reach of a floor step the speed is left alone: a slower walk stalls on the
 edge (decisions 43, 57). Turns in place keep their rate: the policy does not turn below about 0.6 rad/s (decision 51).
 
-No house and no simulator here: the three inputs are callables.
+No house and no simulator here: the inputs are callables.
 """
 from __future__ import annotations
 
@@ -21,30 +25,41 @@ import dataclasses
 import math
 from typing import Callable
 
-STOPS = ("lost", "uncertain", "blocked")
+STOPS = ("lost", "degraded", "uncertain", "blocked")
 
 
 @dataclasses.dataclass
 class Rules:
     half_speed_m: float = 0.10
     stop_m: float = 0.20
-    tof_range_m: float = 0.15
+    vision_slow_s: float = 2.0
+    vision_stop_s: float = 10.0
+    tof_braking: float = 0.40        # m/s^2
+    tof_latency_s: float = 0.27
+    tof_margin_m: float = 0.05
+    tof_front_m: float = 0.083
     tof_half_fov: float = math.radians(22.5)
     tof_min_speed: float = 0.05
 
     @classmethod
     def from_config(cls, nav_cfg: dict, sensor_cfg) -> "Rules":
-        u, s = nav_cfg["uncertainty"], nav_cfg["tof_stop"]
-        return cls(half_speed_m=u["half_speed_m"], stop_m=u["stop_m"], tof_range_m=s["range_m"], tof_min_speed=s["min_speed"],
+        u, s, c = nav_cfg["uncertainty"], nav_cfg["tof_stop"], nav_cfg["camera_loss"]
+        return cls(half_speed_m=u["half_speed_m"], stop_m=u["stop_m"], vision_slow_s=c["half_speed_after_s"], vision_stop_s=c["stop_after_s"],
+                   tof_braking=s["braking_mps2"], tof_latency_s=s["latency_s"], tof_margin_m=s["margin_m"], tof_front_m=s["front_m"],
+                   tof_min_speed=s["min_speed"],
                    tof_half_fov=math.radians(sensor_cfg.get("tof.fov_deg")[0]) / 2)
+
+    def stop_range(self, v: float) -> float:
+        """Forward ToF range (m) under which a robot commanded to walk at v (m/s) must be told to stop."""
+        return v * v / (2 * self.tof_braking) + v * self.tof_latency_s + self.tof_margin_m + self.tof_front_m
 
 
 class Supervisor:
     def __init__(self, nav, rules: Rules, sigma: Callable[[], float], lost: Callable[[], bool] = lambda: False,
-                 tof: Callable[[], float] = lambda: math.inf):
-        """sigma: position 1 sigma, m. lost: the estimator's verdict. tof: the nearest valid forward range, m (inf: none)."""
+                 tof: Callable[[], float] = lambda: math.inf, vision_age: Callable[[], float] = lambda: 0.0):
+        """vision_age: seconds since the camera (visual odometry or map matching) last gave the estimator anything. sigma: position 1 sigma, m. lost: the estimator's verdict. tof: the nearest valid forward range, m (inf: none)."""
         self.nav, self.rules = nav, rules
-        self.sigma, self.lost, self.tof = sigma, lost, tof
+        self.sigma, self.lost, self.tof, self.vision_age = sigma, lost, tof, vision_age
         self.slow = False
         self.max_sigma = 0.0
         self.slow_s = 0.0
@@ -53,15 +68,19 @@ class Supervisor:
         if self.lost():
             self._halt("lost", t)
             return self.nav.status
+        if self.vision_age() > self.rules.vision_stop_s:
+            self._halt("degraded", t)
+            return self.nav.status
         return self.nav.set_goal(x, y, yaw, t=t)
 
     def obstructed(self, cmd) -> bool:
-        """Something closer than the stop range, and the command walks towards it."""
+        """Something closer than the stop range at the commanded speed, and the command walks towards it."""
         vx, vy = float(cmd[0]), float(cmd[1])
         r = self.rules
-        if math.hypot(vx, vy) < r.tof_min_speed or abs(math.atan2(vy, vx)) > r.tof_half_fov:
+        v = math.hypot(vx, vy)
+        if v < r.tof_min_speed or abs(math.atan2(vy, vx)) > r.tof_half_fov:
             return False
-        return self.tof() < r.tof_range_m
+        return self.tof() < r.stop_range(v)
 
     def update(self, t: float, dt: float, cmd=(0.0, 0.0, 0.0)) -> None:
         nav = self.nav
@@ -69,13 +88,16 @@ class Supervisor:
             return
         if self.lost():
             return self._halt("lost", t)
+        age = self.vision_age()
+        if age > self.rules.vision_stop_s:
+            return self._halt("degraded", t)
         s = self.sigma()
         self.max_sigma = max(self.max_sigma, s)
         if s > self.rules.stop_m:
             return self._halt("uncertain", t)
         if self.obstructed(cmd):
             return self._halt("blocked", t)
-        self._speed(s > self.rules.half_speed_m, dt)
+        self._speed(s > self.rules.half_speed_m or age > self.rules.vision_slow_s, dt)
         nav.update(t, dt)
 
     # ---- internals --------------------------------------------------------------------------------------------------

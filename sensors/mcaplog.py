@@ -73,6 +73,18 @@ SCHEMAS = {
                                                            "pos": {"type": "array", "items": {"type": "number"}},
                                                            "vel": {"type": "array", "items": {"type": "number"}}}},
     "roborat.Command": {"type": "object", "properties": {"stamp": {"type": "number"}, **{k: {"type": "number"} for k in ("vx", "vy", "wz")}}},
+    # sim/flight.py (flight recorder)
+    "roborat.Estimate": {"type": "object", "properties": {
+        **{k: {"type": "number"} for k in ("stamp", "x", "y", "yaw", "sigma")}, "cov": {"type": "array", "items": {"type": "number"}},
+        "status": {"type": "string"}, "vision_age": {"type": "number"}}},
+    "roborat.Nav": {"type": "object", "properties": {
+        "stamp": {"type": "number"}, **{k: {"type": "string"} for k in ("status", "reason")}, "phase": {"type": ["string", "null"]},
+        "slow": {"type": "boolean"}, **{k: {"type": ["number", "null"]} for k in ("tof_range", "stop_range", "e_lat", "progress", "vx", "vy", "wz")},
+        **{k: {"type": "integer"} for k in ("replans", "path_version")}}},
+    "roborat.Event": {"type": "object", "properties": {"stamp": {"type": "number"}, "text": {"type": "string"}}},
+    "roborat.State": {"type": "object", "properties": {"stamp": {"type": "number"}, **{k: {"type": "array", "items": {"type": "number"}}
+                                                                                        for k in ("qpos", "qvel")}}},
+    "roborat.Contacts": {"type": "object", "properties": {"stamp": {"type": "number"}, "pairs": {"type": "array", "items": {"type": "string"}}}},
 }
 
 

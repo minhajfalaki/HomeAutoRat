@@ -25,24 +25,35 @@ Per run: outcome, time, walked length vs A* length, contacts, fall, final positi
 Contacts (decision 45): a contact between a robot geom and anything that is not walkable floor is
   allowed  if the robot geom is an arm geom and the robot's centre is inside a doorway zone;
   counted  otherwise (legs, feet, torso anywhere; arms outside the zones).
+Repeats (SPEC_CHANGING_HOME 5a.3): live runs do not repeat exactly, so every case runs --repeats times (3), each with its own
+sensor noise, and is reported as passes out of 3.
+Contact classes (5a.6, sim/contacts.py): new obstacles, static house, movable parts (with how far each part was moved), checked at
+every physics step and reported beside the counted / allowed rule of decision 45. Touching a new obstacle always fails the run.
+Flight recorder (5a.2, sim/flight.py): the last 30 s before any failure, in <out>/flights/<case>__r<repeat>__<failure>.mcap.
+Comparing robots (5b): --robot picks one from config/robot.yaml. The random pairs and doorway points depend on the robot's width, so write
+the list once (--save-cases F) and give it to both (--cases F). A true-pose run repeats exactly, so --start-jitter moves the start of
+repeats 1, 2, ... a little (seeded by case and repeat, the same for every robot). --follower v_min=0.3 ... overrides nav.follower settings.
+--tof-stop: with --pose truth, also runs the forward ToF and its safety stop (fast check for false stops).
+
 Outputs: work/nav_eval/results.csv, summary.json, summary.md (with --only: work/nav_eval/only/, pictures included); top-down plots of every failure in docs/renders/nav_eval/;
 GIFs of failures in docs/renders/nav_eval/ unless --no-gif.
 """
 from __future__ import annotations
 
+import os as _os
+_os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")     # numpy otherwise reserves ~600 MB per worker for its thread buffers
 import argparse, csv, json, math, multiprocessing as mp, shutil, sys, time
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
-STOPS = ("lost", "uncertain", "blocked")   # sim.supervisor.STOPS
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 
+from sim.supervisor import STOPS
+
 OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
-import os as _os
 SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
 SETTLE_S, AFTER_S = 0.5, 1.0
 UNREACHABLE_LIMIT_S = 2.0
@@ -76,21 +87,29 @@ NAMED = [
 _W: dict = {}
 
 
+def _load(load_scene):
+    """The scene as compiled by the parent process (NAV_EVAL_MJB) if there is one: compiling the XML leaves ~900 MB behind per worker."""
+    from sim.scene import reset_scene
+    f = _os.environ.get("NAV_EVAL_MJB")
+    if not f:
+        return load_scene(SCENE)
+    m = mujoco.MjModel.from_binary_path(f); d = mujoco.MjData(m); reset_scene(m, d)
+    return m, d
+
+
 def _world():
     """Per-process scene, walker, nav map (built once)."""
     if not _W:
         from robot.walker import Walker
         from sim.scene import load_scene
         from sim.nav_bridge import SceneNav
-        for k in range(6):          # Windows: a dozen workers opening the same mesh files at once sometimes get "error opening file"
+        for k in range(6):          # Windows: a dozen workers opening the same mesh or ONNX files at once sometimes fail to read them
             try:
-                m, d = load_scene(SCENE); break
-            except (ValueError, OSError):
+                m, d = _load(load_scene); w = Walker(m, d); sn = SceneNav(m, d, w); break
+            except Exception:
                 if k == 5:
                     raise
                 time.sleep(0.5 + 0.5 * k)
-        w = Walker(m, d)
-        sn = SceneNav(m, d, w)
         _W.update(m=m, d=d, w=w, sn=sn)
     return _W
 
@@ -108,7 +127,29 @@ def set_doors(m, d, doors: dict):
 
 
 def run_case(case: dict, record: bool = False) -> dict:
+    """One run. The flight recorder writes to case["flight"] (default logs/flights; None: off), also when the run crashes."""
+    box: dict = {}
+    try:
+        return _run_case(case, record, box)
+    except Exception as e:
+        if box.get("fr") is not None:
+            box["fr"].trigger("error", float(_W["d"].time), f"{run_name(case)}: {type(e).__name__}: {e}")
+        raise
+    finally:
+        if box.get("fr") is not None:
+            box["fr"].close()
+        if box.get("stack") is not None:
+            box["stack"].close()
+
+
+def run_name(c: dict) -> str:
+    return c["name"] + (f"__r{c['rep']}" if c.get("rep") is not None else "")
+
+
+def _run_case(case: dict, record: bool, box: dict) -> dict:
     from nav.navigator import Navigator, TERMINAL
+    from sim.contacts import ContactLog
+    from sim.flight import FlightRecorder
     from sim.scene import reset_scene
     W = _world(); m, d, w, sn = W["m"], W["d"], W["w"], W["sn"]
     reset_scene(m, d); set_doors(m, d, case.get("doors")); mujoco.mj_forward(m, d)
@@ -127,16 +168,49 @@ def run_case(case: dict, record: bool = False) -> dict:
         from nav.pose import NoisyPose
         pose_src = NoisyPose(sn.pose, lambda: d.time, sigma_xy=nz["xy"], sigma_yaw=math.radians(nz["yaw_deg"]), tau=nz["tau"],
                              max_xy=nz["xy"], max_yaw=math.radians(nz["yaw_deg"]), seed=nz["seed"])
-    stack = sup = None
+    stack = sup = tof = None
     ec = case.get("est")
     if ec is not None:                       # navigation on the estimate; scoring below stays on the true pose
         from sim.estimated import EstimateStack
         from sim.supervisor import Rules, Supervisor
         stack = EstimateStack(m, d, w, sn.robot.centre_offset, seed=ec["seed"], overrides=ec.get("overrides"), emitter=ec.get("emitter"))
-        pose_src = stack
-    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen)
+        pose_src = box["stack"] = stack
+    elif case.get("tof_stop"):
+        from sim.estimated import TofOnly
+        from sim.supervisor import Rules, Supervisor
+        tof = TofOnly(m, d, seed=case.get("tof_seed", 0))
+    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen, sn.nav_params())
     if stack is not None:
-        sup = Supervisor(nav, Rules.from_config(stack.cfg, stack.sensor_cfg), sigma=stack.sigma, lost=stack.lost, tof=stack.tof_range)
+        sup = Supervisor(nav, Rules.from_config(stack.cfg, stack.sensor_cfg), sigma=stack.sigma, lost=stack.lost, tof=stack.tof_range,
+                         vision_age=stack.vision_age)
+    elif tof is not None:
+        sup = Supervisor(nav, Rules.from_config(tof.cfg, tof.sensor_cfg), sigma=lambda: 0.0, tof=tof.tof_range)
+    if case.get("v_max"):
+        import dataclasses
+        nav.p.follower = dataclasses.replace(nav.p.follower, v_max=case["v_max"], v_min=min(nav.p.follower.v_min, case["v_max"]))
+    if case.get("follower"):
+        import dataclasses
+        nav.p.follower = dataclasses.replace(nav.p.follower, **case["follower"])
+    classes = ContactLog(sn)
+    fr = None
+    fdir = case.get("flight", str(ROOT / "logs/flights"))
+    if fdir:
+        rig = stack.rig if stack is not None else tof.rig if tof is not None else None
+        cfg = stack.sensor_cfg if stack is not None else tof.sensor_cfg if tof is not None else None
+        fr = box["fr"] = FlightRecorder(
+            fdir, run_name(case), meta=dict(case={k: v for k, v in case.items() if k != "hook"}, scene=str(SCENE)),
+            enc_names=rig.enc.names if rig else None, K=stack.rig.cam.K if stack is not None else None,
+            config=None if cfg is None else dict(raw=cfg.raw, overrides=cfg.overrides), biases=rig.biases() if stack is not None else None)
+    n_ev = 0
+
+    def say(what: str) -> str:
+        """The flight recorder's one-line summary."""
+        x, y, yaw = sn.pose.pose(); s = w.state(); f = nav.follower
+        last = f"; last contact {last_touch[0]:.2f} s: {', '.join(last_touch[1])}" if last_touch else "; no contact"
+        est = "" if stack is None else f"; estimate off {100 * loc[-1][1]:.1f} cm, sigma {100 * loc[-1][3]:.1f} cm, camera age {stack.vision_age():.1f} s"
+        return (f"{run_name(case)}: {what} at {d.time:.2f} s, at ({x:.2f}, {y:.2f}) heading {math.degrees(yaw):.0f} deg, nav {nav.status}"
+                f"{'' if f is None else '/' + f.phase}, cmd ({w.cmd[0]:.2f}, {w.cmd[1]:.2f}, {w.cmd[2]:.2f}), tilt {s.tilt_deg:.0f} deg" + est + last)
+    last_touch = None                        # (t, pairs) of the last contact with anything but floor
     loc = []                                 # per tick: (t, position error, heading error, sigma) of the estimate
     def done():
         return nav.status in TERMINAL or (sup is not None and nav.status in STOPS)
@@ -146,16 +220,23 @@ def run_case(case: dict, record: bool = False) -> dict:
     counted_ev = []                          # per tick with a counted contact: when, where the robot was, what it was doing
 
     def tick(navigate: bool):
+        nonlocal last_touch, n_ev
         if navigate:
             if sup is not None:
                 sup.update(d.time, w.policy_dt, w.cmd)
             else:
                 nav.update(d.time, w.policy_dt)
         if stack is None:
-            w.run(w.policy_dt)
+            for _ in range(w.substeps):
+                w.step(); classes.step()
+                got = tof.step() if tof is not None else ()
+                if fr is not None:
+                    fr.samples(got); fr.truth(d, w)
         else:
             for _ in range(w.substeps):
-                w.step(); stack.step()
+                w.step(); classes.step(); got = stack.step()
+                if fr is not None:
+                    fr.samples(got); fr.truth(d, w)
         x, y, yaw = sn.pose.pose()
         if stack is not None:
             ex, ey, eyaw = stack.pose()
@@ -174,6 +255,27 @@ def run_case(case: dict, record: bool = False) -> dict:
                 contacts[f"{kind}_at"].append([round(float(pos[0]), 3), round(float(pos[1]), 3)])
         for k in ("allowed", "counted"):
             contacts[k] += 1 if seen[k] else 0
+        touched = classes.tick()
+        if touched:
+            last_touch = (d.time, sorted(p for _, p in touched))
+        if fr is not None:
+            f = nav.follower
+            if nav.result is not None and nav.result.ok:
+                fr.path = nav.result.path.round(3).tolist()
+            fr.tick(float(d.time), est=None if stack is None else dict(
+                        x=ex, y=ey, yaw=eyaw, cov=[float(v) for v in stack.cov().ravel()], sigma=stack.sigma(),
+                        status="lost" if stack.lost() else "ok", vision_age=stack.vision_age()),
+                    nav=dict(status=nav.status, reason=nav.reason, phase=None if f is None else f.phase, slow=bool(sup is not None and sup.slow),
+                             tof_range=float(sup.tof()) if sup is not None else None,
+                             stop_range=sup.rules.stop_range(math.hypot(w.cmd[0], w.cmd[1])) if sup is not None else None,
+                             e_lat=None if f is None else float(f.e_lat), progress=None if f is None else float(f.progress),
+                             replans=nav.replans, path_version=nav.path_version, vx=float(w.cmd[0]), vy=float(w.cmd[1]), wz=float(w.cmd[2])),
+                    contacts=[f"{c}: {p}" for c, p in touched], events=[e for _, e in nav.events[n_ev:]])
+            n_ev = len(nav.events)
+            if w.fallen:
+                fr.trigger("fell", float(d.time), say("fell"))
+            if seen["counted"] or any(c == "new_obstacle" for c, _ in touched):
+                fr.trigger("contact", float(d.time), say("contact"))
         if seen["counted"] and len(counted_ev) < 80:
             f = nav.follower
             counted_ev.append(dict(t=round(d.time, 2), x=round(x, 3), y=round(y, 3), yaw=round(yaw, 3),
@@ -219,6 +321,9 @@ def run_case(case: dict, record: bool = False) -> dict:
     if timed_out:
         nav.cancel()
     t_nav = d.time - t0
+    end = "timeout" if timed_out else nav.status
+    if fr is not None and (end in ("stuck", "timeout") + STOPS or (end == "unreachable" and case.get("expected") != "unreachable")):
+        fr.trigger(end, float(d.time), say(end + (f" ({nav.reason})" if nav.reason else "")))
     for _ in range(int(round(AFTER_S / w.policy_dt))):          # stand still, then measure where it ended up
         tick(False)
     x, y, yaw = sn.pose.pose()
@@ -228,7 +333,7 @@ def run_case(case: dict, record: bool = False) -> dict:
     moved = float(np.hypot(*(tr - tr[0]).T).max()) if len(tr) else 0.0
     fin = nav.result
     goal_used = fin.goal if fin is not None and fin.ok else np.array([gx, gy])
-    out = dict(name=case["name"], kind=case.get("kind", "named"), start=list(case["start"]), goal=[gx, gy, gyaw],
+    out = dict(name=case["name"], rep=case.get("rep"), kind=case.get("kind", "named"), start=list(case["start"]), goal=[gx, gy, gyaw],
                doors=case.get("doors") or {}, expected=case.get("expected", ""),
                status="timeout" if timed_out else nav.status, reason=nav.reason, plan_ms=round(1000 * nav.plan_wall_s, 1),
                report_wall_s=round(report_wall, 3), sim_s=round(t_nav, 2),
@@ -257,6 +362,9 @@ def run_case(case: dict, record: bool = False) -> dict:
     out["counted_ev"] = counted_ev
     out["noise"] = nz or None
     out["wall_s"] = round(time.perf_counter() - wall_case, 1)
+    out["contact_classes"] = classes.summary()
+    if fr is not None:
+        fr.close(); out["flights"] = fr.saved
     if stack is not None:
         L = np.array(loc)
         out["loc"] = dict(n=len(L), max_m=round(float(L[:, 1].max()), 4), rmse_m=round(float(np.sqrt(np.mean(L[:, 1] ** 2))), 4),
@@ -265,7 +373,6 @@ def run_case(case: dict, record: bool = False) -> dict:
                           max_sigma_m=round(float(L[:, 3].max()), 3), slow_s=round(sup.slow_s, 1), seed=ec["seed"],
                           matches=len(stack.est.matches), applied=sum(r.applied for r in stack.est.matches))
         out["_loc"] = loc
-        stack.close()
     out["_trace"] = trace; out["_paths"] = [p.tolist() for p in paths]; out["_counted_at"] = contacts["counted_at"]; out["_allowed_at"] = contacts["allowed_at"]
     out["_doors_end"] = {j: float(d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]]) for j in [dd.name for dd in sn.doors]}
     if rec:
@@ -285,6 +392,9 @@ def judge(r: dict) -> tuple[bool, str]:
         why.append("fell")
     if r["contacts_counted"]:
         why.append(f"{r['contacts_counted']} contact ticks")
+    new = r.get("contact_classes", {}).get("ticks", {}).get("new_obstacle", 0)
+    if new:
+        why.append(f"touched a new obstacle ({new} ticks)")
     return not why, ", ".join(why)
 
 
@@ -419,7 +529,7 @@ def _run(case):
             time.sleep(1.0); r = run_case(case)
     except Exception as e:                                   # a crash is a failed run, reported, not the end of the suite
         import traceback
-        r = dict(name=case["name"], kind=case.get("kind", ""), start=list(case["start"]), goal=list(case["goal"]), doors=case.get("doors") or {},
+        r = dict(name=case["name"], rep=case.get("rep"), kind=case.get("kind", ""), start=list(case["start"]), goal=list(case["goal"]), doors=case.get("doors") or {},
                  expected=case.get("expected", ""), status="error", reason=f"{type(e).__name__}: {e}", plan_ms=0, report_wall_s=0, sim_s=0,
                  astar_m=float("nan"), plan_m=float("nan"), walked_m=0, moved_m=0, goal_snap_m=None, final_err_m=None, final_yaw_err_deg=None,
                  fell=False, contacts_counted=0, contacts_allowed=0, counted_by={}, allowed_by={}, replans=0, restarts=0, legs=[], events=[traceback.format_exc()[-800:]])
@@ -442,14 +552,26 @@ def main():
     ap.add_argument("--clock-offset", type=float, help="estimate: camera clock minus IMU clock, s (robustness run)")
     ap.add_argument("--scene", help="scene MJCF (default model/scene_bhl_apartment.xml; e.g. model/scene_bhl_sensors_nav.xml for the sensor masses)")
     ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
+    ap.add_argument("--repeats", type=int, default=3, help="runs per case (spec 5a.3: 3)")
+    ap.add_argument("--tof-stop", action="store_true", help="with --pose truth: run the forward ToF and its safety stop")
+    ap.add_argument("--robot", help="a robot of config/robot.yaml (default: that file's choice)")
+    ap.add_argument("--save-cases", help="write the case list to this file and exit"); ap.add_argument("--cases", help="run the case list of this file")
+    ap.add_argument("--start-jitter", nargs=2, type=float, metavar=("XY_M", "YAW_DEG"), help="move the start of repeats 1, 2, ... by up to this much")
+    ap.add_argument("--follower", nargs="*", default=[], metavar="KEY=VALUE", help="override nav.follower.FollowerParams, all runs")
     a = ap.parse_args()
     global OUT, DOC, SCENE
+    if a.robot:                     # before the first Walker; the workers read it from the environment
+        _os.environ["ROBOT"] = a.robot
     from sim.estimated import SCENE as SENSOR_SCENE, nav_config
     pose = a.pose or ("truth" if a.pose_noise else nav_config()["pose_source"])
     if pose == "estimate":
         if a.pose_noise:
             ap.error("--pose-noise is a test mode on the true pose: use it with --pose truth")
         a.no_gif = True             # a GIF re-runs the case: too slow on the estimate
+        a.scene = a.scene or str(SENSOR_SCENE)
+    if a.tof_stop:
+        if pose != "truth":
+            ap.error("--tof-stop is for --pose truth (the estimate always has it)")
         a.scene = a.scene or str(SENSOR_SCENE)
     if a.scene:                     # workers are spawned processes: they read it from the environment
         import os
@@ -467,33 +589,54 @@ def main():
         cases += [dict(c, kind="named") for c in NAMED] + doorway_cases(sn, cm)
     if not a.no_pairs:
         cases += random_pairs(sn, cm, a.pairs, a.seed)
+    if a.save_cases:
+        json.dump(cases, open(a.save_cases, "w"), indent=1); print(f"{len(cases)} cases -> {a.save_cases}"); return
+    if a.cases:
+        cases = json.load(open(a.cases))
     if a.only:
         cases = [c for c in cases if c["name"] in a.only]
     expectation(sn, cases)
+    cases = [dict(c, rep=k) for c in cases for k in range(a.repeats if c["expected"] != "skip" else 1)]
+    for c in cases:
+        c["flight"] = str(OUT / "flights"); c["tof_stop"] = a.tof_stop
+    import zlib
+    def seed_of(c):                         # by case name and repeat (repeat 0: the seed used before 5a)
+        return a.noise_seed * 100003 + zlib.crc32(c["name"].encode()) + 7919 * c["rep"]
+    if a.tof_stop:
+        for c in cases:
+            c["tof_seed"] = seed_of(c)
+    follower = {k: float(v) for k, v in (f.split("=") for f in a.follower)}
+    for c in cases:
+        c["follower"] = follower
+        if a.start_jitter and c["rep"]:
+            j = np.random.default_rng(seed_of(c)).uniform(-1, 1, 3) * [a.start_jitter[0], a.start_jitter[0], math.radians(a.start_jitter[1])]
+            c["start"] = tuple(float(v + e) for v, e in zip(c["start"], j))
     if a.pose_noise:
-        import zlib
         for c in cases:                     # seeded by the case's name, so --only replays the same noise as the full run
-            c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()))
+            c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=seed_of(c))
     if pose == "estimate":
-        import zlib
         over = {} if a.clock_offset is None else {"camera_imu.clock_offset_s": a.clock_offset}
         for c in cases:                     # sensor noise seeded by the case's name, so --only replays a case
-            c["est"] = dict(seed=a.noise_seed * 100003 + zlib.crc32(c["name"].encode()), overrides=over, emitter=a.emitter)
+            c["est"] = dict(seed=seed_of(c), overrides=over, emitter=a.emitter)
     if a.list:
         for c in cases:
+            if c["rep"]:
+                continue
             print(c["name"], c["kind"], np.round(c["start"][:2], 2), np.round(c["goal"][:2], 2), c["expected"], c.get("expected_reason", ""), c.get("skip", ""))
         return
     todo = [c for c in cases if c["expected"] != "skip"]
     print(f"{len(todo)} runs on {a.workers} workers (robot r_full {sn.robot.footprint.r_full:.3f}, r_zone {sn.robot.footprint.r_zone:.3f})", flush=True)
     results = []
+    mjb = OUT / "scene.mjb"; mujoco.mj_saveModel(W["m"], str(mjb), None); _os.environ["NAV_EVAL_MJB"] = str(mjb)
     with mp.get_context("spawn").Pool(max(1, min(a.workers, len(todo))), initializer=_init) as pool:
         for r in pool.imap_unordered(_run, todo):
             r["pass"], r["why"] = judge(r)
             results.append(r)
-            print(f"{'PASS' if r['pass'] else 'FAIL'} {r['name']:28s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
+            print(f"{'PASS' if r['pass'] else 'FAIL'} {run_name(r):32s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
                   f"sim {r['sim_s']:6.1f}s walked {r['walked_m']:5.2f} A* {r['astar_m']:5.2f} counted {r['contacts_counted']:3d} "
                   f"allowed {r['contacts_allowed']:3d} replans {r['replans']} err {r['final_err_m']} yaw {r['final_yaw_err_deg']} {r['why']}", flush=True)
-    results.sort(key=lambda r: (r["kind"] != "named", r["kind"] != "doorway", r["name"]))
+    mjb.unlink()
+    results.sort(key=lambda r: (r["kind"] != "named", r["kind"] != "doorway", r["name"], r["rep"]))
     for c in cases:
         if c["expected"] == "skip":
             results.append(dict(name=c["name"], kind=c["kind"], expected="skip", status="skipped", reason=c["skip"], **{"pass": False, "why": c["skip"]}))
@@ -504,17 +647,17 @@ def main():
         for f in list(DOC.glob("*.png")) + list(DOC.glob("*.gif")):
             f.unlink()
     for r in fails:
-        plot_run(r, DOC / f"{r['name']}.png")
+        plot_run(r, DOC / f"{run_name(r)}.png")
     if fails and not a.no_gif:
         for r in fails:
-            c = next(c for c in cases if c["name"] == r["name"])
-            rr = run_case(c, record=True)
-            rr["_rec"].save(DOC / f"{r['name']}.gif")
+            c = next(c for c in cases if c["name"] == r["name"] and c["rep"] == r["rep"])
+            rr = run_case(dict(c, flight=None), record=True)
+            rr["_rec"].save(DOC / f"{run_name(r)}.gif")
     print(f"done in {time.perf_counter() - t_all:.0f} s; see {OUT / 'summary.md'}")
 
 
 def write_outputs(results, a, wall):
-    cols = ["name", "kind", "expected", "status", "reason", "pass", "why", "plan_ms", "report_wall_s", "sim_s", "astar_m", "plan_m", "walked_m", "moved_m",
+    cols = ["name", "rep", "kind", "expected", "status", "reason", "pass", "why", "plan_ms", "report_wall_s", "sim_s", "astar_m", "plan_m", "walked_m", "moved_m",
             "goal_snap_m", "final_err_m", "final_yaw_err_deg", "path_clear_min_m", "walk_clear_min_m", "end_phase", "fell", "contacts_counted", "contacts_allowed", "replans", "restarts", "start", "goal", "doors"]
     with open(OUT / "results.csv", "w", newline="") as fh:
         wr = csv.DictWriter(fh, cols, extrasaction="ignore"); wr.writeheader()
@@ -529,6 +672,7 @@ def write_outputs(results, a, wall):
     arrived = [r for r in reach if r["status"] == "arrived"]
     ratio = [r["walked_m"] / r["astar_m"] for r in arrived if r["astar_m"] and r["astar_m"] > 0.3]
     S = dict(
+        robot=_W["w"].robot, robot_follower=_W["w"].follower, follower=a.follower, cases_file=a.cases, start_jitter=a.start_jitter,
         runs=len(ran), wall_s=round(wall), seed=a.seed, pose=a.pose, noise_seed=a.noise_seed, emitter=a.emitter,
         clock_offset_s=a.clock_offset, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
         pairs_reachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "reachable"]),
@@ -551,6 +695,22 @@ def write_outputs(results, a, wall):
             agg_c[k] = agg_c.get(k, 0) + v
         for k, v in r["allowed_by"].items():
             agg_a[k] = agg_a.get(k, 0) + v
+    by_case: dict = {}
+    for r in ran:
+        by_case.setdefault(r["name"], []).append(r)
+    n_pass = {k: sum(r["pass"] for r in v) for k, v in by_case.items()}
+    S["repeats"] = a.repeats
+    S["cases_by_passes"] = {f"{k}/{a.repeats}": sum(v == k for v in n_pass.values()) for k in range(a.repeats, -1, -1)}
+    S["stops"] = {k: sum(r["status"] == k for r in ran) for k in STOPS}
+    from sim.contacts import CLASSES
+    cc = [r["contact_classes"] for r in ran if r.get("contact_classes")]
+    S["contact_classes"] = {c: dict(runs=sum(x["ticks"][c] > 0 for x in cc), ticks=sum(x["ticks"][c] for x in cc)) for c in CLASSES}
+    parts: dict = {}
+    for x in cc:
+        for n, v in x["moved"].items():
+            p = parts.setdefault(n, dict(unit=v["unit"], runs=0, max=0.0)); p["runs"] += 1; p["max"] = max(p["max"], v["max"])
+    S["parts_moved"] = dict(sorted(parts.items()))
+    S["flights"] = sum(len(r.get("flights") or []) for r in ran)
     est = [r for r in ran if r.get("loc")]
     if est:
         n = sum(r["loc"]["n"] for r in est)
@@ -565,11 +725,17 @@ def write_outputs(results, a, wall):
     S["counted_by"] = dict(sorted(agg_c.items(), key=lambda kv: -kv[1])); S["allowed_by"] = dict(sorted(agg_a.items(), key=lambda kv: -kv[1]))
     json.dump(S, open(OUT / "summary.json", "w"), indent=1)
     L = ["# nav_eval summary", "", "```", json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1), "```", "",
-         "| case | kind | expected | status | pass | why | sim s | walked / A* m | counted / allowed contact ticks | final err m / deg |", "|---|---|---|---|---|---|---|---|---|---|"]
+         f"Passes per case ({a.repeats} runs each); cases not listed passed every run:", "", "| case | kind | passes | failures |", "|---|---|---|---|"]
+    for k, v in by_case.items():
+        if n_pass[k] < len(v):
+            L.append(f"| {k} | {v[0]['kind']} | {n_pass[k]}/{len(v)} | {'; '.join(r['why'] for r in v if not r['pass'])} |")
+    L += ["", "| part touched | runs | furthest moved |", "|---|---|---|"] + [f"| {n} | {p['runs']} | {p['max']} {p['unit']} |" for n, p in S["parts_moved"].items()]
+    L += ["", "Flight recordings:", ""] + [f"- `{Path(f['file']).name}` ({f['mb']} MB): {f['summary']}" for r in ran for f in r.get("flights") or []]
+    L += ["", "| case | kind | expected | status | pass | why | sim s | walked / A* m | counted / allowed contact ticks | final err m / deg |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         if r["expected"] == "skip":
             L.append(f"| {r['name']} | {r['kind']} | skip | - | - | {r['why']} | | | | |"); continue
-        L.append(f"| {r['name']} | {r['kind']} | {r['expected']} | {r['status']} {r['reason']} | {'yes' if r['pass'] else '**no**'} | {r['why']} | {r['sim_s']} | "
+        L.append(f"| {run_name(r)} | {r['kind']} | {r['expected']} | {r['status']} {r['reason']} | {'yes' if r['pass'] else '**no**'} | {r['why']} | {r['sim_s']} | "
                  f"{r['walked_m']} / {r['astar_m']} | {r['contacts_counted']} / {r['contacts_allowed']} | {r['final_err_m']} / {r['final_yaw_err_deg']} |")
     L += ["", "Counted contacts by body pair (ticks):", ""] + [f"- {k}: {v}" for k, v in S["counted_by"].items()]
     L += ["", "Allowed contacts by body pair (ticks):", ""] + [f"- {k}: {v}" for k, v in S["allowed_by"].items()]

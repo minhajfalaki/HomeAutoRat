@@ -17,7 +17,9 @@ import mujoco
 import numpy as np
 import yaml
 
+from nav.follower import FollowerParams
 from nav.grid import Boxes
+from nav.navigator import NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
 from nav.zones import PassageDoor, TightPassage
@@ -80,7 +82,7 @@ def robot_geometry(m: mujoco.MjModel, walker) -> RobotGeometry:
     # standing as the policy stands: a scratch copy of the scene, the robot reset at its spawn and left STAND_S idle
     # (as tools/doorway_widths.py measures), then the collision surface expressed in the base frame
     d = mujoco.MjData(m)
-    w2 = type(walker)(m, d, spawn_pos=walker.spawn_pos, spawn_yaw=walker.spawn_yaw)
+    w2 = type(walker)(m, d, spawn_pos=walker.spawn_pos, spawn_yaw=walker.spawn_yaw, robot=walker.robot)
     w2.stop(); w2.run(STAND_S)
     Rb = np.zeros(9); mujoco.mju_quat2Mat(Rb, d.qpos[w2.bq + 3:w2.bq + 7]); Rb = Rb.reshape(3, 3)
     pb = d.qpos[w2.bq:w2.bq + 3].copy()
@@ -130,7 +132,9 @@ class SceneNav:
     """Everything the navigator needs from one MuJoCo scene with a walker in it."""
 
     def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict = DEFAULT_MANIFEST,
-                 cfg: MapConfig = MapConfig()):
+                 cfg: MapConfig = MapConfig(), new_bodies=()):
+        """new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
+        and never count as floor; contacts with them are never allowed. For scoring: navigation is not told about them."""
         self.m, self.d, self.walker = m, d, walker
         man = manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
         self.robot = robot_geometry(m, walker)
@@ -142,6 +146,11 @@ class SceneNav:
         self.q_hinge = np.array([m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE for j in self.house_joints], bool)
         coll = [g for g in range(m.ngeom) if (m.geom_contype[g] or m.geom_conaffinity[g]) and m.geom_type[g] != mujoco.mjtGeom.mjGEOM_PLANE
                 and m.body_rootid[m.geom_bodyid[g]] != self.robot.root]
+        new = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in new_bodies}
+        if -1 in new:
+            raise ValueError(f"new_bodies not in the scene: {new_bodies}")
+        self.new_geoms = {g for g in coll if int(m.geom_bodyid[g]) in new}
+        coll = [g for g in coll if g not in self.new_geoms]
         self.static_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] == 0]
         self.movable_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] != 0]
         band = (cfg.band_lo, self.robot.footprint.height + cfg.band_above_robot)
@@ -154,6 +163,10 @@ class SceneNav:
         top = static.z_range()[1]
         self.floor_geoms = {g for g in range(m.ngeom) if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE} | \
                            {g for g, t in zip(self.static_geoms, top) if t <= cfg.band_lo}
+
+    def nav_params(self) -> NavParams:
+        """Navigator settings for this scene's robot: the defaults, with the speeds config/robot.yaml gives it."""
+        return NavParams(follower=FollowerParams(**getattr(self.walker, "follower", {})))
 
     def contacts(self) -> list[tuple[str, str, bool, str | None, np.ndarray]]:
         """Robot contacts with anything that is not walkable floor, classified by decision 45: (robot body, other body,
@@ -174,7 +187,7 @@ class SceneNav:
                 continue
             ob = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.body_weldid[m.geom_bodyid[og]])) or "static"
             rb = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[rg]))
-            allowed = rg in arm and zone > 0
+            allowed = rg in arm and zone > 0 and og not in self.new_geoms
             out.append((rb, ob, allowed, zname if allowed else None, np.array(c.pos[:2])))
         return out
 

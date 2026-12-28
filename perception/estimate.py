@@ -128,6 +128,7 @@ class EstimatedPose:
         self._odo = 0.0                                   # the filter's horizontal path length (m), for the carry-forward
         self.matches: list = []                           # every MatchResult, with .applied (filter accepted it)
         self._status = "ok"; self.lost_t = None; self._fails = 0; self._t_ok = None; self._t0 = None
+        self.vision_t = None              # filter time when a camera result (VO or a map fix) last went into the filter
 
     # ---- inputs ---------------------------------------------------------------------------------------------------------
     def feed(self, s) -> None:
@@ -215,7 +216,11 @@ class EstimatedPose:
     def vo_result(self, r) -> None:
         if self.f.started and self.k.use_vo:
             o = self.k.cam_clock_offset_s
+            seq = self.f._seq
             self.f.vo(r.t - o, r.t_prev - o, r.R, r.p, r.cov, r.ok, r.reason)
+            u = self.f.log.get(seq)
+            if u is not None and u.accepted:
+                self.vision_t = self.f.t
 
     # ---- map matching (4e) -------------------------------------------------------------------------------------------
     def _hist_i(self, t):
@@ -328,6 +333,7 @@ class EstimatedPose:
         self.matches.append(r)
         if r.applied:
             self._fails = 0; self._t_ok = r.t
+            self.vision_t = self.f.t
         elif lost_evidence(r, self.k.lost_min_points):
             self._fails += 1                                 # a failed match, or a large innovation
         t_ok = self._t_ok if self._t_ok is not None else self._t0
@@ -337,6 +343,13 @@ class EstimatedPose:
 
     def status(self) -> str:
         return self._status
+
+    def vision_age(self) -> float:
+        """Seconds since visual odometry or map matching last gave the filter something it accepted (counted from the filter's
+        start until the first one; 0 before that)."""
+        if not self.f.started or self._t0 is None:
+            return 0.0
+        return self.f.t - (self._t0 if self.vision_t is None else self.vision_t)
 
     def reset_status(self) -> None:
         self._status = "ok"; self.lost_t = None; self._fails = 0; self._t_ok = None
