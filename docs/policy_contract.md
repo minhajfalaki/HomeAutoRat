@@ -9,7 +9,8 @@ Upstream repo: `third_party/Berkeley-Humanoid-Lite` (pinned hashes in section 0)
 ## 0. Decisions (owner, 2026-12-18; full log in `docs/decisions.md`)
 
 1. **Policy: `policy_humanoid`** (22 joints, arms and legs, 75 observations). `policy_humanoid_legs` (12 leg actions,
-   45 observations, arms held at 0) is a **documented fallback only**; where it differs it is noted in the sections below.
+   45 observations, arms held at 0) was a documented fallback; since 2026-12-27 `Walker` runs both (section 12,
+   SPEC_CHANGING_HOME 5b), with `policy_humanoid_legs` (arms held tucked) the default since the 5b gate. Where they differ it is noted in the sections below.
    `configs/policy_latest.yaml` named in the spec does not exist in upstream.
 2. **Policy rate: 25 Hz** (`policy_dt: 0.04` in both humanoid configs). The config wins over the spec.
 3. **Python 3.11 for the whole project**, one environment (`uv sync`). Upstream's reference sim2sim runs in the same env.
@@ -156,5 +157,57 @@ leg R: [−1.57,0.17] [−0.59,0.98] [−1.9,0.98] [0,2.44] [−0.79,0.79] [−0
 
 - Exact float behaviour of `quat_rotate_inverse` (torch vs numpy versions exist upstream; I will use numpy as in
   `rl_controller.py`).
+- (Answered 2026-12-27 for the legs policy: they agree. Parity is exact over 1000 ticks, section 12.)
 - Whether the torch `_get_observations` path and the numpy `update` path agree on the joint-vel/pos ordering when
   `action_indices` is not the identity (legs variant).
+
+## 12. The legs policy, `policy_humanoid_legs` (SPEC_CHANGING_HOME 5b, 2026-12-27)
+
+Everything not listed here is the same as for `policy_humanoid`: the two config files differ only in `policy_checkpoint_path`,
+`num_observations`, `num_actions`, `action_indices` and the unused `command_velocity`.
+
+| item | value | source |
+|---|---|---|
+| policy file | `checkpoints/policy_humanoid_legs.onnx`: `obs [1, 45]` float32 -> `actions [1, 12]` | `configs/policy_humanoid_legs.yaml`, the ONNX file |
+| joints it observes and drives | 10-21 of section 4, in that order (left leg, then right leg) | config `action_indices` |
+| rates | policy 25 Hz, physics 2 kHz, PD every physics step | config `policy_dt`, `physics_dt`; `mujoco.py` |
+| gains, torque limits | legs kp 20, kd 2, 6 N m; arms kp 10, kd 2, 4 N m | config `joint_kp`, `joint_kd`, `effort_limits` |
+| default pose, legs | hip pitch -0.2, knee 0.4, ankle pitch -0.3, the rest 0 | config `default_joint_positions[10:]`; `rl_controller.py` |
+| action | `target[10:22] = clip(a) * 0.25 + default[10:22]` | config `action_scale`; `rl_controller.py` |
+| the other 10 joints | upstream: target 0, by the same PD | `mujoco.py`, `_apply_actions` |
+
+Observation (45 floats), built in `rl_controller.py`, `update`; joint readings are picked by `action_indices` in `mujoco.py`,
+`_get_observations`:
+
+| slice | size | content |
+|---|---|---|
+| 0:3 | 3 | command `[vx, vy, wz]` |
+| 3:6 | 3 | base angular velocity, body frame |
+| 6:9 | 3 | projected gravity |
+| 9:21 | 12 | leg joint positions - default |
+| 21:33 | 12 | leg joint velocities |
+| 33:45 | 12 | previous action (raw policy output, legs) |
+
+The policy never sees the arm joints. Upstream ships no training configuration for it (its two tasks are the 22-joint humanoid
+and the armless biped), so the arm pose it was trained with is not known; upstream's own simulator holds the arms at 0.
+
+**Arm pose: ours, not upstream's.** `config/robot.yaml`, robot `legs_tucked`, holds the arms tucked (left side; the right is mirrored):
+shoulder pitch -0.2, roll -0.25, yaw 0.75, elbow pitch 0.9, elbow roll 0 rad.
+
+- The spec asks for no arm part beyond the hips' width (+-0.15 m). **This robot cannot do that:** the shoulder housings alone reach
+  +-0.21 m, and the shoulder roll stops at -0.26 rad, with the upper arm vertical and its outside at +-0.22 m.
+- Many poses reach that width. This one keeps 4 cm from the torso and stays out of the view of all three ToF sensors and the camera;
+  forearms raised higher in front would cover up to a third of a side ToF's view.
+
+**Parity:** `tools/bhl/parity_test.py`, 1000 recorded ticks of upstream's own pipeline per policy: largest difference 0 for both.
+
+**Commands it follows** (`tools/robot_trial.py response`, and constant commands held for 8 s):
+
+| | `policy_humanoid` | `policy_humanoid_legs`, arms tucked |
+|---|---|---|
+| slowest forward walk, once moving | 0.2 m/s | **0.3 m/s**; at 0.25 it stops |
+| slowest reliable turn on the spot | 0.8 rad/s (0.7 only to the left) | **1.0 rad/s** |
+
+With the arms at 0 instead of tucked the walking limit is the same (0.3 m/s), and 0.8 rad/s works from most starts instead of some;
+the limits come mainly from the policy, not the arm pose. The walker's 0.3 s start-up kick was tuned for
+`policy_humanoid`; from a stand the legs policy needs 0.35 m/s or more after it, or a kick of 0.6 s for 0.3 m/s.

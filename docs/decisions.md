@@ -956,3 +956,23 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      changes (5e, or earlier if the owner says so).
 123. **5a gate approved by the owner** (2026-12-27), with the attached toilet's doorway left for 5e: the robot overshoots the corner
      in its path there, steers back towards the open door_06 at step speed, and the stop rule halts it (decision 122).
+
+## Phase 5b: narrower robot trial (2026-12-27, SPEC_CHANGING_HOME.md)
+
+124. **The robot is chosen in `config/robot.yaml`** (`robot`, or the `ROBOT` environment variable for one run). `Walker` runs either policy; joints the
+     policy does not drive are held by their own PD at the pose given there. Each entry can also carry the follower speeds that robot
+     needs (`follower`), so choosing the robot chooses its speeds.
+125. **Tuck pose of `legs_tucked`** (left; right mirrored): shoulder pitch -0.2, roll -0.25, yaw 0.75, elbow pitch 0.9, elbow roll 0. The spec's
+     "within the hips' width" is impossible (shoulders reach +-0.211 m against +-0.147 m). Chosen for width, 4 cm from the torso, and nothing in the
+     view of the ToF sensors or the camera.
+126. **Follower settings for the legs policy: slowest walk 0.3 m/s, turns on the spot 1.0-1.1 rad/s** (tuning, on 25 pairs of seed 77). It stands still at
+     0.25 m/s and turns unreliably below 1.0 rad/s. Stored with the robot in `config/robot.yaml` since 129; `humanoid` keeps the old speeds.
+127. **Both robots were evaluated with both settings**, because the new settings alone make the current robot faster and touch doors more.
+128. **Repeats on the true pose start with a small offset** (`nav_eval --start-jitter`, up to 1 cm and 2 deg, same for both robots). Without it, three
+     runs of a case are identical.
+129. **5b gate approved by the owner; the default robot is now `legs_tucked`** (2026-12-27), with the settings of 126. The spec's three conditions were met.
+     `ROBOT=humanoid` runs the old one. Still to settle: 5e's planned 0.25 and 0.15 m/s are below what this robot walks.
+130. **The ToF stop's values from 5a are kept for `legs_tucked`** (2026-12-27): measured again, its stopping distance and reach ahead are within them
+     (docs/report.md, 5b). The own fit of the new data gives a negative reaction time, so it is not used.
+131. **Two doorways with false 'blocked' stops are left for 5e** (owner, 2026-12-28): the attached toilet (known from 5a) and, new, the way out of the
+     bathroom (1 of 3 live walks). With the ToF stop on, the walk through every room does not finish yet (docs/report.md, 5b).

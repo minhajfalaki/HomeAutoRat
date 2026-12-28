@@ -42,7 +42,6 @@ def main():
 
     import nav_eval as NE
     import dataclasses
-    from nav.follower import FollowerParams
     from nav.navigator import Navigator, NavParams, TERMINAL
     from robot.walker import Walker
     from sensors.config import SensorConfig
@@ -84,7 +83,7 @@ def main():
             out[n] = round(v, 3) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_SLIDE else round(math.degrees(v), 1)
         return out
 
-    fp = FollowerParams()
+    fp = sn.nav_params().follower
     if a.vmax is not None:
         fp = dataclasses.replace(fp, v_max=a.vmax, v_min=min(fp.v_min, a.vmax))
     if a.a_lat is not None:

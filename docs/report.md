@@ -840,3 +840,110 @@ sensors to record; theirs are under 2 MB. The recorder was also useful at once: 
 - **The full `nav_eval` on the live estimate, 3 runs per case**, was not run: from 4f's timings it takes about 1 h 45 min or more. The
   figures above come from the true pose, one run per case.
 - `main` was fast-forwarded locally to Phase 4's end but not pushed (decision 116).
+
+## 5b: Narrower robot trial (gate approved by the owner 2026-12-27; decisions 124-131)
+
+Two robots with the same body, sensors, code, scene, cases and seeds. **Current:** `policy_humanoid`, which swings its arms.
+**Legs:** `policy_humanoid_legs`, unchanged, with the arms held tucked (`config/robot.yaml`, `legs_tucked`). The current robot was run again; no
+old numbers are reused. "Current" is the robot that was the default until this gate; the owner then chose the legs robot. Picture: `docs/renders/changing_5b/robots.png`.
+
+The legs policy will not walk or turn at the slowest commands the follower uses today, so it needs faster ones ("new settings", below).
+Both robots were run with both settings, so that the effect of the settings is not credited to the robot.
+
+| | current robot, today's settings | **legs robot, new settings** | current robot, new settings | legs robot, today's settings |
+|---|---|---|---|---|
+| width needed when walking, with sway | 0.649 m | **0.470 m** | as left | as left |
+| width turning on the spot | 0.61 m | **0.45 m** | | |
+| constant commands survived, of 315 | 190 | **288** | | |
+| largest safe command box (vx, vy, wz) | 0.5, 0.25, 1.5 | **0.75, 0.25, 1.5** | | |
+| slowest walk / reliable turn on the spot | 0.2 m/s / 0.8 rad/s | **0.3 m/s / 1.0 rad/s** | | |
+| falls, 60 s random walk (10 seeds, 2 bodies) | 0 of 20 | **0 of 20** | | |
+| largest tilt in those walks | 15.0 deg | **8.4 deg** | | |
+| `nav_eval` runs that pass | 936/957 (97.8%) | **957/957 (100%)** | 913/957 (95.4%) | 151/319 (47.3%) |
+| ... random pairs only | 885/900 | **900/900** | 862/900 | 139/300 |
+| cases passing 3/3, 2/3, 1/3, 0/3 | 304, 11, 2, 2 | **319, 0, 0, 0** | 292, 16, 5, 6 | one run each |
+| falls in `nav_eval` | 5 | **0** | 3 | 0 |
+| runs touching a house door | 48 (5.0%) | **3 (0.3%)** | 108 (11.3%) | 0 |
+| times a door moved more than 5 deg | 30 | **1** | 38 | 0 |
+| furthest a door was pushed | 53 deg | **13 deg** | 70 deg | - |
+| runs touching the fixed house | 116 (12.1%) | **10 (1.0%)** | 143 (14.9%) | 1 (0.3%) |
+| seconds per metre, median | 4.11 | **3.84** | 3.10 | 7.53 |
+| stall restarts per 100 m | 7.4 | **0.0** | 0.2 | 194.5 |
+
+`nav_eval`: 300 random pairs plus 19 reachable named and doorway cases, 3 runs each (1 for the last column), and 3 unreachable goals, all
+reported correctly by every robot. True pose, ToF stop off. The cases were drawn on the current robot's map, so both can reach all of them.
+
+- **Case by case**, no case went worse for the legs robot than for the current one: 15 cases passed fewer runs with the current robot at today's settings
+  and 0 with the legs robot (sign test p = 0.0001); for door contacts it is 19 against 0.
+- **Falls of the current robot** are at three places only: `pair_114` (all 3 runs, turning at (4.13, 2.87)), `pair_096` and `pair_289`.
+- **The legs robot is not faster in itself.** With equal settings the current robot is quicker (3.10 s/m against 3.84), but touches more.
+- The contacts left for the legs robot are its upper arms and elbows, mostly on the fixed house.
+
+### Against the spec's rule
+
+| rule | met? |
+|---|---|
+| no more falls | yes: 0 against 5 in `nav_eval`, 0 against 0 in the random walks |
+| at least the same `nav_eval` success | yes, **with the new settings only** |
+| clearly fewer door contacts | yes: 3 runs against 48 |
+
+### Doorways
+
+Free space on each side when walking through the middle, sway included:
+
+| | door_01 | door_02 | door_03 | door_04 | door_05 | door_06 | balcony |
+|---|---|---|---|---|---|---|---|
+| current robot | **-1.4 cm** | 2.6 | 4.8 | 2.5 | **-2.7 cm** | 0.4 | 31.8 |
+| legs robot | 7.6 cm | 11.5 | 13.8 | 11.4 | 6.2 cm | 9.3 | 40.7 |
+
+The floor area its centre can reach grows from 21.2 to 25.6 m². Goals only the legs robot can reach were not tested.
+
+### Sill crossings
+
+Both robots cross the real sills without falling. Straight crossings with an arm contact: current robot at the bath step and one of the balcony
+crossings; legs robot at the bath step only (upper arm on door_01). Repeated crossings of the true sill: 6 of 6 for both. The old 40 mm
+test box, higher than any sill here: 1 of 6 against 0 of 6. Both fall on the 54 and 80 mm platforms, which stay out of bounds.
+
+### New settings
+
+Slowest walk 0.3 m/s (was 0.2), turns on the spot 1.0-1.1 rad/s (was 0.7-0.8). **Tuning values**, chosen on a pilot of 25 other pairs (seed 77),
+not on the cases above. At today's settings the legs robot simply stands still in many places: 168 of 319 runs end stuck or out of time.
+
+### What the legs robot costs
+
+- **It cannot walk slowly.** Phase 5 plans 0.25 m/s near new things (5e) and 0.15 m/s for tight doorways and for pushing a door. The legs robot stands still
+  below 0.3 m/s. Those speeds would have to become about 0.3 m/s, with stopping distances to match, or be done another way.
+- **The camera-loss and uncertainty rules' "half speed"** would be 0.3 instead of 0.2 m/s, because the rule never goes below the slowest walk.
+- **The arms do nothing.** Opening doors by the handle (Phase 7) needs the arms while walking or standing; how this policy copes with that is unknown.
+- **The tuck is wider than the spec asked.** Within the hips' width (±0.147 m) is impossible: the shoulders alone reach ±0.211 m. The arms add under 1 cm to that.
+
+### Not tested here
+
+- The full `nav_eval` on the live estimate; everything above uses the true pose. A first live check follows.
+
+### After the switch: checks with the legs robot as the default
+
+| check | result |
+|---|---|
+| 8 gate cases x 3 rerun with no options | 24 of 24 identical to the table's runs |
+| the same with `ROBOT=humanoid` | 24 of 24 identical to the old robot's runs |
+| box stop, true pose, 0.3 and 0.4 m/s | no touch in 24 of 24, closest gap 10 cm |
+| box stop, live estimate, 0.3 and 0.4 m/s | no touch in 6 of 6, closest gap 7.7 cm |
+| camera cut, live, 6 runs | 6 of 6 stop with 'degraded' after 10.1-10.9 s |
+| walk through every room, live | **does not finish in 3 of 3 runs**: 'blocked' after 8, 8 and 5 of 11 legs |
+
+- **Two room walks stop at the attached toilet**, at (8.33, 5.57) and (8.31, 5.54), as the old robot did in 5a (8.21, 5.75). It is the known false stop, left
+  for 5e. Up to there: largest error 2.9 cm and 0.62 deg, no counted contact, no fall. The last 3 legs are untested live with this robot.
+- **The third stops at another doorway: leaving the bathroom** (door_01), at (1.29, 6.41), heading 26 deg, still turning towards the door at 0.37 m/s. The door frame is
+  ahead on that heading; nothing was touched and the estimate was 1.3 cm off. It looks like the same kind of false stop. The old robot passed here in its one run in 5a,
+  so whether the new robot or its faster settings make this more likely is not known.
+- The third walk is a rerun: its first attempt was lost when a worker process died (cause not found).
+- **Stopping distance** (`tools/stop_bench.py`, 12 gait phases per speed): the sensor travels at most 11.2, 16.5 and 22.9 cm from 0.3, 0.35 and
+  0.4 m/s, and the forearms reach 8.2 cm ahead of it. 5a's stop rule allows 14.1, 18.6 and 23.8 cm plus 8.3 cm, so its values were kept.
+- After the camera is lost the robot slows from 0.4 to 0.3 m/s, not to half.
+
+### How it was run
+
+`tools/robot_trial.py` (width, envelope, random walk, sills), `tools/nav_eval.py --robot --cases --follower --start-jitter`, `tools/robot_compare.py`.
+True-pose runs repeat exactly, so the second and third runs start up to 1 cm and 2 deg off, by the same amount for both robots. The 6 unit test files and the parity check (1000 ticks,
+difference 0, both policies) pass.

@@ -126,7 +126,7 @@ class SimWorld:
             self.stack.close()
         sn = self.scene_nav
         self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed)
-        self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen)
+        self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen, sn.nav_params())
         self.sup = Supervisor(self.nav, Rules.from_config(self.stack.cfg, self.stack.sensor_cfg), sigma=self.stack.sigma,
                               lost=self.stack.lost, tof=self.stack.tof_range, vision_age=self.stack.vision_age)
         self._path_sent = -1
@@ -203,7 +203,7 @@ class SimWorld:
         t0 = time.perf_counter()
         self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST)
         sn = self.scene_nav
-        self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen)
+        self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, sn.nav_params())
         print(f"navigation map {sn.map.spec.nx}x{sn.map.spec.ny} cells of {sn.map.spec.res} m, {len(sn.doors)} doorway zones, "
               f"r_full {sn.robot.footprint.r_full:.3f} m, r_zone {sn.robot.footprint.r_zone:.3f} m ({time.perf_counter() - t0:.1f} s)", flush=True)
 

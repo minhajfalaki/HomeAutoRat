@@ -28,8 +28,9 @@ import nav_eval as NE
 import odom_walks as OW
 from sim.estimated import SCENE
 
-WORK = ROOT / "work/changing_5a"
-REN = ROOT / "docs/renders/changing_5a"     # 4f's evidence stays in docs/renders/loc_4f
+TAG = os.environ.get("LOC_EVAL_TAG", "changing_5a")            # output folders; an environment variable so worker processes see it
+WORK = ROOT / "work" / TAG
+REN = ROOT / "docs/renders" / TAG           # 4f's evidence stays in docs/renders/loc_4f
 SEEDS = (0, 1, 2)
 PY = sys.executable
 
@@ -322,12 +323,12 @@ def _rule(job):
     return name, dict(r, wall_s=round(time.perf_counter() - t0))
 
 
-def rules(workers: int = 2, only=None) -> None:
+def rules(workers: int = 2, only=None, speeds=(0.25, 0.4)) -> None:
     """Every rule test as its own job; results are merged into rules.json."""
-    jobs = [("tof", dict(v=v, rep=k)) for v in (0.25, 0.4) for k in range(3)] + [("camera", dict(rep=k, floor=f)) for f in ("open", "sill") for k in range(3)] \
+    jobs = [("tof", dict(v=v, rep=k)) for v in speeds for k in range(3)] + [("camera", dict(rep=k, floor=f)) for f in ("open", "sill") for k in range(3)] \
         + [("uncertain", {}), ("flight", {})]
     if only == ["tofonly"]:
-        jobs = [("tof", dict(v=v, rep=k, live=False)) for v in (0.25, 0.4) for k in range(12)]
+        jobs = [("tof", dict(v=v, rep=k, live=False)) for v in speeds for k in range(12)]
     elif only:
         jobs = [j for j in jobs if j[0] in only]
     REN.mkdir(parents=True, exist_ok=True); f = REN / "rules.json"
@@ -487,6 +488,7 @@ def main():
     ap.add_argument("what", choices=("walks", "robust", "nav", "rules", "record", "report"))
     ap.add_argument("--workers", type=int, help="processes (default: 3 for walks, 8 for nav)")
     ap.add_argument("--only", nargs="*", help="rules: which tests (tof, camera, uncertain, flight; or tofonly: 24 box stops without the estimator)")
+    ap.add_argument("--speeds", type=float, nargs="*", default=[0.25, 0.4], help="rules: top speeds of the box test (the legs robot does not walk at 0.25)")
     ap.add_argument("--seeds", type=int, nargs="*", default=list(SEEDS))
     a = ap.parse_args()
     if a.what == "walks":
@@ -496,7 +498,7 @@ def main():
     elif a.what == "nav":
         nav(a.workers or 8, a.seeds)
     elif a.what == "rules":
-        rules(a.workers or 2, a.only)
+        rules(a.workers or 2, a.only, a.speeds)
     elif a.what == "record":
         record()
     if a.what != "nav" and a.what != "report":

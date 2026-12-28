@@ -61,6 +61,7 @@ def main():
     import numpy as np
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--phases", type=int, default=12); ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--out", type=Path, default=OUT, help="folder for stop_bench.json")
     a = ap.parse_args()
     with mp.get_context("spawn").Pool(a.workers) as pool:
         R = pool.map(trial, [(v, k, a.phases) for v in SPEEDS for k in range(a.phases)], chunksize=2)
@@ -75,8 +76,8 @@ def main():
     A = np.array([[r["v"], r["v"] ** 2 / 2] for r in used]); y = np.array([r["travel_max"] for r in used])
     (t, inv), *_ = np.linalg.lstsq(A, y, rcond=None)
     fit = dict(t_react_s=float(t), braking_mps2=float(1 / inv) if inv > 0 else None, resid_max_m=float(np.abs(A @ [t, inv] - y).max()))
-    OUT.mkdir(parents=True, exist_ok=True)
-    json.dump(dict(rows=rows, fit=fit, trials=R), open(OUT / "stop_bench.json", "w"), indent=1)
+    a.out.mkdir(parents=True, exist_ok=True)
+    json.dump(dict(rows=rows, fit=fit, trials=R), open(a.out / "stop_bench.json", "w"), indent=1)
     print("| command m/s | walked m/s | travel mean / max m | nose max m | reach mean / max m | furthest after s | falls | foremost |\n|---|---|---|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['v']} | {r['walked_mps']:.3f} | {r['travel_mean']:.3f} / {r['travel_max']:.3f} | {r['nose_max']:.3f} | {r['reach_mean']:.3f} / "

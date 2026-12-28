@@ -17,7 +17,9 @@ import mujoco
 import numpy as np
 import yaml
 
+from nav.follower import FollowerParams
 from nav.grid import Boxes
+from nav.navigator import NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
 from nav.zones import PassageDoor, TightPassage
@@ -80,7 +82,7 @@ def robot_geometry(m: mujoco.MjModel, walker) -> RobotGeometry:
     # standing as the policy stands: a scratch copy of the scene, the robot reset at its spawn and left STAND_S idle
     # (as tools/doorway_widths.py measures), then the collision surface expressed in the base frame
     d = mujoco.MjData(m)
-    w2 = type(walker)(m, d, spawn_pos=walker.spawn_pos, spawn_yaw=walker.spawn_yaw)
+    w2 = type(walker)(m, d, spawn_pos=walker.spawn_pos, spawn_yaw=walker.spawn_yaw, robot=walker.robot)
     w2.stop(); w2.run(STAND_S)
     Rb = np.zeros(9); mujoco.mju_quat2Mat(Rb, d.qpos[w2.bq + 3:w2.bq + 7]); Rb = Rb.reshape(3, 3)
     pb = d.qpos[w2.bq:w2.bq + 3].copy()
@@ -161,6 +163,10 @@ class SceneNav:
         top = static.z_range()[1]
         self.floor_geoms = {g for g in range(m.ngeom) if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE} | \
                            {g for g, t in zip(self.static_geoms, top) if t <= cfg.band_lo}
+
+    def nav_params(self) -> NavParams:
+        """Navigator settings for this scene's robot: the defaults, with the speeds config/robot.yaml gives it."""
+        return NavParams(follower=FollowerParams(**getattr(self.walker, "follower", {})))
 
     def contacts(self) -> list[tuple[str, str, bool, str | None, np.ndarray]]:
         """Robot contacts with anything that is not walkable floor, classified by decision 45: (robot body, other body,

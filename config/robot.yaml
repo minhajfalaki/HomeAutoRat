@@ -1,0 +1,29 @@
+# Which walking policy robot/walker.py runs, and what holds the joints the policy does not drive (SPEC_CHANGING_HOME 5b).
+# The environment variable ROBOT=<name> overrides `robot` for one command, worker processes included.
+# Contract of both policies: docs/policy_contract.md.
+
+robot: legs_tucked               # owner, 2026-12-27 (decision 129). `humanoid` = the robot of Phases 1-4 and 5a
+
+robots:
+  humanoid:                      # 22 joints: the policy swings the arms
+    policy_config: third_party/Berkeley-Humanoid-Lite/configs/policy_humanoid.yaml
+
+  legs_tucked:                   # 12 leg joints from the policy, the 10 arm joints held here by their own PD
+    policy_config: third_party/Berkeley-Humanoid-Lite/configs/policy_humanoid_legs.yaml
+    hold:                        # rad; gains and torque limits are the policy config's (kp 10, kd 2, 4 N m). Left and right mirrored
+                                 # Upper arms straight down (0.25 of the 0.262 the joint allows), forearms forward and turned inwards.
+                                 # Of the poses this narrow, one that keeps clear of the torso and out of the ToF and camera views
+      arm_left_shoulder_pitch_joint: -0.2
+      arm_left_shoulder_roll_joint: -0.25
+      arm_left_shoulder_yaw_joint: 0.75
+      arm_left_elbow_pitch_joint: 0.9
+      arm_left_elbow_roll_joint: 0.0
+      arm_right_shoulder_pitch_joint: 0.2
+      arm_right_shoulder_roll_joint: 0.25
+      arm_right_shoulder_yaw_joint: -0.75
+      arm_right_elbow_pitch_joint: -0.9
+      arm_right_elbow_roll_joint: 0.0
+    follower:                    # nav.follower.FollowerParams for this robot; what is not listed keeps its default. Tuning: 25 pairs, seed 77 (decision 126)
+      v_min: 0.3                 # m/s; it stands still at 0.25
+      turn_wz_min: 1.0           # rad/s; slower turns on the spot often do not start
+      turn_wz_max: 1.1

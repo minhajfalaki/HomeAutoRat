@@ -30,6 +30,9 @@ sensor noise, and is reported as passes out of 3.
 Contact classes (5a.6, sim/contacts.py): new obstacles, static house, movable parts (with how far each part was moved), checked at
 every physics step and reported beside the counted / allowed rule of decision 45. Touching a new obstacle always fails the run.
 Flight recorder (5a.2, sim/flight.py): the last 30 s before any failure, in <out>/flights/<case>__r<repeat>__<failure>.mcap.
+Comparing robots (5b): --robot picks one from config/robot.yaml. The random pairs and doorway points depend on the robot's width, so write
+the list once (--save-cases F) and give it to both (--cases F). A true-pose run repeats exactly, so --start-jitter moves the start of
+repeats 1, 2, ... a little (seeded by case and repeat, the same for every robot). --follower v_min=0.3 ... overrides nav.follower settings.
 --tof-stop: with --pose truth, also runs the forward ToF and its safety stop (fast check for false stops).
 
 Outputs: work/nav_eval/results.csv, summary.json, summary.md (with --only: work/nav_eval/only/, pictures included); top-down plots of every failure in docs/renders/nav_eval/;
@@ -37,6 +40,8 @@ GIFs of failures in docs/renders/nav_eval/ unless --no-gif.
 """
 from __future__ import annotations
 
+import os as _os
+_os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")     # numpy otherwise reserves ~600 MB per worker for its thread buffers
 import argparse, csv, json, math, multiprocessing as mp, shutil, sys, time
 from pathlib import Path
 
@@ -49,7 +54,6 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 from sim.supervisor import STOPS
 
 OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
-import os as _os
 SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
 SETTLE_S, AFTER_S = 0.5, 1.0
 UNREACHABLE_LIMIT_S = 2.0
@@ -83,21 +87,29 @@ NAMED = [
 _W: dict = {}
 
 
+def _load(load_scene):
+    """The scene as compiled by the parent process (NAV_EVAL_MJB) if there is one: compiling the XML leaves ~900 MB behind per worker."""
+    from sim.scene import reset_scene
+    f = _os.environ.get("NAV_EVAL_MJB")
+    if not f:
+        return load_scene(SCENE)
+    m = mujoco.MjModel.from_binary_path(f); d = mujoco.MjData(m); reset_scene(m, d)
+    return m, d
+
+
 def _world():
     """Per-process scene, walker, nav map (built once)."""
     if not _W:
         from robot.walker import Walker
         from sim.scene import load_scene
         from sim.nav_bridge import SceneNav
-        for k in range(6):          # Windows: a dozen workers opening the same mesh files at once sometimes get "error opening file"
+        for k in range(6):          # Windows: a dozen workers opening the same mesh or ONNX files at once sometimes fail to read them
             try:
-                m, d = load_scene(SCENE); break
-            except (ValueError, OSError):
+                m, d = _load(load_scene); w = Walker(m, d); sn = SceneNav(m, d, w); break
+            except Exception:
                 if k == 5:
                     raise
                 time.sleep(0.5 + 0.5 * k)
-        w = Walker(m, d)
-        sn = SceneNav(m, d, w)
         _W.update(m=m, d=d, w=w, sn=sn)
     return _W
 
@@ -167,7 +179,7 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         from sim.estimated import TofOnly
         from sim.supervisor import Rules, Supervisor
         tof = TofOnly(m, d, seed=case.get("tof_seed", 0))
-    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen)
+    nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen, sn.nav_params())
     if stack is not None:
         sup = Supervisor(nav, Rules.from_config(stack.cfg, stack.sensor_cfg), sigma=stack.sigma, lost=stack.lost, tof=stack.tof_range,
                          vision_age=stack.vision_age)
@@ -176,6 +188,9 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     if case.get("v_max"):
         import dataclasses
         nav.p.follower = dataclasses.replace(nav.p.follower, v_max=case["v_max"], v_min=min(nav.p.follower.v_min, case["v_max"]))
+    if case.get("follower"):
+        import dataclasses
+        nav.p.follower = dataclasses.replace(nav.p.follower, **case["follower"])
     classes = ContactLog(sn)
     fr = None
     fdir = case.get("flight", str(ROOT / "logs/flights"))
@@ -539,8 +554,14 @@ def main():
     ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
     ap.add_argument("--repeats", type=int, default=3, help="runs per case (spec 5a.3: 3)")
     ap.add_argument("--tof-stop", action="store_true", help="with --pose truth: run the forward ToF and its safety stop")
+    ap.add_argument("--robot", help="a robot of config/robot.yaml (default: that file's choice)")
+    ap.add_argument("--save-cases", help="write the case list to this file and exit"); ap.add_argument("--cases", help="run the case list of this file")
+    ap.add_argument("--start-jitter", nargs=2, type=float, metavar=("XY_M", "YAW_DEG"), help="move the start of repeats 1, 2, ... by up to this much")
+    ap.add_argument("--follower", nargs="*", default=[], metavar="KEY=VALUE", help="override nav.follower.FollowerParams, all runs")
     a = ap.parse_args()
     global OUT, DOC, SCENE
+    if a.robot:                     # before the first Walker; the workers read it from the environment
+        _os.environ["ROBOT"] = a.robot
     from sim.estimated import SCENE as SENSOR_SCENE, nav_config
     pose = a.pose or ("truth" if a.pose_noise else nav_config()["pose_source"])
     if pose == "estimate":
@@ -568,6 +589,10 @@ def main():
         cases += [dict(c, kind="named") for c in NAMED] + doorway_cases(sn, cm)
     if not a.no_pairs:
         cases += random_pairs(sn, cm, a.pairs, a.seed)
+    if a.save_cases:
+        json.dump(cases, open(a.save_cases, "w"), indent=1); print(f"{len(cases)} cases -> {a.save_cases}"); return
+    if a.cases:
+        cases = json.load(open(a.cases))
     if a.only:
         cases = [c for c in cases if c["name"] in a.only]
     expectation(sn, cases)
@@ -580,6 +605,12 @@ def main():
     if a.tof_stop:
         for c in cases:
             c["tof_seed"] = seed_of(c)
+    follower = {k: float(v) for k, v in (f.split("=") for f in a.follower)}
+    for c in cases:
+        c["follower"] = follower
+        if a.start_jitter and c["rep"]:
+            j = np.random.default_rng(seed_of(c)).uniform(-1, 1, 3) * [a.start_jitter[0], a.start_jitter[0], math.radians(a.start_jitter[1])]
+            c["start"] = tuple(float(v + e) for v, e in zip(c["start"], j))
     if a.pose_noise:
         for c in cases:                     # seeded by the case's name, so --only replays the same noise as the full run
             c["noise"] = dict(xy=a.pose_noise[0], yaw_deg=a.pose_noise[1], tau=a.noise_tau, seed=seed_of(c))
@@ -596,6 +627,7 @@ def main():
     todo = [c for c in cases if c["expected"] != "skip"]
     print(f"{len(todo)} runs on {a.workers} workers (robot r_full {sn.robot.footprint.r_full:.3f}, r_zone {sn.robot.footprint.r_zone:.3f})", flush=True)
     results = []
+    mjb = OUT / "scene.mjb"; mujoco.mj_saveModel(W["m"], str(mjb), None); _os.environ["NAV_EVAL_MJB"] = str(mjb)
     with mp.get_context("spawn").Pool(max(1, min(a.workers, len(todo))), initializer=_init) as pool:
         for r in pool.imap_unordered(_run, todo):
             r["pass"], r["why"] = judge(r)
@@ -603,6 +635,7 @@ def main():
             print(f"{'PASS' if r['pass'] else 'FAIL'} {run_name(r):32s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
                   f"sim {r['sim_s']:6.1f}s walked {r['walked_m']:5.2f} A* {r['astar_m']:5.2f} counted {r['contacts_counted']:3d} "
                   f"allowed {r['contacts_allowed']:3d} replans {r['replans']} err {r['final_err_m']} yaw {r['final_yaw_err_deg']} {r['why']}", flush=True)
+    mjb.unlink()
     results.sort(key=lambda r: (r["kind"] != "named", r["kind"] != "doorway", r["name"], r["rep"]))
     for c in cases:
         if c["expected"] == "skip":
@@ -639,6 +672,7 @@ def write_outputs(results, a, wall):
     arrived = [r for r in reach if r["status"] == "arrived"]
     ratio = [r["walked_m"] / r["astar_m"] for r in arrived if r["astar_m"] and r["astar_m"] > 0.3]
     S = dict(
+        robot=_W["w"].robot, robot_follower=_W["w"].follower, follower=a.follower, cases_file=a.cases, start_jitter=a.start_jitter,
         runs=len(ran), wall_s=round(wall), seed=a.seed, pose=a.pose, noise_seed=a.noise_seed, emitter=a.emitter,
         clock_offset_s=a.clock_offset, pose_noise=a.pose_noise, noise_tau=a.noise_tau if a.pose_noise else None,
         pairs_reachable=len([r for r in ran if r["kind"] == "pair" and r["expected"] == "reachable"]),
