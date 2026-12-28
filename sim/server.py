@@ -125,7 +125,7 @@ class SimWorld:
         if self.stack is not None:
             self.stack.close()
         sn = self.scene_nav
-        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed)
+        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed, doors=sn.door_layer)
         self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen, sn.nav_params())
         self.sup = Supervisor(self.nav, Rules.from_config(self.stack.cfg, self.stack.sensor_cfg), sigma=self.stack.sigma,
                               lost=self.stack.lost, tof=self.stack.tof_range, vision_age=self.stack.vision_age)
@@ -322,6 +322,8 @@ class SimWorld:
             self.nav.cancel()
         reset_scene(self.model, self.data)            # mj_resetData (ctrl = 0) + parts at their starting state
         self._contacts.clear()
+        if self.scene_nav:
+            self.scene_nav.new_start()                # door beliefs persist across goals, not across a reset
         if self.walker:
             self.walker.reset()
         if self.estimate:

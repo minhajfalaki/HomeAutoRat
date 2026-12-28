@@ -17,6 +17,14 @@ from sensors.config import SensorConfig
 from sensors.raycast import cast
 
 
+def zone_dirs(cfg: SensorConfig) -> np.ndarray:
+    """Unit direction of each zone's centre in the site frame (rows * cols, 3), in the order of the flattened range frame."""
+    zr, zc = cfg.get("tof.zones"); fh, fv = (math.radians(a) for a in cfg.get("tof.fov_deg"))
+    el = fv / 2 - (np.arange(zr) + 0.5) * fv / zr; az = fh / 2 - (np.arange(zc) + 0.5) * fh / zc
+    v = np.stack([np.ones((zr, zc)), np.tan(np.broadcast_to(az, (zr, zc))), np.tan(np.broadcast_to(el[:, None], (zr, zc)))], -1).reshape(-1, 3)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
 class ToF(Sensor):
     def __init__(self, m, cfg: SensorConfig, site: str, rng: np.random.Generator):
         super().__init__(cfg.get("tof.rate_hz"), cfg.get("tof.latency_s"))

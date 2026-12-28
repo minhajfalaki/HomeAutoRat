@@ -153,6 +153,8 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     from sim.scene import reset_scene
     W = _world(); m, d, w, sn = W["m"], W["d"], W["w"], W["sn"]
     reset_scene(m, d); set_doors(m, d, case.get("doors")); mujoco.mj_forward(m, d)
+    # the map draws doors from the door layer. Without the camera (true pose) nothing can see them, so the case states them at the start
+    sn.new_start(case.get("doors") if case.get("est") is None else None)
     wall_case = time.perf_counter()
     sx, sy, syaw = case["start"]
     bx, by = sn.base_pose_for(sx, sy, syaw)
@@ -173,7 +175,8 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     if ec is not None:                       # navigation on the estimate; scoring below stays on the true pose
         from sim.estimated import EstimateStack
         from sim.supervisor import Rules, Supervisor
-        stack = EstimateStack(m, d, w, sn.robot.centre_offset, seed=ec["seed"], overrides=ec.get("overrides"), emitter=ec.get("emitter"))
+        stack = EstimateStack(m, d, w, sn.robot.centre_offset, seed=ec["seed"], overrides=ec.get("overrides"), emitter=ec.get("emitter"),
+                              doors=sn.door_layer)
         pose_src = box["stack"] = stack
     elif case.get("tof_stop"):
         from sim.estimated import TofOnly
@@ -480,12 +483,12 @@ def expectation(sn, cases):
     for c in cases:
         if c.get("skip"):
             c["expected"] = "skip"; continue
-        reset_scene(m, d); set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d)
+        reset_scene(m, d); set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d); sn.new_start(c.get("doors"))
         _, cm = sn.map.current()
         r = plan(cm, c["start"][:2], c["goal"][:2])
         c["expected"] = "reachable" if r.ok else "unreachable"
         c["expected_reason"] = r.reason
-    reset_scene(m, d)
+    reset_scene(m, d); sn.new_start()
 
 
 # ---- plots -------------------------------------------------------------------------------------------------------
@@ -496,7 +499,7 @@ def plot_run(r: dict, path: Path):
     reset_scene(m, d)
     for j, v in r["_doors_end"].items():
         d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, j)]] = v
-    mujoco.mj_forward(m, d)
+    mujoco.mj_forward(m, d); sn.new_start(r["_doors_end"])
     _, cm = sn.map.current()
     xs = [p[0] for p in [r["start"], r["goal"]]] + [t[1] for t in r["_trace"]]
     ys = [p[1] for p in [r["start"], r["goal"]]] + [t[2] for t in r["_trace"]]

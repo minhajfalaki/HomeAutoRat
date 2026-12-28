@@ -976,3 +976,21 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      (docs/report.md, 5b). The own fit of the new data gives a negative reaction time, so it is not used.
 131. **Two doorways with false 'blocked' stops are left for 5e** (owner, 2026-12-28): the attached toilet (known from 5a) and, new, the way out of the
      bathroom (1 of 3 live walks). With the ToF stop on, the walk through every room does not finish yet (docs/report.md, 5b).
+
+## Phase 5c: door state tracking (2026-12-28, SPEC_CHANGING_HOME.md)
+
+132. **The map draws doors from the door layer, never from the simulator** (`perception/doors.py`, `sim/nav_bridge.py`). The map read the true angles in
+     two places, `SceneNav._movable` and `passage_doors`; both now use a private copy of the house model posed at the layer's values. Proved by
+     `tests/test_doors.py` (moving every true joint changes neither map nor layer) and `tests/test_perception_no_truth.py`.
+133. **Each door is a histogram over its range** (1.5 deg or 1 cm steps), updated by what each depth ray says: it ends on the leaf, passes through where the
+     leaf would be, or is stopped earlier. The value reported changes only when a frame shows enough of the leaf from near enough.
+134. **The balcony slider is fitted to the ToF sensors, not to the camera.** Stereo sees through its glass and gets only the handle. The simulated ToF sees the
+     pane; **that a real VL53L5CX does so is unproven** and has to be measured on the real glass before relying on it.
+135. **Tracked: 28 of the house's moving parts**: the 6 doors, the slider and 21 cupboard doors whose swing reaches floor the robot can stand on. Drawers and the
+     other cupboard doors keep their last known state.
+136. **Beliefs persist across goals; a simulator reset starts them again from the house model.** In `nav_eval`, true-pose runs are told their door states (nothing
+     can see them there); runs on the estimate are not. So with the estimate, a goal behind a closed door is reported unreachable only after the robot has seen it.
+137. **A point counts as house if the house has a surface within 2 sigma of the stereo noise along its ray** (camera only). Before, wall points at 3 m were taken for
+     a leaf, and three recordings lost a door they had right. Found while the first final live run was under way; that run was stopped, its door
+     results not looked at, and restarted from the beginning on the same seeds with the fixed code.
+138. **5c gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5c.

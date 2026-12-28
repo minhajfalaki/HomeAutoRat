@@ -85,7 +85,7 @@ def main():
     fails = [r for r in res if r["expected"] == "reachable" and not r["pass"]]
     out = []
     for r in fails:
-        reset_scene(m, d); NE.set_doors(m, d, r.get("doors")); mujoco.mj_forward(m, d)
+        reset_scene(m, d); NE.set_doors(m, d, r.get("doors")); mujoco.mj_forward(m, d); sn.new_start(r.get("doors"))
         _, cm = sn.map.current()
         cause, xy, info = classify(r, cm, sn)
         z = sn.map.zone_at(*xy)
@@ -100,7 +100,7 @@ def main():
                 room = min(NE.ROOMS, key=lambda k: math.hypot(NE.ROOMS[k][0] - xy[0], NE.ROOMS[k][1] - xy[1]))
                 place = f"open floor near {room}"
         out.append(dict(name=r["name"], kind=r["kind"], cause=cause, place=place, xy=[round(float(v), 2) for v in xy], why=r["why"], **info))
-    reset_scene(m, d)
+    reset_scene(m, d); sn.new_start()
     json.dump(out, open(run / "failures.json", "w"), indent=1)
     reach = [r for r in res if r["expected"] == "reachable"]
     pairs = [r for r in reach if r["kind"] == "pair"]

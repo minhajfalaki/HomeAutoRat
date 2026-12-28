@@ -947,3 +947,100 @@ not on the cases above. At today's settings the legs robot simply stands still i
 `tools/robot_trial.py` (width, envelope, random walk, sills), `tools/nav_eval.py --robot --cases --follower --start-jitter`, `tools/robot_compare.py`.
 True-pose runs repeat exactly, so the second and third runs start up to 1 cm and 2 deg off, by the same amount for both robots. The 6 unit test files and the parity check (1000 ticks,
 difference 0, both policies) pass.
+
+## 5c: Door state tracking (gate approved by the owner 2026-12-28; decisions 132-138)
+
+The robot now estimates every door's angle from its own sensors, and the navigation map draws the doors from that estimate. The simulator's angles are used for
+scoring only. Code: `perception/doors.py`; evaluation: `tools/door_eval.py`; tests: `tests/test_doors.py`, `tests/test_perception_no_truth.py`.
+
+### Final live test
+
+15 walks (5 routes, seeds 0-2, not used for tuning), `legs_tucked`, estimated pose, ToF stop on. Every house door at a random angle, about 30% of the tracked
+cupboard doors too; the robot starts out believing the house model's angles. Target: 5 deg, slider 3 cm. "In view" = at least 1500 pixels of the
+leaf truly visible outside the left strip where stereo has no depth; for the slider, at least 3 of 10 points on its free edge visible to a ToF sensor.
+
+| door | in-view frames | median error | 95% | max | frames within target | views ending within target |
+|---|---|---|---|---|---|---|
+| door_01 | 379 | 0.8 deg | 6.7 deg | 43.5 deg | 93% | 33 of 33 |
+| door_02 | 283 | 0.3 deg | 29.2 deg | 50.2 deg | 93% | 23 of 25 |
+| door_03 | 345 | 1.4 deg | 34.2 deg | 67.5 deg | 86% | 24 of 28 |
+| door_04 | 573 | 0.7 deg | 38.6 deg | 59.7 deg | 86% | 52 of 63 |
+| door_05 | 86 | 0.2 deg | 0.9 deg | 29.5 deg | 97% | 9 of 9 |
+| door_06 | 122 | 0.4 deg | 1.7 deg | 65.5 deg | 99% | 13 of 13 |
+| balcony slider | 133 | 0.8 cm | 1.5 cm | 7.9 cm | 98% | 13 of 13 |
+| **all hinged house doors** | 1788 | 0.7 deg | 29.2 deg | 67.5 deg | **90%** | 154 of 171 |
+| cupboard doors | 1436 | 0.0 deg | 22.8 deg | 94.3 deg | 88% | 164 of 194 |
+
+The large values are mostly doors still at their old value, not yet measured. Of the values the layer did publish for house doors, 94% were within target;
+94% of the errors were within 2 of the stated sigma (cupboards: 88% and 88%).
+
+**How soon.** Only views that began with a wrong value count here (the others were good from the start):
+
+| | such views | became good | time, median / 90% / longest | of the views lasting 1 s or more |
+|---|---|---|---|---|
+| hinged house doors | 46 | 29 | 0.4 / 1.0 / 2.0 s | 24 of 29 |
+| balcony slider | 2 | 2 | 0.2 s | 2 of 2 |
+| cupboard doors | 41 | 11 | 0.2 / 0.8 / 1.6 s | 7 of 17 |
+
+The times are of the views that became good. The slider's start-up figure rests on two views.
+
+**By distance** (robot to hinge): within 5 deg in 94% of frames below 1.5 m, 95% at 1.5-2.5 m, 77% at 2.5-3.5 m, 44% beyond (25 frames).
+
+**What it did for navigation.** 13 goals were reported unreachable, and all 13 were: with the true angles there is no path either. 5 legs ended in a false 'blocked'
+(below) and 24 arrived. No falls. The estimated pose was at most 2.5 cm off.
+
+### Where it fails
+
+- **Glimpses.** 17 of the 46 views never became good, 12 of them shorter than 1 s. The camera has to rest on a door for about half a second.
+- **door_04 from the living room**, 2.5-4 m away, often a sliver: 11 of its 16 wrong starts were not corrected in that view.
+- **Doors nearly closed** (8-14 deg) seen from 2.5 m or more can be 6-9 deg off: stereo reads up to 4 cm short there, not equally on every door.
+- **Cupboard doors**, narrow and among neighbours, stay wrong for longer: 30 of 194 views never good. A closed one wrongly believed open is the slowest to be corrected.
+- **The left 128 columns of the image have no stereo depth.** A door seen only there is not seen.
+- **Glass is a simulator assumption.** The slider's result needs the ToF sensors to see its glass. The simulated ones do; the real sensor was not tested.
+
+### False stops and contacts in the live walks
+
+- 'blocked' 5 times with a path open under the true angles: attached toilet twice (8.24, 5.71) and (8.24, 5.47), and bathroom doorway twice in one walk
+  (1.31, 6.42) and (1.52, 6.44), all known and left for 5e; and **once at a new place, on the way to the balcony** (3.82, 2.37), slider half
+  open, ToF reading 0.42 m. That one's cause was not looked into.
+- Contacts in 3 walks: door_01 brushed by an upper arm in two (moved 10 and 9.5 deg), and the fixed house touched in two (upper arm, ankle, hip, base).
+
+### The recordings hold almost no door movement
+
+In the five walks of `logs/walks` the doors hardly vary: door_01 88-90 deg, door_02 84, door_03 84-85, door_04 70 (knocked to 45-67 late in three of them), door_05
+74, door_06 84, slider fully open throughout; the spin recording has no door angles. Those are also the values the robot starts with, so a good score there proves
+little. They were used in two ways: with the normal start (does it leave right values alone?) and with every belief started at the wrong end.
+
+| recordings, final settings | hinged frames within 5 deg | views ending within | slider | cupboards |
+|---|---|---|---|---|
+| normal start | 99% | 94 of 94 | 100% | 100% |
+| started wrong | 91% | see note | 99% | 63% |
+
+Note: 35 of the 94 views started wrong were never good, most of them glimpses of door_04. **Proposed new recordings:** the same routes with `legs_tucked`, doors
+at random angles, a pause of 1-2 s facing each door, and one door moved while out of view. Until then, live development walks (seeds 100-102) stood in for them.
+
+### Tuned values, and what they were tuned on
+
+Never on seeds 0-2. "Dev" = live walks with seeds 100-102, "synth" = posed views with seeds 900-902, "rec" = the recordings.
+
+| value | setting | tuned on |
+|---|---|---|
+| stereo noise and shared error (`sigma_z2` 0.010, `bias0` 0.015, `bias_z2` 0.008) | m at 1 m | synth 900, 901, rec |
+| stereo reads short, `z_short` | 0.003 x distance^2 | dev, rec, synth 902 |
+| largest angle error allowed for a frame to publish, `max_bias_rad` | 0.16 rad | dev, rec, synth 902 |
+| weight of a frame from an unmoved camera, `stale_weight` / `fresh_m` | 0.3 / 0.5 m | dev, rec, synth 902 (`fresh_m` not varied) |
+| confidence to publish, `conf_min` / once the old value is ruled out, `conf_left` | 0.8 / 0.6 | dev, rec, synth 902 (`conf_min` not varied there) |
+| leaf pixels needed, `min_support` | 300 | rec; 1000 tried on dev, no better |
+| house within this many sigma explains a point, `explain_sig` | 2 | rec, dev, synth 902 |
+| ToF noise and weight | `DoorParams` | synth 900-902 |
+
+The final live run was started twice. The first was stopped part-way because the recordings showed a bug (decision 137); its door results were not looked at.
+
+### Regression
+
+- 22 named and doorway cases on the true pose: identical, case by case, to the committed code before 5c, all pass. With a case list drawn for the new robot, `door_dining_table_west`
+  fails with a 3-tick contact, and does so without 5c too.
+- These 22 runs pass like 5b's table but do not repeat its numbers to the digit; the committed code differs from that table in the same way. Cause not looked into.
+- All 8 test files pass. The viewer's server runs 6 s headless on the estimate; the viewer itself was not opened in a browser.
+- Cost: 0.12 s of computing per simulated second.
+- The full `nav_eval` on the estimate was not run. Its `closed_door_*` cases expect a refusal within 2 s without moving, which no longer fits: the robot must first see the door.
