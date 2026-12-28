@@ -27,6 +27,7 @@ from perception.mapmatch import MapMatcher, MatchParams, ReferenceMap
 from perception.robot import RobotModel
 from sensors.config import SensorConfig
 from sensors.rig import SensorRig
+from sensors.tof import zone_dirs
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENE = ROOT / "model" / "scene_bhl_sensors.xml"
@@ -91,9 +92,9 @@ class TofOnly:
 
 class EstimateStack:
     def __init__(self, m, d, walker, offset, seed: int = 0, nav_cfg: dict | None = None, overrides: dict | None = None,
-                 emitter: str | None = None):
-        """offset: the navigation centre in the base frame (sim.nav_bridge). overrides: config/sensors.yaml values for a
-        robustness run, e.g. {"camera_imu.clock_offset_s": 0.005}. emitter: alternate | active | passive."""
+                 emitter: str | None = None, doors=None, obstacles=None):
+        """doors, obstacles: the map's DoorLayer and ObstacleLayer (SceneNav.door_layer, .obstacles), kept up to date from the depth and ToF frames at the
+        estimated pose. offset: the navigation centre in the base frame (sim.nav_bridge). overrides: config/sensors.yaml values for a robustness run, e.g. {"camera_imu.clock_offset_s": 0.005}. emitter: alternate | active | passive."""
         self.m, self.d, self.walker = m, d, walker
         self.cfg = nav_cfg or nav_config()
         e = self.cfg["estimator"]
@@ -110,12 +111,22 @@ class EstimateStack:
         p0 = d.qpos[walker.bq:walker.bq + 3].copy(); R0 = quat_to_mat(d.qpos[walker.bq + 3:walker.bq + 7].copy())
         self.est = EstimatedPose(robot, p0, yaw_of(R0), K=self.rig.cam.K.K(), offset=offset, R0=R0, cfg=self.sensor_cfg,
                                  matcher=self.matcher, params=EstParams(map_modes=()))
+        self.doors, self.obstacles, self.robot = doors, obstacles, robot
+        if doors is not None:
+            doors.set_static(ref.P)
+        if obstacles is not None and not obstacles.ready:
+            obstacles.set_static(ref.P if doors is None else np.concatenate([ref.P, doors.extra_static]))
+        if doors is not None or obstacles is not None:
+            self._tof_mount = {"tof/" + mt["name"]: robot.site(mt["name"]) for mt in self.sensor_cfg.section("tof")["mounts"]}
+            self._tof_dirs = zone_dirs(self.sensor_cfg)
+        self._t_door = -1e9           # stamp of the last frame given to the door and obstacle layers
+        self._enc = None              # latest delivered encoder sample, to mask the robot out of its depth images
         self._pending = None          # (sim time due, MatchResult)
         self._t_map = -1e9            # stamp of the last frame matched
         self._asked = False           # a lit frame has been rendered and not yet delivered
         self._tof = None              # latest delivered forward ToF sample
         self._tof_name = "tof/" + self.cfg["tof_stop"]["mount"]
-        self.wall = dict(match_s=0.0, feed_s=0.0)
+        self.wall = dict(match_s=0.0, feed_s=0.0, doors_s=0.0, obstacles_s=0.0)
         self.dead: tuple = ()         # sensor name prefixes the estimator no longer gets (fault tests: a dead camera)
 
     # ---- per physics step ------------------------------------------------------------------------------------------
@@ -131,8 +142,12 @@ class EstimateStack:
             w0 = time.perf_counter()
             self.est.feed(s)
             self.wall["feed_s"] += time.perf_counter() - w0
+            if s.sensor == "encoders":
+                self._enc = s
             if s.sensor == "d435i":
-                self._match(s)
+                self._match(s); self._see_doors(s)
+            elif (self.doors is not None or self.obstacles is not None) and self.est.f.started and s.sensor in self._tof_mount:
+                self._see_tof(s)
         if self._pending is not None and d.time >= self._pending[0]:
             r = self._pending[1]; self._pending = None
             self.est.map_apply(r)
@@ -147,7 +162,44 @@ class EstimateStack:
         if not self._asked and self._match_due(t + self.rig.clock_offset):
             self._asked = True
             return True
-        return False
+        return self._door_due(t + self.rig.clock_offset) and (self.obstacles is not None or bool(self.doors.in_view(self.rig.cam.K.K(), (self.rig.cam.K.h, self.rig.cam.K.w),
+                                                                                     *self._cam_pose(self.est.f.t))))
+
+    # ---- doors (SPEC_CHANGING_HOME 5c) -----------------------------------------------------------------------------
+    def _door_due(self, stamp: float) -> bool:
+        layer = self.doors or self.obstacles
+        return layer is not None and self.est.f.started and stamp - self._t_door >= layer.k.every_s - 1e-6
+
+    def _cam_pose(self, stamp: float):
+        """Estimated camera pose (camera -> world) at a frame's stamp."""
+        p, R = self.est.pose_at(stamp); c = self.robot.cam
+        return R @ c.R, p + R @ c.p
+
+    def _see_doors(self, s) -> None:
+        fr = s.data
+        if fr.depth is None or fr.mode not in self.map_modes or not self._door_due(s.stamp):
+            return
+        self._t_door = s.stamp; w0 = time.perf_counter()
+        own = None if self._enc is None else lambda P: self.robot.own_points(self.robot.encoder_names, self._enc.data[0], P)
+        R, p = self._cam_pose(s.stamp); K = self.rig.cam.K.K()
+        if self.doors is not None:
+            self.doors.update(s.stamp, fr.depth, K, R, p, own=own)
+        w1 = time.perf_counter(); self.wall["doors_s"] += w1 - w0
+        if self.obstacles is not None:                            # after the doors: what they explain is no obstacle
+            self.obstacles.update(s.stamp, fr.depth, K, R, p, own=None if own is None else lambda P: own((P - p) @ R))
+            self.wall["obstacles_s"] += time.perf_counter() - w1
+
+    def _see_tof(self, s) -> None:
+        p, R = self.est.pose_at(s.stamp); mt = self._tof_mount[s.sensor]; o = p + R @ mt.p; D = self._tof_dirs @ (R @ mt.R).T; r = np.array(s.data.ravel(), float)
+        if self.doors is not None:
+            self.doors.update_tof(s.stamp, s.sensor, o, D, r)
+        if self.obstacles is None or not self.obstacles.tof_due(s.stamp, s.sensor):
+            return
+        near = np.flatnonzero(np.isfinite(r) & (r < self.obstacles.k.tof_max))
+        if len(near) and self._enc is not None:                   # zones that see the robot's own arms or legs say nothing
+            Rc, pc = self._cam_pose(s.stamp)
+            r[near[self.robot.own_points(self.robot.encoder_names, self._enc.data[0], (o + D[near] * r[near, None] - pc) @ Rc)]] = np.nan
+        self.obstacles.update_tof(s.stamp, s.sensor, o, D, r)
 
     def _match(self, s) -> None:
         fr = s.data

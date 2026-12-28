@@ -976,3 +976,32 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      (docs/report.md, 5b). The own fit of the new data gives a negative reaction time, so it is not used.
 131. **Two doorways with false 'blocked' stops are left for 5e** (owner, 2026-12-28): the attached toilet (known from 5a) and, new, the way out of the
      bathroom (1 of 3 live walks). With the ToF stop on, the walk through every room does not finish yet (docs/report.md, 5b).
+
+## Phase 5c: door state tracking (2026-12-28, SPEC_CHANGING_HOME.md)
+
+132. **The map draws doors from the door layer, never from the simulator** (`perception/doors.py`, `sim/nav_bridge.py`). The map read the true angles in
+     two places, `SceneNav._movable` and `passage_doors`; both now use a private copy of the house model posed at the layer's values. Proved by
+     `tests/test_doors.py` (moving every true joint changes neither map nor layer) and `tests/test_perception_no_truth.py`.
+133. **Each door is a histogram over its range** (1.5 deg or 1 cm steps), updated by what each depth ray says: it ends on the leaf, passes through where the
+     leaf would be, or is stopped earlier. The value reported changes only when a frame shows enough of the leaf from near enough.
+134. **The balcony slider is fitted to the ToF sensors, not to the camera.** Stereo sees through its glass and gets only the handle. The simulated ToF sees the
+     pane; **that a real VL53L5CX does so is unproven** and has to be measured on the real glass before relying on it.
+135. **Tracked: 28 of the house's moving parts**: the 6 doors, the slider and 21 cupboard doors whose swing reaches floor the robot can stand on. Drawers and the
+     other cupboard doors keep their last known state.
+136. **Beliefs persist across goals; a simulator reset starts them again from the house model.** In `nav_eval`, true-pose runs are told their door states (nothing
+     can see them there); runs on the estimate are not. So with the estimate, a goal behind a closed door is reported unreachable only after the robot has seen it.
+137. **A point counts as house if the house has a surface within 2 sigma of the stereo noise along its ray** (camera only). Before, wall points at 3 m were taken for
+     a leaf, and three recordings lost a door they had right. Found while the first final live run was under way; that run was stopped, its door
+     results not looked at, and restarted from the beginning on the same seeds with the fixed code.
+138. **5c gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5c.
+139. **Obstacle and changes layers share one grid** (2026-12-28). A change is a live cell that is not forgotten when the robot leaves. It goes only when frames look through it at the
+     height it was seen at: looking over a 10 cm box must not clear it.
+140. **The floor is left out of the 5 cm "explained by the house" rule**, which would hide half of a 10 cm object. The floor has its own limit, 5 cm above it.
+141. **Stereo points count only where the depth picture is dense and smooth.** Dark glass gives loose streaks, which put up to several hundred false cells at the windows. The price: thin or
+     ragged things may be missed; not tested.
+142. **ToF places obstacles only up to 1 m**; beyond that a zone is wider than 10 cm.
+143. **Door walks recorded** (`logs/walks_doors`, seeds 20-24): random angles, stops facing doors, one door moved out of sight, true angles logged 10 times a second for scoring only. Kept
+     free of tuning in 5c and 5d; `dr_spin` has no moved door.
+144. **Phantoms are also counted if they were gone up to 5 s before the robot came**: 5e's planner could still go round them.
+145. **The layers are only shown in 5d.** Neither the planner nor the safety stop reads them until 5e.
+146. **5d gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5d.

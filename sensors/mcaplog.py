@@ -23,6 +23,7 @@ Topics
   /truth/cam_depth                 foxglove.CompressedImage, png 16-bit mm: MuJoCo's depth of the left imager (scoring only;
                                    optional: McapLog(truth_depth=False))
   /truth/command                   {stamp, vx, vy, wz} the walker's command
+  /truth/doors                     {stamp, q: {joint: rad or m}} the tracked doors' true positions, 10 Hz (door walks)
   /tf                              foxglove.FrameTransform world->base (for the 3D panel)
 Metadata records: 'run' (scene, seed, mode, lockstep, git rev...), 'config' (config/sensors.yaml as loaded, pending values
 used), 'truth_biases' (IMU biases drawn for the run).
@@ -73,6 +74,7 @@ SCHEMAS = {
                                                            "pos": {"type": "array", "items": {"type": "number"}},
                                                            "vel": {"type": "array", "items": {"type": "number"}}}},
     "roborat.Command": {"type": "object", "properties": {"stamp": {"type": "number"}, **{k: {"type": "number"} for k in ("vx", "vy", "wz")}}},
+    "roborat.Doors": {"type": "object", "properties": {"stamp": {"type": "number"}, "q": {"type": "object"}}},
     # sim/flight.py (flight recorder)
     "roborat.Estimate": {"type": "object", "properties": {
         **{k: {"type": "number"} for k in ("stamp", "x", "y", "yaw", "sigma")}, "cov": {"type": "array", "items": {"type": "number"}},
@@ -200,6 +202,9 @@ class McapLog:
         self.put("/truth/pose", "foxglove.PoseInFrame", dict(timestamp=_ts(t), frame_id="world", pose=dict(position=p, orientation=q)), t)
         self.put("/tf", "foxglove.FrameTransform", dict(timestamp=_ts(t), parent_frame_id="world", child_frame_id="base",
                                                         translation=p, rotation=q), t)
+
+    def truth_doors(self, t: float, q: dict) -> None:
+        self.put("/truth/doors", "roborat.Doors", dict(stamp=t, q={n: round(v, 4) for n, v in q.items()}), t)
 
     def truth_command(self, t: float, cmd) -> None:
         self.put("/truth/command", "roborat.Command", dict(stamp=t, vx=float(cmd[0]), vy=float(cmd[1]), wz=float(cmd[2])), t)

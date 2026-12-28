@@ -53,6 +53,22 @@ def test_no_truth_and_house_agnostic():
     assert not p, "\n".join(p)
 
 
+def test_door_layer_and_map_have_no_simulator():
+    """5c: the door layer may not import mujoco at all, and nav/ and perception/ never name a joint position outside the two known places
+    (nav/pose.py: the true-pose source of the scoring runs; perception/robot.py: its private model of the robot)."""
+    tree = ast.parse((PKG / "doors.py").read_text(encoding="utf-8"))
+    assert {m.split(".")[0] for m, _ in _imports(tree)} <= {"__future__", "dataclasses", "math", "numpy"}
+    for f in [*PKG.rglob("*.py"), *(ROOT / "nav").rglob("*.py")]:
+        code = re.sub(r'(""".*?"""|#.*)', "", f.read_text(encoding="utf-8"), flags=re.S)
+        assert "qpos" not in code or f.name in ("pose.py", "robot.py"), f"{f.name} reads qpos"
+    # the bridge's map callback and its door models draw from the private copy, not from the running simulation
+    src = (ROOT / "sim" / "nav_bridge.py").read_text(encoding="utf-8")
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.FunctionDef) and node.name in ("_movable", "passage_doors", "door_models", "fixed_part_points"):
+            text = ast.get_source_segment(src, node)
+            assert "self.d." not in text and "self.d," not in text and "d.qpos" not in text.replace("_belief.qpos", ""), node.name
+
+
 def test_checker_catches_a_truth_import(tmp_path=None):
     """The check itself works: a planted file that imports the simulator is caught."""
     bad = PKG / "_planted_check.py"
@@ -65,7 +81,7 @@ def test_checker_catches_a_truth_import(tmp_path=None):
 
 
 if __name__ == "__main__":
-    test_checker_catches_a_truth_import()
+    test_checker_catches_a_truth_import(); test_door_layer_and_map_have_no_simulator()
     p = problems()
     print("\n".join(p) if p else "perception/: no truth access, no room names (OK)")
     sys.exit(1 if p else 0)

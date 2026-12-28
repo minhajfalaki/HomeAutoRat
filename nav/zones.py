@@ -34,7 +34,6 @@ class PassageDoor:
     axis: np.ndarray                # hinge: [sign of rotation about +z]; slide: (2,) unit travel direction for +q
     q_range: tuple[float, float]
     leaf_closed: list[np.ndarray]   # footprint polygons of the moving part at q = 0 (closed), world xy
-    q_now: float = 0.0
 
     def leaf_at(self, q: float) -> list[np.ndarray]:
         if self.kind == "hinge":

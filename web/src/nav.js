@@ -4,7 +4,7 @@
 //  - Overlays: occupancy grid, inflation (with doorway zones), planned path, look-ahead point; each can be switched off.
 //  - Status line: planning, walking, arrived, unreachable (reason), stuck, fell.
 // Everything is drawn in MuJoCo coordinates under one group whose matrix is the frame conversion F (scene.js), so no second
-// conversion exists. Messages: nav, nav_path, nav_grid (see sim/server.py).
+// conversion exists. Messages: nav, nav_path, nav_grid (see sim/server.py); nav_obstacles goes to obstacles.js.
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -74,6 +74,7 @@ export function createNav({ sim, view, canvas }) {
   let state = null, pathVersion = -1;
   sim.onNav = (m) => {
     if (m.type === 'nav_grid') setGrid(m);
+    else if (m.type === 'nav_obstacles') sim.onObstacles?.(m);          // obstacles.js
     else if (m.type === 'nav_path') {
       pathVersion = m.version;
       pathLine.geometry.dispose();

@@ -31,7 +31,7 @@ def main():
     legs = []
     for c in cases:
         if c.get("skip"): continue
-        reset_scene(m, d); NE.set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d)
+        reset_scene(m, d); NE.set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d); sn.new_start(c.get("doors"))
         _, cmc = sn.map.current()
         pts = [c["start"][:2], c["goal"][:2]] + [t[:2] for t in c.get("then", [])]
         for p, q in zip(pts[:-1], pts[1:]):
@@ -41,7 +41,8 @@ def main():
     reset_scene(m, d)
     import yaml
     man = yaml.safe_load(open(ROOT / "model/articulations.yaml", encoding="utf-8"))
-    NE.set_doors(m, d, {p["name"]: 0.0 for p in man["parts"] if p.get("passage") and mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, p["name"]) >= 0})
+    shut = {p["name"]: 0.0 for p in man["parts"] if p.get("passage") and mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, p["name"]) >= 0}
+    NE.set_doors(m, d, shut); sn.new_start(shut)
     mujoco.mj_forward(m, d); _, cmz = sn.map.current()
     # anchors: nav_eval's room points, plus every cabinet front's handle (manifest `room`), each snapped to the nearest free
     # cell within 1 m. Cabinets let an open-plan component be split by what is in it (the kitchen galley joins the hall).

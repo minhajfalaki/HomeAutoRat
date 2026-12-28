@@ -59,7 +59,7 @@ function build(hello, ws0, stat) {
 
   const sim = {
     parts, byName, spawn: hello.spawn, timestep: hello.timestep, remote: true, url: stat.url,
-    robot: hello.robot ?? null, robotState: null, onNav: null, onSensors: null,
+    robot: hello.robot ?? null, boxes: hello.boxes ?? [], robotState: null, onNav: null, onSensors: null,
     get status() { return stat.state; },
     time: () => simTime,
     get frames() { return frames; },
