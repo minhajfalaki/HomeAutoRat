@@ -67,8 +67,18 @@ STATE_HZ = 5
 class SimWorld:
     """The MuJoCo model + data, and the little the protocol needs from them."""
 
-    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False, estimate: bool = False, seed: int = 0):
-        self.model = mujoco.MjModel.from_xml_path(str(scene))
+    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False, estimate: bool = False, seed: int = 0, boxes=()):
+        """boxes: (x, y, size) cubes put on the floor that are not in the house model; navigation is not told (tests of the obstacle layers)."""
+        self.boxes = []
+        if boxes:
+            spec = mujoco.MjSpec.from_file(str(scene))
+            for i, (x, y, s) in enumerate(boxes):
+                b = spec.worldbody.add_body(name=f"added_box_{i + 1}", mocap=True, pos=[x, y, s / 2])
+                b.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[s / 2] * 3, rgba=[0.55, 0.45, 0.35, 1.0], group=1)
+                self.boxes.append(dict(name=f"added_box_{i + 1}", pos=[x, y, s / 2], half=[s / 2] * 3))
+            self.model = spec.compile()
+        else:
+            self.model = mujoco.MjModel.from_xml_path(str(scene))
         self.data = mujoco.MjData(self.model)
         m = self.model
         self.body_ids = list(range(1, m.nbody))  # skip world
@@ -125,7 +135,8 @@ class SimWorld:
         if self.stack is not None:
             self.stack.close()
         sn = self.scene_nav
-        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed, doors=sn.door_layer)
+        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed, doors=sn.door_layer,
+                                   obstacles=sn.obstacles)
         self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen, sn.nav_params())
         self.sup = Supervisor(self.nav, Rules.from_config(self.stack.cfg, self.stack.sensor_cfg), sigma=self.stack.sigma,
                               lost=self.stack.lost, tof=self.stack.tof_range, vision_age=self.stack.vision_age)
@@ -201,7 +212,7 @@ class SimWorld:
         if not DEFAULT_MANIFEST.exists():
             print(f"no navigation: {DEFAULT_MANIFEST} missing", flush=True); return
         t0 = time.perf_counter()
-        self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST)
+        self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST, new_bodies=[b["name"] for b in self.boxes])
         sn = self.scene_nav
         self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, sn.nav_params())
         print(f"navigation map {sn.map.spec.nx}x{sn.map.spec.ny} cells of {sn.map.spec.res} m, {len(sn.doors)} doorway zones, "
@@ -268,7 +279,17 @@ class SimWorld:
             out.append(json.dumps({"type": "nav_grid", "x0": sp.x0, "y0": sp.y0, "res": sp.res, "nx": sp.nx, "ny": sp.ny,
                                    "data": base64.b64encode(np.ascontiguousarray(cm.classes()).tobytes()).decode()}))
         out.append(json.dumps({"type": "nav", **snap}))
+        if self.stack:
+            out.append(json.dumps(self.obstacles_msg()))
         return out
+
+    def obstacles_msg(self) -> dict:
+        """The live obstacle cells near the robot and the remembered changes (perception/obstacles.py), as the robot believes them."""
+        ob = self.scene_nav.obstacles; sp = ob.spec; iy, ix = np.nonzero(ob.occupied() & (ob.cid == 0)); cy, cx = np.nonzero(ob.cid)
+        xy = lambda a, b: [[round(float(v), 3) for v in p] for p in zip(*sp.centre_of(a, b))]
+        return {"type": "nav_obstacles", "t": round(float(self.data.time), 2), "res": sp.res, "live": xy(iy, ix), "cells": xy(cy, cx),
+                "changes": [{"id": c.id, "t_first": round(c.t_first, 1), "centre": [round(v, 3) for v in c.centre], "top": round(c.top, 2),
+                             "outline": [[round(float(v), 3) for v in p] for p in c.outline]} for c in ob.changes.values() if c.outline is not None]}
 
     @property
     def timestep(self) -> float:
@@ -278,7 +299,7 @@ class SimWorld:
         return json.dumps({
             "type": "hello", "bodies": self.body_names, "timestep": self.timestep, "fps": STREAM_HZ,
             "parts": [{k: p[k] for k in ("name", "type", "lo", "hi", "cLo", "cHi")} for p in self.parts],
-            "spawn": self.spawn, "pose0": self.pose0, "robot": self.robot_info(),
+            "spawn": self.spawn, "pose0": self.pose0, "robot": self.robot_info(), "boxes": self.boxes,
         })
 
     def frame(self) -> bytes:
@@ -493,6 +514,7 @@ def main():
     ap.add_argument("--headless", action="store_true", help="no socket; step and exit (for tests)")
     ap.add_argument("--speed", default="1", help="real-time multiple, or 'max' (headless only)")
     ap.add_argument("--seconds", type=float, default=10.0, help="sim seconds to run when --headless")
+    ap.add_argument("--box", action="append", default=[], metavar="X:Y:SIZE", help="put a cube that is not in the house model on the floor (repeat for more)")
     ap.add_argument("--no-nav", action="store_true", help="do not build the navigation map (faster start, teleop only)")
     ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation reads (default: config/nav.yaml pose_source)."
                     " 'estimate' runs the sensors and the estimator (model/scene_bhl_sensors.xml), well under real time")
@@ -503,7 +525,8 @@ def main():
     pose = a.pose or (nav_config()["pose_source"] if a.scene == DEFAULT_SCENE and not a.no_nav else "truth")
     if (a.sensors or pose == "estimate") and a.scene == DEFAULT_SCENE:
         a.scene = ROOT / "model" / "scene_bhl_sensors.xml"
-    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate")
+    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate",
+                     boxes=[tuple(float(v) for v in b.split(":")) for b in a.box])
     if a.headless:
         run_headless(world, a.seconds, a.speed)
     else:

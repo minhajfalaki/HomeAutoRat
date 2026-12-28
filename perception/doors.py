@@ -46,6 +46,7 @@ class DoorModel:
     q_init: float = 0.0             # last known state, from the house model
     tracked: bool = True            # False: stays at its last known state
     pane: tuple | None = None       # (centre, rot, half) of the whole leaf where it is see-through: fitted to ToF, not to depth
+    whole: tuple | None = None      # (centre, rot, half) of every visible or solid piece, handles too: what the part can explain (perception/obstacles.py)
 
     def pose(self, q: float) -> tuple[np.ndarray, np.ndarray]:
         """(rotation, translation) of the moving part at q relative to q = 0: x -> R x + t."""
@@ -148,7 +149,7 @@ class DoorLayer:
         box = {m.name: self._sweep_box(m) for m in models if len(m.half)}
         self._near = {n: [m for m in models if m.name != n and m.name in box and np.all(box[m.name][0] < box[n][1] + 0.05) and np.all(box[m.name][1] > box[n][0] - 0.05)]
                       for n in self.doors}
-        self._grid = None; self.extra_static = np.zeros((0, 3))       # house surfaces the map file leaves out (fixed panes)
+        self._reach: dict = {}; self._grid = None; self.extra_static = np.zeros((0, 3))       # house surfaces the map file leaves out (fixed panes)
         if static_points is not None:
             self.set_static(static_points)
 
@@ -321,6 +322,29 @@ class DoorLayer:
             t1, t2 = (-h - ol) / Dl, (h - ol) / Dl
             lo = np.minimum(t1, t2).max(-1); hi = np.maximum(t1, t2).min(-1)
             out = np.minimum(out, np.where((hi >= lo) & (lo > 0.05), lo, np.inf))
+        return out
+
+    def explains(self, P: np.ndarray, tol: float, D: np.ndarray | None = None, reach: np.ndarray | None = None) -> np.ndarray:
+        """Which world points lie within `tol` of a movable part at its believed position (for a tracked door also 2 sigma, at most 10 deg or 10 cm, to
+        either side). D, reach: also within `reach` along the ray directions D."""
+        out = np.zeros(len(P), bool)
+        Q = [P] if D is None else [P + (f * reach)[:, None] * D for f in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+        for m in self.models:
+            c, r, h = m.whole if m.whole is not None else self._boxes(m)
+            if m.name not in self._reach:
+                self._reach[m.name] = self._sweep_box(dataclasses.replace(m, pane=(c, r, h)))
+            lo, hi = self._reach[m.name]; pad = tol + (0.0 if reach is None or not len(reach) else float(reach.max())) + 0.02
+            s = np.flatnonzero(~out & np.all((P > lo - pad) & (P < hi + pad), 1))
+            if not len(s):
+                continue
+            d = self.doors.get(m.name); q = d.q if d else self._fixed[m.name]
+            w = 0.0 if d is None else min(2 * d.sigma, math.radians(10) if m.kind == "hinge" else 0.10)
+            for qq in ((q,) if w == 0 else (q - w, q - w / 2, q, q + w / 2, q + w)):
+                R, t = m.pose(qq)
+                for X in Q:
+                    Y = (X[s] - t) @ R
+                    for b in range(len(h)):
+                        out[s] |= np.all(np.abs((Y - c[b]) @ r[b]) <= h[b] + tol, 1)
         return out
 
     def _explained(self, P: np.ndarray, name: str) -> np.ndarray:

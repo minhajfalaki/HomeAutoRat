@@ -7,6 +7,9 @@
         [--vmax 0.25 --a-lat 0.06]    # follower top speed and lateral-acceleration limit (defaults: nav/follower.py)
         [--no-right] [--no-truth-depth]   # leave the right IR image / MuJoCo's true depth out of the log (size)
 
+        [--door-seed N]   # a door walk (tools/door_script.py): random door angles, a stop of --face s facing each door near the route,
+                          # one door moved while out of view, true angles logged in /truth/doors (10 Hz)
+
 The robot drives itself with the Phase 3 stack (planner, follower, watchdog) on the TRUE pose: this is a recording, the
 estimators come later and run on the log. Route = room names of tools/nav_eval.py (ROOMS) or points "x:y" or "x:y:yaw_deg" (yaw: the heading to arrive with).
 Prints and stores (log metadata 'run') the real-time factor: sim time / wall time, with the share spent in physics, rendering,
@@ -38,6 +41,7 @@ def main():
     ap.add_argument("--spin", default="", help="wz:seconds,... in place of the route")
     ap.add_argument("--vmax", type=float); ap.add_argument("--a-lat", type=float)
     ap.add_argument("--no-right", action="store_true"); ap.add_argument("--no-truth-depth", action="store_true")
+    ap.add_argument("--door-seed", type=int); ap.add_argument("--face", type=float, default=1.5)
     a = ap.parse_args()
 
     import nav_eval as NE
@@ -70,6 +74,10 @@ def main():
     rig = SensorRig(m, cfg, seed=a.seed, camera=not a.no_camera, mode=a.mode, lockstep=not a.no_lockstep)
     log = McapLog(ROOT / a.out if not Path(a.out).is_absolute() else a.out, images=not a.no_images,
                   truth_depth=not a.no_truth_depth, right=not a.no_right)
+    ds = None
+    if a.door_seed is not None:
+        from door_script import DoorScript
+        ds = DoorScript(m, d, w, sn, rig.cam.K.K(), (rig.cam.K.h, rig.cam.K.w), a.door_seed, a.face); doors0 = ds.draw(pts)
     if rig.cam is not None:
         log.camera_info(rig.cam.K)
     passages = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in range(m.njnt)
@@ -90,6 +98,7 @@ def main():
         fp = dataclasses.replace(fp, a_lat=a.a_lat)
     nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, NavParams(follower=fp))
     truth_every = max(1, int(round(1 / 200 / m.opt.timestep)))
+    doors_every = max(1, int(round(0.1 / m.opt.timestep)))
     k = 0; phys_s = 0.0; log_s = 0.0
 
     def substeps(n):
@@ -103,8 +112,12 @@ def main():
             if k % truth_every == 0:
                 log.truth_pose(d.time, d.qpos[w.bq:w.bq + 3], d.qpos[w.bq + 3:w.bq + 7])
                 log.truth_command(d.time, w.cmd)
+            if ds is not None and k % doors_every == 0:
+                log.truth_doors(d.time, ds.q())
             log_s += time.perf_counter() - t1
             k += 1
+        if ds is not None:
+            ds.step()
 
     wall0 = time.perf_counter()
     legs = []
@@ -112,16 +125,25 @@ def main():
     if a.stand > 0:
         substeps(int(round(a.stand / m.opt.timestep)))
     elif a.spin:
-        for tok in a.spin.split(","):
+        for i_s, tok in enumerate(a.spin.split(",")):
             wz, secs = (float(v) for v in tok.split(":"))
             sn.walk(0.0, 0.0, wz); t_leg = d.time
             while d.time - t_leg < secs and d.time < a.limit and not w.fallen:
                 substeps(w.substeps)
+                if ds is not None and wz == 0.0 and i_s:           # standing between two spins: face what is near, then move one of them
+                    if (n := ds.to_face()):
+                        ds.face(n, lambda: substeps(w.substeps)); sn.walk(0.0, 0.0, 0.0)
+                    else:
+                        ds.try_move(pts)
+            if ds is not None:
+                ds.new_leg()
             legs.append(dict(spin_wz=wz, sim_s=round(d.time - t_leg, 2), fell=bool(w.fallen)))
         sn.walk(0.0, 0.0, 0.0)
         substeps(int(round(NE.AFTER_S / m.opt.timestep)))
     else:
-        for (gx, gy), gyaw in zip(pts[1:], yaws[1:]):
+        for i_g, ((gx, gy), gyaw) in enumerate(zip(pts[1:], yaws[1:])):
+            if ds is not None:
+                ds.new_leg(); ds.tell()
             nav.p.follower = fp
             nav.set_goal(gx, gy, gyaw, t=d.time); t_leg = d.time
             v_leg = fp.v_max
@@ -134,6 +156,11 @@ def main():
             while nav.status not in TERMINAL and d.time < a.limit:
                 nav.update(d.time, w.policy_dt)
                 substeps(w.substeps)
+                if ds is not None and round(d.time / w.policy_dt) % 5 == 0 and nav.status not in TERMINAL:
+                    if i_g >= (len(pts) - 1) // 3:                  # from the second third on
+                        ds.try_move(pts[i_g + 1:])
+                    if (n := ds.to_face()):
+                        ds.face(n, lambda: substeps(w.substeps)); ds.tell(); nav.set_goal(gx, gy, gyaw, t=d.time)
             legs.append(dict(goal=[gx, gy], v_max=v_leg, doors=door_angles(), status=nav.status if nav.status in TERMINAL else "timeout", reason=nav.reason,
                              sim_s=round(d.time - t_leg, 2)))
             if nav.status != "arrived":
@@ -150,6 +177,9 @@ def main():
                legs=legs, fell=bool(w.fallen), sim_s=round(d.time, 3), wall_s=round(wall, 2), rtf=round(d.time / wall, 4),
                logging_s=round(log_s, 2), timing=tm, git=rev, clock_offset_s=rig.clock_offset,
                gl_renderer=rig.cam.gl_renderer if rig.cam else None)
+    if ds is not None:
+        run.update(door_seed=a.door_seed, doors_start=doors0, faced=ds.faced, moved=ds.moved)
+    run["robot"] = str(w.robot)
     log.metadata("run", run)
     log.metadata("config", dict(path=str(cfg.path.relative_to(ROOT)), used_pending=cfg.used_pending, raw=cfg.raw))
     log.metadata("truth_biases", rig.biases())

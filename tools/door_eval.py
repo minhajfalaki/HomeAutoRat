@@ -215,16 +215,16 @@ def synth(seed: int, n: int, only=None) -> Path:
     pickle.dump(dict(K=K, seqs=seqs), open(out, "wb")); return out
 
 
-def walk(name: str, part: int = 0, parts: int = 1) -> Path:
+def walk(name: str, part: int = 0, parts: int = 1, logs: str = "logs/walks") -> Path:
     """One time slice of a recorded walk: projector-on depth frames, 5 a second, with the estimate of its 4e replay. The recordings hold the doors'
-    true values only at the end of each leg: frames of a leg in which a door moved more than 1 deg carry no truth for that door."""
+    true values only at the end of each leg: frames of a leg in which a door moved more than 1 deg carry no truth for that door. The door walks (logs/walks_doors) log it 10 times a second."""
     from mcap.reader import make_reader
     from perception.robot import RobotModel
     from sensors.config import SensorConfig
     from sensors.replay import _img, calibration, metadata
     from sensors.tof import zone_dirs
     from sim.scene import reset_scene
-    NE, m, d, w, sn = world(); models = sn.door_layer.models; path = ROOT / f"logs/walks/{name}.mcap"
+    NE, m, d, w, sn = world(); models = sn.door_layer.models; path = ROOT / logs / f"{name}.mcap"
     robot = RobotModel(); K = calibration(path); run = metadata(path)["run"]; zd = zone_dirs(SensorConfig())
     tr = pickle.load(open(ROOT / f"work/map_4e/runs/{name}.pkl", "rb"))["map"]["track"]; te = np.array([e[0] for e in tr])
     est = lambda t: tr[int(np.clip(np.searchsorted(te, t), 0, len(te) - 1))]
@@ -233,14 +233,16 @@ def walk(name: str, part: int = 0, parts: int = 1) -> Path:
         now = {n: (math.radians(v) if n != HOUSE[6] else v) for n, v in g.get("doors", {}).items()} or prev
         legs.append((t, t + g["sim_s"], prev, now)); t += g["sim_s"]; prev = now
     T = run["sim_s"]; lo, hi = T * part / parts, T * (part + 1) / parts
-    frames = []; tp = -1.0; enc = truth = None; tof = []; cid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "ir_left"); a = w.bq
+    frames = []; tp = -1.0; enc = truth = qd = None; tof = []; cid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "ir_left"); a = w.bq
     mounts = {f"/tof/{n}": robot.site(n) for n in ("tof_front", "tof_left", "tof_right")}
     with open(path, "rb") as fh:
-        for _, ch, msg in make_reader(fh).iter_messages(topics=["/cam/depth", "/encoders", "/truth/pose", *mounts], starting_at=int(1e9 * max(0, lo - 0.1)), ending_before=int(1e9 * hi)):
+        for _, ch, msg in make_reader(fh).iter_messages(topics=["/cam/depth", "/encoders", "/truth/pose", "/truth/doors", *mounts], starting_at=int(1e9 * max(0, lo - 0.1)), ending_before=int(1e9 * hi)):
             if ch.topic == "/encoders":
                 enc = msg; continue
             if ch.topic == "/truth/pose":
                 truth = msg; continue
+            if ch.topic == "/truth/doors":
+                qd = json.loads(msg.data)["q"]; continue
             j = json.loads(msg.data); st = j.get("stamp", msg.publish_time / 1e9)
             if ch.topic in mounts:
                 if st >= te[0]:
@@ -253,7 +255,9 @@ def walk(name: str, part: int = 0, parts: int = 1) -> Path:
             tp = st; _, pb, Rb = est(st)[:3]; z = _img(j).astype(np.float32) / 1000; e = json.loads(enc.data)["pos"]; po = json.loads(truth.data)["pose"]
             lg = next((g for g in legs if g[0] <= st < g[1]), (0, 0, prev, prev) if legs and st >= legs[-1][1] else (0, 0, q0, q0))
             moved = {n for n in HOUSE if abs(lg[3][n] - lg[2][n]) > (math.radians(1) if n != HOUSE[6] else 0.01)}
-            reset_scene(m, d); NE.set_doors(m, d, lg[2]); d.qpos[a:a + 3] = [po["position"][c] for c in "xyz"]; d.qpos[a + 3:a + 7] = [po["orientation"][c] for c in "wxyz"]
+            if qd is not None:
+                moved = set()
+            reset_scene(m, d); NE.set_doors(m, d, lg[2] if qd is None else qd); d.qpos[a:a + 3] = [po["position"][c] for c in "xyz"]; d.qpos[a + 3:a + 7] = [po["orientation"][c] for c in "wxyz"]
             for nme, v in zip(robot.encoder_names, e):
                 d.qpos[m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, nme)]] = v
             mujoco.mj_kinematics(m, d); mujoco.mj_camlight(m, d)
@@ -274,13 +278,27 @@ def models_file() -> Path:
     return f
 
 
+def load_frames(f) -> dict:
+    """A frame cache; "a.pkl+b.pkl": the parts of one walk as one sequence, as the robot lived it."""
+    C = [pickle.load(open(p, "rb")) for p in str(f).split("+")]
+    return C[0] if len(C) == 1 else dict(K=C[0]["K"], seqs=[dict(name=C[0]["seqs"][0]["name"].rsplit("_", 1)[0], frames=[x for c in C for s in c["seqs"] for x in s["frames"]])])
+
+
+def join_parts(paths) -> list:
+    """walk_X_0.pkl, walk_X_1.pkl -> "walk_X_0.pkl+walk_X_1.pkl"; other files as they are."""
+    g = {}
+    for p in sorted(map(str, paths)):
+        g.setdefault(p.rsplit("_", 1)[0] if Path(p).name.startswith("walk_") else p, []).append(p)
+    return ["+".join(v) for v in g.values()]
+
+
 def fit(paths, params: dict, wrong: bool = False) -> tuple[dict, dict, list]:
     from perception.doors import DoorLayer, DoorParams
     from sim.estimated import robot_model
     M = pickle.load(open(models_file(), "rb")); models = M["models"]; kinds = {x.name: x.kind for x in models}
     layer = DoorLayer(models, np.concatenate([M["static"], M["fixed"]]), DoorParams(**params)); robot = robot_model(); S = []; detail = []; ms = []
     for f in paths:
-        C = pickle.load(open(f, "rb"))
+        C = load_frames(f)
         for sq in C["seqs"]:
             layer.reset(); rows = []
             if wrong:                    # start from the far end of each door's range: a recording whose doors stand where the house model says proves nothing
@@ -394,8 +412,8 @@ def bad(detail, kinds, limit=200):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("synth"); p.add_argument("--seed", type=int, default=900); p.add_argument("--n", type=int, default=40); p.add_argument("--only", nargs="*")
-    p = sub.add_parser("walks"); p.add_argument("names", nargs="*"); p.add_argument("--one"); p.add_argument("--jobs", type=int, default=3); p.add_argument("--parts", type=int, default=2); p.add_argument("--part", type=int, default=0)
-    p = sub.add_parser("fit"); p.add_argument("caches", nargs="+"); p.add_argument("--set", nargs="*", default=[]); p.add_argument("--bad", action="store_true"); p.add_argument("--jobs", type=int, default=5); p.add_argument("--wrong", action="store_true", help="start every belief at the wrong end")
+    p = sub.add_parser("walks"); p.add_argument("names", nargs="*"); p.add_argument("--one"); p.add_argument("--jobs", type=int, default=3); p.add_argument("--parts", type=int, default=2); p.add_argument("--part", type=int, default=0); p.add_argument("--logs", default="logs/walks")
+    p = sub.add_parser("fit"); p.add_argument("caches", nargs="+"); p.add_argument("--set", nargs="*", default=[]); p.add_argument("--bad", action="store_true"); p.add_argument("--jobs", type=int, default=5); p.add_argument("--join", action="store_true", help="the parts of a walk as one sequence"); p.add_argument("--wrong", action="store_true", help="start every belief at the wrong end")
     p = sub.add_parser("live"); p.add_argument("--seeds", type=int, nargs="+", default=[0]); p.add_argument("--routes", nargs="*", default=list(ROUTES)); p.add_argument("--workers", type=int, default=1)
     p.add_argument("--out", default="live"); p.add_argument("--cache", action="store_true"); p.add_argument("--one", action="store_true"); p.add_argument("--legs", type=int, default=9)
     p = sub.add_parser("report"); p.add_argument("--dir", default="live")
@@ -404,11 +422,11 @@ def main():
         print(synth(a.seed, a.n, a.only), f"{time.time() - t0:.0f} s")
     elif a.cmd == "walks":
         if a.one:
-            print(walk(a.one, a.part, a.parts), f"{time.time() - t0:.0f} s", flush=True); return
-        run_jobs([[PY, __file__, "walks", "--one", n, "--part", str(i), "--parts", str(a.parts)] for n in a.names or ("doorways", "fast_loop", "plain_walls", "slow_loop", "spin")
+            print(walk(a.one, a.part, a.parts, a.logs), f"{time.time() - t0:.0f} s", flush=True); return
+        run_jobs([[PY, __file__, "walks", "--one", n, "--part", str(i), "--parts", str(a.parts), "--logs", a.logs] for n in a.names or ("doorways", "fast_loop", "plain_walls", "slow_loop", "spin")
                   for i in range(a.parts)], a.jobs)
     elif a.cmd == "fit":
-        prm = {k: float(v) for k, v in (x.split("=") for x in a.set if x)}; models_file()
+        prm = {k: float(v) for k, v in (x.split("=") for x in a.set if x)}; models_file(); a.caches = join_parts(a.caches) if a.join else a.caches
         with ProcessPoolExecutor(min(a.jobs, len(a.caches))) as ex:                       # a worker that dies raises here: no silent wait
             got = list(ex.map(fit, [[c] for c in a.caches], [prm] * len(a.caches), [a.wrong] * len(a.caches)))
         kinds = got[0][1]; det = [x for g in got for x in g[2]]; S = merge([x[2] for x in det])

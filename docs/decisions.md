@@ -994,3 +994,14 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      a leaf, and three recordings lost a door they had right. Found while the first final live run was under way; that run was stopped, its door
      results not looked at, and restarted from the beginning on the same seeds with the fixed code.
 138. **5c gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5c.
+139. **Obstacle and changes layers share one grid** (2026-12-28). A change is a live cell that is not forgotten when the robot leaves. It goes only when frames look through it at the
+     height it was seen at: looking over a 10 cm box must not clear it.
+140. **The floor is left out of the 5 cm "explained by the house" rule**, which would hide half of a 10 cm object. The floor has its own limit, 5 cm above it.
+141. **Stereo points count only where the depth picture is dense and smooth.** Dark glass gives loose streaks, which put up to several hundred false cells at the windows. The price: thin or
+     ragged things may be missed; not tested.
+142. **ToF places obstacles only up to 1 m**; beyond that a zone is wider than 10 cm.
+143. **Door walks recorded** (`logs/walks_doors`, seeds 20-24): random angles, stops facing doors, one door moved out of sight, true angles logged 10 times a second for scoring only. Kept
+     free of tuning in 5c and 5d; `dr_spin` has no moved door.
+144. **Phantoms are also counted if they were gone up to 5 s before the robot came**: 5e's planner could still go round them.
+145. **The layers are only shown in 5d.** Neither the planner nor the safety stop reads them until 5e.
+146. **5d gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5d.

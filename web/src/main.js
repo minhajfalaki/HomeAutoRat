@@ -13,6 +13,7 @@ import { createRobotMeshes, loadRobotModel } from './robot_mesh.js';
 import { createNav } from './nav.js';
 import { createSensors } from './sensors.js';
 import { createEstimate } from './estimate.js';
+import { createObstacles } from './obstacles.js';
 import { Walker, ortSession, CMD_LIMIT } from './walk/walker.js';
 import { createControls } from './walk/controls.js';
 
@@ -61,6 +62,8 @@ async function main() {
   if (hasRobot && sim.remote) createSensors({ sim, view });         // shown once the server sends sensor messages (--sensors)
   // ghost robot + covariance ellipse: shown once the server sends state.est (--pose estimate)
   const estimate = hasRobot && sim.remote ? createEstimate({ sim, view, makeMeshes: robot.makeMeshes }) : null;
+  // what the robot found that is not in the house model (same mode)
+  const obstacles = hasRobot && sim.remote ? createObstacles({ sim, view }) : null;
   T.ready = performance.now() - T.start;
   const ui = hasRobot ? null : createInteraction({ canvas, sim, view, config, partsMeta: meta.parts, hud });
   $('loading').remove();
@@ -104,7 +107,7 @@ async function main() {
 
   // read-only debug/test hooks
   window.__apt = {
-    sim, view, ui, hud, config, timings: T, robot, nav, estimate,
+    sim, view, ui, hud, config, timings: T, robot, nav, estimate, obstacles,
     state: () => Object.fromEntries(sim.parts.map((p) => [p.name, { q: sim.q(p), ctrl: p.ctrl, frac: sim.frac(p) }])),
     screenOf: (name) => view.project(sim.byName.get(name), 'centre'),
     /** test helper: orbit the camera to the first angle (8 azimuths x 3 elevations) from which the part's centre is the first thing hit */

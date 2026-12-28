@@ -1044,3 +1044,100 @@ The final live run was started twice. The first was stopped part-way because the
 - All 8 test files pass. The viewer's server runs 6 s headless on the estimate; the viewer itself was not opened in a browser.
 - Cost: 0.12 s of computing per simulated second.
 - The full `nav_eval` on the estimate was not run. Its `closed_door_*` cases expect a refusal within 2 s without moving, which no longer fits: the robot must first see the door.
+
+## 5d: Live obstacle map and changes layer (gate approved by the owner 2026-12-28; decisions 139-146)
+
+The robot now marks what stands in the flat but is not in the house model, from its own sensors at its own estimated position. **Nothing plans around these marks
+yet: that is 5e.** Code: `perception/obstacles.py`; evaluation: `tools/obstacle_eval.py`; tests: `tests/test_obstacles.py`, `web/tests/obstacles.mjs`.
+
+### Detection rate by size and room
+
+Cubes at random free places (seed 0, not used for tuning), 5 per size and room, real stereo rendering, position error 1 cm and 0.3 deg (1 sigma). The robot is moved
+towards the cube without physics, from up to 2.6 m to about 0.9 m, stands, then the cube is taken away. Detected = a cell on the live map within 10 cm of the cube.
+
+| room | 10 cm | 15 cm | 20 cm | 40 cm |
+|---|---|---|---|---|
+| attached_toilet | 3/3 | 5/5 | 4/4 | 5/5 |
+| balcony | 5/5 | 4/4 | 5/5 | 3/3 |
+| guest_bedroom | 4/4 | 4/4 | 5/5 | 5/5 |
+| hall | 5/5 | 5/5 | 5/5 | 5/5 |
+| kids_room | 5/5 | 5/5 | 5/5 | 1/1 |
+| kitchen | 2/2 | 3/3 | 4/4 | 3/3 |
+| living | 5/5 | 4/4 | 5/5 | 5/5 |
+| master_bedroom | 5/5 | 5/5 | 5/5 | 5/5 |
+| open_bathroom | 4/4 | 4/4 | 2/2 | 3/3 |
+| **detected** | 38/38 | 39/39 | 40/40 | 35/35 |
+| **became a change** | 37/38 | 39/39 | 40/40 | 35/35 |
+| **gone after removal** | 37/38 | 38/39 | 38/40 | 31/35 |
+| **first on the map at, median m** | 1.46 | 1.39 | 1.61 | 2.08 |
+| **s after coming into view, median / 90%** | 0.2 / 1.0 | 0.2 / 0.8 | 0.2 / 1.0 | 0.2 / 0.8 |
+| **false cells elsewhere, mean of the worst frame** | 1.4 | 2.4 | 2.0 | 6.1 |
+
+- 174 cubes were placed (two rooms had too little room for all five 40 cm cubes); the 22 never showing 150 pixels in the usable part of the picture (within 3 m, right of the strip without stereo) are not
+  in the table. The robot does not see those.
+- The one 10 cm cube without a remembered change was on the live map, but did not become a change before it was taken away.
+- After removal, 8 of 152 left cells behind. On the development boxes the leftovers were nearly all hidden behind something or without depth, and a change may
+  only go when it is looked at again. Not checked one by one for these 8.
+- Limits of the test: all cubes have the same plain brown surface, and there is no walking sway. Thin, shiny, glass or black things were not tested.
+
+### Phantoms in the unchanged house
+
+Ten recorded walks replayed with the estimator's own pose; nothing had been added. The first five are the walks the spec names. **They were also used for tuning; the five new
+door walks (`dr_`) were not.** Blocking = the robot walked over the cell while it stood on the map. The stricter column also counts cells that were gone up to 5 s before the
+robot got there: they stop nothing, but in 5e they could cause a detour.
+
+| walk | frames | false cells, mean per frame | worst frame | **blocking cells** | on the way up to 5 s before | false changes at the end |
+|---|---|---|---|---|---|---|
+| doorways | 924 | 4.3 | 65 | 0 | 0 | 1 |
+| dr_doorways | 1058 | 1.5 | 26 | 0 | 0 | 0 |
+| dr_fast_loop | 1037 | 1.3 | 18 | 0 | 3 | 0 |
+| dr_plain_walls | 719 | 3.3 | 38 | 0 | 0 | 0 |
+| dr_slow_loop | 1149 | 2.0 | 26 | 0 | 0 | 0 |
+| dr_spin | 704 | 8.8 | 96 | 0 | 0 | 0 |
+| fast_loop | 1018 | 2.0 | 31 | 0 | 2 | 0 |
+| plain_walls | 598 | 0.6 | 13 | 0 | 0 | 0 |
+| slow_loop | 1062 | 2.9 | 69 | 0 | 2 | 1 |
+| spin | 718 | 0.6 | 7 | 0 | 0 | 0 |
+
+- **No false cell blocked a path on any walk.** One cell is 2.5 x 2.5 cm.
+- Two of the ten walks ended with one false change: `doorways` at the master bedroom window (8.86, 2.29), 10 cells; `slow_loop` in the attached toilet (9.32, 6.68), 2 cells.
+- Most false cells sit at the bedroom window: stereo gives loose streaks on dark glass. `dr_spin` has its worst frame (96 cells) while turning at 1 rad/s in the living room; cause not looked into.
+- True leaves of doors the door layer had not caught up with are left out of these counts (at most 1.2 cells per frame).
+
+### Live check in the viewer
+
+One walk on the estimated pose with three added cubes (10, 20, 40 cm) in the hall, there and back: all three became changes, none elsewhere, and they stayed on the map from the living
+room. Heights read 13, 23 and 43 cm, 3 cm too high. Pictures in `docs/renders/changing_5d/`: `live.png` (orange: live cells), `changes_1..3.png` (magenta: changes, with number, height and
+time first seen), `end.png` (remembered from the living room).
+
+### The new recordings, and the 5c door layer on them
+
+`logs/walks_doors` (not committed): the five routes with `legs_tucked`, random door angles, a 1.5 s stop facing doors, one door moved out of sight. All legs arrived, no falls; the replayed
+position was at most 3.2 cm and 0.35 deg off. `dr_spin` has **no moved door**: from the living room the robot faces only the slider. The first version of the two loops was recorded again,
+because the door that moved was never passed a second time. Nothing in 5c was changed or tuned on these walks. Scored by `tools/door_stops.py`:
+
+| | result |
+|---|---|
+| hinged doors, angle within 5 deg after a stop with the door really in view | 37 of 38 |
+| slider, within 3 cm after a stop with its edge in view | 8 of 8 |
+| door moved out of sight | noticed in 4 of 4 walks, right 0.0, 0.2, 0.4 and 3.2 s after it came into view |
+
+The miss is door_03 in `dr_slow_loop`, 7.1 deg off. Over every frame in view, stops or not, hinged house doors were within 5 deg in 87% (5c live test: 90%); door_04 is the weak one with 74%, mostly glimpses
+from the living room, as in 5c.
+
+### Tuned values, and what they were tuned on
+
+"Dev walks" = recordings slow_loop, fast_loop, spin, doorways and the 5c live walks with seeds 101-102; "dev boxes" = seed 900.
+
+| value | setting | tuned on |
+|---|---|---|
+| depth must fill the neighbourhood (`fill_min`), and agree with its median (`rough_sig`) | 95%, 1 sigma | dev walks |
+| the house explains a point within (`explain_sig`), floor (`floor_sig`) | 2 sigma, 1 sigma | dev walks, dev boxes |
+| looked through: farther by `free_m` + `free_sig` | 2 cm + 1.5 sigma | dev boxes |
+| hit / miss / occupied log-odds, `min_points`, `change_frames`, `change_cells`, `tof_max` | `ObstacleParams` | set by hand, not varied systematically |
+| range noise and short reading | taken from 5c | - |
+
+### Regression and cost
+
+- All 9 test files pass. The 22 named and doorway cases on the true pose are identical, case by case, to 5c, all pass. The server runs headless on the estimate, and the viewer check above passes in a real browser.
+- 10-20 ms of computing per depth frame, 5 frames a second. The camera now takes projector-on frames 5 times a second all the time, before only when a door was in view.

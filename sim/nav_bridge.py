@@ -28,6 +28,7 @@ from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
 from nav.zones import PassageDoor, TightPassage
 from perception.doors import DoorLayer, DoorModel
+from perception.obstacles import ObstacleLayer
 from sim.scene import initial_state
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -154,12 +155,12 @@ def door_models(m: mujoco.MjModel, joints, passages: set[str], reach: np.ndarray
         see = [g for g in mine if g not in solid and _opaque(m, g)] or solid
         face = {g: float(np.prod(np.sort(m.geom_aabb[g][3:])[1:])) for g in see}
         see = [g for g in see if face[g] >= 0.5 * max(face.values())]
-        bx = geom_boxes(m, d, see); pane = None
+        bx = geom_boxes(m, d, see); wb = geom_boxes(m, d, mine); pane = None
         glass = [g for g in mine if g not in solid and not _opaque(m, g)]          # a see-through leaf: larger than what is opaque of the door
         if glass and max(np.prod(np.sort(m.geom_aabb[g][3:])[1:]) for g in glass) > 4 * max(face.values()):
             gb = geom_boxes(m, d, glass); pane = (gb.centre, gb.rot, np.maximum(gb.half, 0.002))
         mdl = DoorModel(name, "hinge" if hinge else "slide", d.xanchor[j].copy(), d.xaxis[j].copy(), tuple(m.jnt_range[j]), bx.centre, bx.rot,
-                        bx.half, pane=pane, q_init=init.get(adr, 0.0), tracked=name in passages)
+                        bx.half, pane=pane, whole=(wb.centre, wb.rot, wb.half), q_init=init.get(adr, 0.0), tracked=name in passages)
         if hinge and not mdl.tracked:
             occ = np.zeros(spec.shape, bool); sb = geom_boxes(m, d, solid)
             for q in np.linspace(*mdl.q_range, 13):
@@ -232,6 +233,8 @@ class SceneNav:
         far = distance_field(self.map.static_occ, cfg.res, self.map.robot.r_zone + cfg.res) >= self.map.robot.r_zone
         self.door_layer = DoorLayer(door_models(m, self.house_joints, {p.name for p in self.doors}, largest_region(far), self.map.spec, band))
         self.door_layer.extra_static = fixed_part_points(m)
+        # what stands in the house that its model does not have; fed by sim/estimated.py, not yet used for planning (SPEC_CHANGING_HOME 5e)
+        self.obstacles = ObstacleLayer(self.map.spec, self.map.floor_h, self.map.band[1], self.door_layer)
         self.joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in self.house_joints]
         self.pose = GroundTruthPose(d.qpos, walker.bq, self.robot.centre_offset)
         # walkable floor = what the grid leaves out: planes, and static boxes whose top is below the band (raised wet-room floors, sills)
@@ -274,8 +277,9 @@ class SceneNav:
         return q, self.q_hinge, geom_boxes(self.m, self._belief, self.movable_geoms)
 
     def new_start(self, doors: dict | None = None) -> None:
-        """The scene was reset: the door layer starts again from the house model's states, or from `doors` where a test states them."""
-        self.door_layer.reset()
+        """The scene was reset: the door layer starts again from the house model's states, or from `doors` where a test states them. Seen changes are
+        forgotten."""
+        self.door_layer.reset(); self.obstacles.reset()
         for n, v in (doors or {}).items():
             self.door_layer.tell(n, v)
 
