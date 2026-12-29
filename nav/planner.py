@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from nav.costmap import CostMap
+from nav.costmap import CostMap, components
 
 SQRT2 = math.sqrt(2.0)
 STEPS = [(-1, -1, SQRT2), (-1, 0, 1.0), (-1, 1, SQRT2), (0, -1, 1.0), (0, 1, 1.0), (1, -1, SQRT2), (1, 0, 1.0), (1, 1, SQRT2)]
@@ -51,6 +51,16 @@ def nearest_free(cm: CostMap, p, radius: float, comp: int | None = None):
     if not np.isfinite(d[i]) or d[i] > radius:
         return None
     return int(ys[i]), int(xs[i]), float(d[i])
+
+
+def without(cm: CostMap, discs, start) -> CostMap:
+    """The map with discs (x, y, r) taken out as if blocked. A disc never covers the 0.3 m around the start."""
+    if not discs:
+        return cm
+    iy, ix = np.mgrid[0:cm.spec.ny, 0:cm.spec.nx]; x, y = cm.spec.centre_of(iy, ix); blocked = cm.blocked.copy()
+    for a, b, r in discs:
+        blocked |= (np.hypot(x - a, y - b) < r) & (np.hypot(x - start[0], y - start[1]) > 0.3)
+    return dataclasses.replace(cm, blocked=blocked, cost=np.where(blocked, np.inf, cm.cost), comp=components(blocked))
 
 
 def _cell_free(cm: CostMap, p) -> tuple[bool, int, int]:

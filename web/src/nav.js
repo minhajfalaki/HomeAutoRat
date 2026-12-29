@@ -4,7 +4,7 @@
 //  - Overlays: occupancy grid, inflation (with doorway zones), planned path, look-ahead point; each can be switched off.
 //  - Status line: planning, walking, arrived, unreachable (reason), stuck, fell.
 // Everything is drawn in MuJoCo coordinates under one group whose matrix is the frame conversion F (scene.js), so no second
-// conversion exists. Messages: nav, nav_path, nav_grid (see sim/server.py).
+// conversion exists. Messages: nav, nav_path, nav_grid (see sim/server.py); nav_obstacles goes to obstacles.js.
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -74,12 +74,13 @@ export function createNav({ sim, view, canvas }) {
   let state = null, pathVersion = -1;
   sim.onNav = (m) => {
     if (m.type === 'nav_grid') setGrid(m);
+    else if (m.type === 'nav_obstacles') sim.onObstacles?.(m);          // obstacles.js
     else if (m.type === 'nav_path') {
       pathVersion = m.version;
       pathLine.geometry.dispose();
       pathLine.geometry = new THREE.BufferGeometry().setFromPoints(m.pts.map(([x, y]) => new THREE.Vector3(x, y, 0.05)));
     } else if (m.type === 'nav') {
-      state = m;
+      state = m; sim.onBlocker?.(m);                                    // obstacles.js
       if (m.goal) placeMarker(goalMark, m.goal[0], m.goal[1], m.goal[2]); else goalMark.visible = false;
       if (m.look && show.look) { look.position.set(m.look[0], m.look[1], 0.1); look.visible = true; } else look.visible = false;
       pathLine.visible = show.path && !!m.goal && (m.status === 'walking' || m.status === 'planning');
@@ -153,7 +154,7 @@ export function createNav({ sim, view, canvas }) {
       const short = (n) => n.replace(/^(arm|leg)_/, '').replace(/_(roll|yaw|pitch)$/, '');
       const ct = lastContact && now - lastContact.at < 2000
         ? ` · contact ${short(lastContact.c.robot)}–${lastContact.c.other}: ${lastContact.c.allowed ? `allowed (${lastContact.c.zone})` : 'COUNTED'}` : '';
-      line.textContent = `nav: ${state.status}${r}` + (state.status === 'walking' ? ` · ${state.phase}${state.replans ? ` · replans ${state.replans}` : ''}` : '')
+      line.textContent = `nav: ${state.status}${r}` + (state.status === 'walking' ? ` · ${state.mode || state.phase}${state.contact ? ' · tight doorway' : ''}${state.replans ? ` · replans ${state.replans}` : ''}` : state.status === 'blocked' && state.mode ? ` · ${state.mode}: clear it, or press Space to cancel` : '')
         + (counted ? ` · counted contacts ${counted}` : '') + ct;
       line.className = `rline nav-${state.status}`;
     },

@@ -19,7 +19,7 @@ Protocol (see SPEC_NAV.md, Phase 0)
       {"type":"nav", "status", "reason", "goal":[x,y,yaw|null]|null, "look":[x,y]|null, "phase", "replans", "path_version"}
   with --pose estimate (SPEC_PERCEPTION 4f) the state message also carries
       "est":{"pose":[x,y,yaw], "true":[x,y,yaw] (navigation centre, same instant), "cov":[xx,xy,yy] m^2, "sigma" m, "status"}
-  and nav status may be 'lost', 'uncertain' or 'blocked' (sim/supervisor.py).
+  and nav status may be 'lost', 'degraded', 'uncertain' or 'blocked' (sim/supervisor.py).
   server -> client when they change (text JSON; navigation, SPEC_NAV Phase 3):
       {"type":"nav_path", "version", "pts":[[x,y],...]}                 the planned path (robot -> goal)
       {"type":"nav_grid", "x0","y0","res","nx","ny", "data": base64 uint8 per cell, row-major from (x0,y0)}
@@ -30,7 +30,10 @@ Protocol (see SPEC_NAV.md, Phase 0)
       {"type":"cam", "t", "w", "h", "ir": base64 JPEG (left IR), "depth": base64 PNG (stereo depth, colour, black = none),
        "render_ms", "match_ms", "skipped"}                                each new camera frame, at most 4 Hz
       The rig runs with lockstep off (sensors.rig): a frame is dropped while the previous one is still being processed.
+      {"type":"boxes", "boxes":[{"name","pos","half","there"}]}   the boxes of --box and whether each stands in the scene (also in hello)
+  nav also carries "mode" (what the recovery is doing, nav/recovery.py), "blocker" {"type","name","id","at","centre"} | null and "contact"
   client -> server (text JSON; unknown types are ignored):
+      box {name, there}   take one of the --box boxes away, or put it back where it stood (not while the robot is there). The robot is not told
       walk {vx,vy,wz}   goal {x,y,yaw}   stop   reset   set_part {name,value}   nav_grid (ask for the grid again)
       place {x,y,yaw, parts:{name:value}, goals:[[x,y,yaw|null],...], settle_ticks}   reset, put the named parts at those joint
           values, and stand the robot with its navigation centre (or its base, without navigation) at x,y facing yaw. With goals:
@@ -67,8 +70,18 @@ STATE_HZ = 5
 class SimWorld:
     """The MuJoCo model + data, and the little the protocol needs from them."""
 
-    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False, estimate: bool = False, seed: int = 0):
-        self.model = mujoco.MjModel.from_xml_path(str(scene))
+    def __init__(self, scene: Path, no_nav: bool = False, sensors: bool = False, estimate: bool = False, seed: int = 0, boxes=()):
+        """boxes: (x, y, size) cubes put on the floor that are not in the house model; navigation is not told (tests of the obstacle layers)."""
+        self.boxes = []
+        if boxes:
+            spec = mujoco.MjSpec.from_file(str(scene))
+            for i, (x, y, s) in enumerate(boxes):
+                b = spec.worldbody.add_body(name=f"added_box_{i + 1}", mocap=True, pos=[x, y, s / 2])
+                b.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[s / 2] * 3, rgba=[0.55, 0.45, 0.35, 1.0], group=1)
+                self.boxes.append(dict(name=f"added_box_{i + 1}", pos=[x, y, s / 2], half=[s / 2] * 3, there=True))
+            self.model = spec.compile()
+        else:
+            self.model = mujoco.MjModel.from_xml_path(str(scene))
         self.data = mujoco.MjData(self.model)
         m = self.model
         self.body_ids = list(range(1, m.nbody))  # skip world
@@ -125,10 +138,11 @@ class SimWorld:
         if self.stack is not None:
             self.stack.close()
         sn = self.scene_nav
-        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed)
-        self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen)
+        self.stack = EstimateStack(self.model, self.data, self.walker, sn.robot.centre_offset, seed=self.seed, doors=sn.door_layer,
+                                   obstacles=sn.obstacles)
+        self.nav = Navigator(sn.map, self.stack, sn.walk, sn.fallen, sn.nav_params())
         self.sup = Supervisor(self.nav, Rules.from_config(self.stack.cfg, self.stack.sensor_cfg), sigma=self.stack.sigma,
-                              lost=self.stack.lost, tof=self.stack.tof_range)
+                              lost=self.stack.lost, tof=self.stack.tof_range, vision_age=self.stack.vision_age, recovery=sn.recovery(self.nav, self.stack))
         self._path_sent = -1
         if self.sensors:
             self._view_rig(self.stack.rig)
@@ -201,9 +215,9 @@ class SimWorld:
         if not DEFAULT_MANIFEST.exists():
             print(f"no navigation: {DEFAULT_MANIFEST} missing", flush=True); return
         t0 = time.perf_counter()
-        self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST)
+        self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST, new_bodies=[b["name"] for b in self.boxes])
         sn = self.scene_nav
-        self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen)
+        self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, sn.nav_params())
         print(f"navigation map {sn.map.spec.nx}x{sn.map.spec.ny} cells of {sn.map.spec.res} m, {len(sn.doors)} doorway zones, "
               f"r_full {sn.robot.footprint.r_full:.3f} m, r_zone {sn.robot.footprint.r_zone:.3f} m ({time.perf_counter() - t0:.1f} s)", flush=True)
 
@@ -255,6 +269,8 @@ class SimWorld:
             return []
         out = []
         snap = self.nav.snapshot()
+        if self.boxes and getattr(self, "_boxes_new", False):
+            self._boxes_new = False; out.append(json.dumps({"type": "boxes", "boxes": self.boxes}))
         if snap["path_version"] != getattr(self, "_path_sent", -1) and self.nav.result is not None and self.nav.result.ok:
             self._path_sent = snap["path_version"]
             out.append(json.dumps({"type": "nav_path", "version": snap["path_version"],
@@ -268,7 +284,17 @@ class SimWorld:
             out.append(json.dumps({"type": "nav_grid", "x0": sp.x0, "y0": sp.y0, "res": sp.res, "nx": sp.nx, "ny": sp.ny,
                                    "data": base64.b64encode(np.ascontiguousarray(cm.classes()).tobytes()).decode()}))
         out.append(json.dumps({"type": "nav", **snap}))
+        if self.stack:
+            out.append(json.dumps(self.obstacles_msg()))
         return out
+
+    def obstacles_msg(self) -> dict:
+        """The live obstacle cells near the robot and the remembered changes (perception/obstacles.py), as the robot believes them."""
+        ob = self.scene_nav.obstacles; sp = ob.spec; iy, ix = np.nonzero(ob.occupied() & (ob.cid == 0)); cy, cx = np.nonzero(ob.cid)
+        xy = lambda a, b: [[round(float(v), 3) for v in p] for p in zip(*sp.centre_of(a, b))]
+        return {"type": "nav_obstacles", "t": round(float(self.data.time), 2), "res": sp.res, "live": xy(iy, ix), "cells": xy(cy, cx),
+                "changes": [{"id": c.id, "t_first": round(c.t_first, 1), "centre": [round(v, 3) for v in c.centre], "top": round(c.top, 2),
+                             "outline": [[round(float(v), 3) for v in p] for p in c.outline]} for c in ob.changes.values() if c.outline is not None]}
 
     @property
     def timestep(self) -> float:
@@ -278,7 +304,7 @@ class SimWorld:
         return json.dumps({
             "type": "hello", "bodies": self.body_names, "timestep": self.timestep, "fps": STREAM_HZ,
             "parts": [{k: p[k] for k in ("name", "type", "lo", "hi", "cLo", "cHi")} for p in self.parts],
-            "spawn": self.spawn, "pose0": self.pose0, "robot": self.robot_info(),
+            "spawn": self.spawn, "pose0": self.pose0, "robot": self.robot_info(), "boxes": self.boxes,
         })
 
     def frame(self) -> bytes:
@@ -303,7 +329,7 @@ class SimWorld:
                     self._script = []
                 if self.sup:                                                # before the policy tick that will use its command
                     self.sup.update(self.data.time, self.walker.policy_dt, self.walker.cmd)
-                    if self.nav.status != "walking" and any(self.last_walk) and self.sup.obstructed(self.last_walk):
+                    if self.nav.status not in ("walking", "blocked") and any(self.last_walk) and self.sup.obstructed(self.last_walk):
                         self.last_walk = (0.0, 0.0, 0.0); self.walker.walk(0.0, 0.0, 0.0)     # the safety stop, on teleop
                 else:
                     self.nav.update(self.data.time, self.walker.policy_dt)
@@ -320,8 +346,13 @@ class SimWorld:
         self._script = []
         if self.nav:
             self.nav.cancel()
+        for b in self.boxes:                          # reset_scene puts them back
+            b["there"] = True
+        self._boxes_new = True
         reset_scene(self.model, self.data)            # mj_resetData (ctrl = 0) + parts at their starting state
         self._contacts.clear()
+        if self.scene_nav:
+            self.scene_nav.new_start()                # door beliefs persist across goals, not across a reset
         if self.walker:
             self.walker.reset()
         if self.estimate:
@@ -348,6 +379,17 @@ class SimWorld:
         if self.estimate:
             self._make_estimate()                     # the placed pose is the new known start pose
         self._n = 0
+
+    def set_box(self, name: str, there: bool) -> bool:
+        """Take a box out of the scene (it is parked under the floor) or put it back. Refused where the robot stands."""
+        b = next((b for b in self.boxes if b["name"] == name), None)
+        if b is None:
+            return False
+        if there and self.walker and np.hypot(*(np.array(b["pos"][:2]) - self.data.qpos[self.walker.bq:self.walker.bq + 2])) < 0.35 + 1.5 * b["half"][0]:
+            return False
+        i = int(self.model.body_mocapid[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, name)])
+        self.data.mocap_pos[i] = [b["pos"][0], b["pos"][1], b["pos"][2] if there else -5.0]; b["there"] = bool(there); self._boxes_new = True
+        return True
 
     def _set_goal(self, g):
         (self.sup or self.nav).set_goal(*g, t=self.data.time)
@@ -395,6 +437,8 @@ class SimWorld:
                 if goals and self.nav and isinstance(st, int) and st >= 0:
                     self._script = [(float(g[0]), float(g[1]), float(g[2]) if len(g) > 2 and fin(g[2]) else None) for g in goals]
                     self._script_at = st
+        elif t == "box":
+            self.set_box(msg.get("name"), bool(msg.get("there")))
         elif t == "nav_grid":
             self._grid_hash = None                    # resend on the next state tick
         # unknown types: ignored
@@ -491,6 +535,7 @@ def main():
     ap.add_argument("--headless", action="store_true", help="no socket; step and exit (for tests)")
     ap.add_argument("--speed", default="1", help="real-time multiple, or 'max' (headless only)")
     ap.add_argument("--seconds", type=float, default=10.0, help="sim seconds to run when --headless")
+    ap.add_argument("--box", action="append", default=[], metavar="X:Y:SIZE", help="put a cube that is not in the house model on the floor (repeat for more)")
     ap.add_argument("--no-nav", action="store_true", help="do not build the navigation map (faster start, teleop only)")
     ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation reads (default: config/nav.yaml pose_source)."
                     " 'estimate' runs the sensors and the estimator (model/scene_bhl_sensors.xml), well under real time")
@@ -501,7 +546,8 @@ def main():
     pose = a.pose or (nav_config()["pose_source"] if a.scene == DEFAULT_SCENE and not a.no_nav else "truth")
     if (a.sensors or pose == "estimate") and a.scene == DEFAULT_SCENE:
         a.scene = ROOT / "model" / "scene_bhl_sensors.xml"
-    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate")
+    world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate",
+                     boxes=[tuple(float(v) for v in b.split(":")) for b in a.box])
     if a.headless:
         run_headless(world, a.seconds, a.speed)
     else:

@@ -21,6 +21,7 @@ export function connectRemote(url, onStatus = () => {}) {
         if (typeof ev.data === 'string') {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'state') { if (sim) sim.robotState = msg; return; }
+          if (msg.type === 'boxes') { if (sim) { sim.boxes = msg.boxes; sim.onBoxes?.(msg.boxes); } return; }
           if (typeof msg.type === 'string' && msg.type.startsWith('nav')) { if (sim) sim.onNav?.(msg); return; }   // navigation (nav.js)
           if (msg.type === 'sensors' || msg.type === 'cam') { if (sim) sim.onSensors?.(msg); return; }           // sensors (sensors.js)
           if (msg.type !== 'hello') return;
@@ -59,7 +60,7 @@ function build(hello, ws0, stat) {
 
   const sim = {
     parts, byName, spawn: hello.spawn, timestep: hello.timestep, remote: true, url: stat.url,
-    robot: hello.robot ?? null, robotState: null, onNav: null, onSensors: null,
+    robot: hello.robot ?? null, boxes: hello.boxes ?? [], robotState: null, onNav: null, onSensors: null,
     get status() { return stat.state; },
     time: () => simTime,
     get frames() { return frames; },

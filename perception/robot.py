@@ -58,6 +58,11 @@ class RobotModel:
                                   and self.m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
                                   and (self.m.geom_contype[g] or self.m.geom_conaffinity[g])]
 
+    def site(self, name: str) -> Mount:
+        """A sensor site's mount on the base (sites on the base body: their pose does not depend on the joints)."""
+        self.d.qpos[:] = self.m.qpos0; mujoco.mj_kinematics(self.m, self.d)
+        return self._site_mount(name)
+
     def _base(self):
         return self.d.xmat[self.base].reshape(3, 3).copy(), self.d.xpos[self.base].copy()
 
@@ -80,6 +85,20 @@ class RobotModel:
         mujoco.mj_kinematics(self.m, self.d)
         Rb, pb = self._base()
         return {f: (self.d.site_xpos[ids] - pb) @ Rb for f, ids in self.foot_sites.items()}
+
+    def own_points(self, names: list[str], pos: np.ndarray, P_cam: np.ndarray, margin: float = 0.04) -> np.ndarray:
+        """Which points (n, 3; camera frame) lie on the robot itself: within `margin` of a collision geom's bounding box, at joint
+        angles `pos` (as `feet`). For masking the robot out of its own depth images."""
+        self.feet(names, pos)
+        Rb, pb = self._base()
+        P = (P_cam @ self.cam.R.T + self.cam.p) @ Rb.T + pb
+        out = np.zeros(len(P), bool)
+        for g in range(self.m.ngeom):
+            if (self.m.geom_contype[g] or self.m.geom_conaffinity[g]) and self.m.geom_bodyid[g] != 0:
+                a = self.m.geom_aabb[g]
+                q = (P - self.d.geom_xpos[g]) @ self.d.geom_xmat[g].reshape(3, 3) - a[:3]
+                out |= np.all(np.abs(q) <= a[3:] + margin, 1)
+        return out
 
     def soles(self, names: list[str], pos: np.ndarray) -> dict[str, np.ndarray]:
         """Forward kinematics of the soles: {foot: (4k, 3) bottom-face corners of its sole box(es), base frame}."""

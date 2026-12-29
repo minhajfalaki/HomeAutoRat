@@ -743,3 +743,531 @@ Both legs arrived, max error 1.8 cm, no counted contact. The robot is briefly hi
   name door_02 and door_04.
 
 Data: `work/loc_4f/` (not committed; the first evaluation's walks in `old_rule/`). Tables: `docs/renders/loc_4f/loc_eval.md`.
+
+# Phase 5: changing home (SPEC_CHANGING_HOME.md)
+
+## 5a: Phase 4 close-out and safety fixes (gate approved by the owner 2026-12-27; decisions 116-123)
+
+| Gate item | Result |
+|---|---|
+| Box stop test, 0.25 and 0.4 m/s | **No touch in 6 of 6 live runs** (3 per speed), nor in 24 faster runs without the estimator |
+| Camera-cut test | **6 of 6 stop with 'degraded'**, 10.1-10.9 s after the cut; half speed after 2.1-2.9 s, except on floor steps |
+| Flight-recorder file from a deliberate failure | `work/changing_5a/flights/deliberate_fall__fell.mcap` (371 MB, not committed) |
+
+### Box stop test
+
+`tools/loc_eval.py rules --only tof`: a box in no map appears 0.8 m ahead of the walking robot. Touches are checked at every
+physics step; the gap is from the robot's foremost point (usually a foot) to the box.
+
+| top speed | runs | touched | ToF range at the stop | smallest gap | fell |
+|---|---|---|---|---|---|
+| 0.25 m/s, live estimate | 3 | 0 | 0.25-0.28 m | 12.9 cm | 0 |
+| 0.4 m/s, live estimate | 3 | 0 | 0.42-0.44 m | 13.3 cm | 0 |
+| 0.25 m/s, true pose + ToF | 12 | 0 | 0.24-0.28 m | 7.9 cm | 0 |
+| 0.4 m/s, true pose + ToF | 12 | 0 | 0.38-0.44 m | 7.2 cm | 0 |
+
+The 24 runs without the estimator are not all independent: several share the same gait phase (10 and 7 distinct outcomes).
+
+Stopping measured on flat floor (`tools/stop_bench.py`, 12 gait phases per speed, no falls):
+
+| command m/s | sensor travels, mean / max | foot ahead of the sensor, max | range needed, max |
+|---|---|---|---|
+| 0.2 | 6.7 / 7.4 cm | 7.2 cm | 12.6 cm |
+| 0.25 | 9.4 / 10.1 cm | 6.8 cm | 16.4 cm |
+| 0.3 | 13.2 / 13.7 cm | 6.6 cm | 19.4 cm |
+| 0.35 | 16.6 / 17.5 cm | 7.4 cm | 22.9 cm |
+| 0.4 | 21.5 / 24.2 cm | 8.3 cm | 30.5 cm |
+
+This is more than the 9 cm 4f reported from one trial. The range needed excludes sensor delay (up to 0.17 s, 7 cm at 0.4 m/s)
+and the 5 cm margin. The rule adds the foot's reach to the spec's formula (decision 117).
+
+**Cost: two new false stops.** All 122 `nav_eval` cases, once each, true pose with the ToF rule on (`--pose truth --tof-stop`):
+115/119 reachable cases pass, against 117/119 without the rule in 4f. `room_bath_to_toilet` and `pair_003` now end 'blocked' at the
+same place: the step into the attached toilet, which must be crossed at 0.4 m/s, with the room's own open door leaf (door_06) 0.42 m from the sensor. The other
+two failures (`door_door_05`, `pair_083`, 'stuck') are 4f's. Left as it is; see the next paragraph.
+
+**A fix was tried on the recordings and dropped** (2026-12-27, decision 122): counting only ToF readings on the curve the robot is walking
+(speed and turn rate, robot half width). Replayed on the three saved stops, it would still have stopped the robot every time: the leaf is
+12-23 cm off the curve and the robot is 32 cm wide to each side. Nothing was built, so the box test and `nav_eval` were not rerun.
+What the recordings show instead: the robot passes the corner in its path by about 15-20 cm before turning into the room, then steers
+back left to the path at step speed, which points it at the open door leaf.
+
+**The same stop happens on the live estimate.** One walk through every room (`every_room`, seed 0, one run, 153 s): 8 legs arrive, then
+'blocked' on the way into the attached toilet at (8.25, 5.63), the same place. Seed 0 completed all 11 legs in 4f. So this is a repeatable
+regression for that doorway, not noise. Otherwise the walk was normal: max error 2.5 cm and 0.58 deg, no counted contact, no fall, longest
+camera gap 0.19 s, never slowed.
+
+### Camera-cut test
+
+`tools/loc_eval.py rules --only camera`: the camera and its IMU die mid-walk, nothing else.
+
+| where | runs | half speed after | commanded speed | stop after | sigma / true error at the stop |
+|---|---|---|---|---|---|
+| open floor (hall to kitchen) | 3 | 2.1-2.7 s | 0.4 -> 0.2 m/s | 10.1-10.7 s | 3.5-3.7 / 6.9-7.3 cm |
+| just before the balcony sill | 3 | 2.2-2.9 s | stays 0.4 m/s near the sill, then 0.2 | 10.2-10.9 s | 2.9-3.1 / 2.9-5.8 cm |
+
+- Up to 0.9 s of the delay is a map match of the last good frame still arriving (matches take 0.8 s).
+- The true error is up to twice sigma at the stop, so the sigma rule alone would not have acted.
+- **On floor steps the robot does not slow down** (up to about 3.4 s at 0.4 m/s while blind): below about 0.35 m/s the
+  walking policy stalls on the edge (decisions 57, 108).
+- The longest normal gap between camera results in these runs was 0.16 s, far from the 2 s limit.
+- The 'uncertain' rule still works: with the leg sensors cut 1 s after the camera it stops at sigma 20.8 cm (`rule_uncertain.png`).
+
+Plots: `docs/renders/changing_5a/rule_camera.png` (open floor) and `rule_camera_sill__r{0,1,2}.png`.
+
+### Flight recorder
+
+The robot was shoved sideways at 36 s of a live walk and fell. The file holds 30 s before the fall and 1 s after: both IMUs, the
+encoders, 4 foot switches, 3 ToF sensors, 502 camera frames (left, right, depth), the estimate, the true pose, the commands,
+the navigation state and the scene's joint state. It was read back with `sensors.replay`: every stream spans the window. Its one-line
+summary (`.txt` beside it, and in the metadata):
+
+> deliberate_fall: fell at 36.44 s, at (3.39, 6.30) heading 175 deg, nav walking/turn, cmd (0.00, 0.00, 0.00), tilt 49 deg;
+> estimate off 97.9 cm, sigma 1.5 cm, camera age 0.0 s; last contact 36.28 s: base->world
+
+A live recording is 200-400 MB, so many failures fill the disk quickly (`work/` is not committed). True-pose runs have no
+sensors to record; theirs are under 2 MB. The recorder was also useful at once: it explained the two false stops above.
+
+### Repeats and contact classes
+
+- `nav_eval` and `loc_eval` run every case 3 times by default and report passes out of 3 per case (`cases_by_passes`, and a table
+  of every case that failed a run).
+- Contacts in the 122 true-pose runs: new obstacles 0, static house 16 runs, movable parts 6 runs. **door_04 was pushed 44 deg by
+  an arm in a run that passes the old rule**, which allows arm contact in doorways. 5e and 5f address this.
+
+### Not done here
+
+- **The full `nav_eval` on the live estimate, 3 runs per case**, was not run: from 4f's timings it takes about 1 h 45 min or more. The
+  figures above come from the true pose, one run per case.
+- `main` was fast-forwarded locally to Phase 4's end but not pushed (decision 116).
+
+## 5b: Narrower robot trial (gate approved by the owner 2026-12-27; decisions 124-131)
+
+Two robots with the same body, sensors, code, scene, cases and seeds. **Current:** `policy_humanoid`, which swings its arms.
+**Legs:** `policy_humanoid_legs`, unchanged, with the arms held tucked (`config/robot.yaml`, `legs_tucked`). The current robot was run again; no
+old numbers are reused. "Current" is the robot that was the default until this gate; the owner then chose the legs robot. Picture: `docs/renders/changing_5b/robots.png`.
+
+The legs policy will not walk or turn at the slowest commands the follower uses today, so it needs faster ones ("new settings", below).
+Both robots were run with both settings, so that the effect of the settings is not credited to the robot.
+
+| | current robot, today's settings | **legs robot, new settings** | current robot, new settings | legs robot, today's settings |
+|---|---|---|---|---|
+| width needed when walking, with sway | 0.649 m | **0.470 m** | as left | as left |
+| width turning on the spot | 0.61 m | **0.45 m** | | |
+| constant commands survived, of 315 | 190 | **288** | | |
+| largest safe command box (vx, vy, wz) | 0.5, 0.25, 1.5 | **0.75, 0.25, 1.5** | | |
+| slowest walk / reliable turn on the spot | 0.2 m/s / 0.8 rad/s | **0.3 m/s / 1.0 rad/s** | | |
+| falls, 60 s random walk (10 seeds, 2 bodies) | 0 of 20 | **0 of 20** | | |
+| largest tilt in those walks | 15.0 deg | **8.4 deg** | | |
+| `nav_eval` runs that pass | 936/957 (97.8%) | **957/957 (100%)** | 913/957 (95.4%) | 151/319 (47.3%) |
+| ... random pairs only | 885/900 | **900/900** | 862/900 | 139/300 |
+| cases passing 3/3, 2/3, 1/3, 0/3 | 304, 11, 2, 2 | **319, 0, 0, 0** | 292, 16, 5, 6 | one run each |
+| falls in `nav_eval` | 5 | **0** | 3 | 0 |
+| runs touching a house door | 48 (5.0%) | **3 (0.3%)** | 108 (11.3%) | 0 |
+| times a door moved more than 5 deg | 30 | **1** | 38 | 0 |
+| furthest a door was pushed | 53 deg | **13 deg** | 70 deg | - |
+| runs touching the fixed house | 116 (12.1%) | **10 (1.0%)** | 143 (14.9%) | 1 (0.3%) |
+| seconds per metre, median | 4.11 | **3.84** | 3.10 | 7.53 |
+| stall restarts per 100 m | 7.4 | **0.0** | 0.2 | 194.5 |
+
+`nav_eval`: 300 random pairs plus 19 reachable named and doorway cases, 3 runs each (1 for the last column), and 3 unreachable goals, all
+reported correctly by every robot. True pose, ToF stop off. The cases were drawn on the current robot's map, so both can reach all of them.
+
+- **Case by case**, no case went worse for the legs robot than for the current one: 15 cases passed fewer runs with the current robot at today's settings
+  and 0 with the legs robot (sign test p = 0.0001); for door contacts it is 19 against 0.
+- **Falls of the current robot** are at three places only: `pair_114` (all 3 runs, turning at (4.13, 2.87)), `pair_096` and `pair_289`.
+- **The legs robot is not faster in itself.** With equal settings the current robot is quicker (3.10 s/m against 3.84), but touches more.
+- The contacts left for the legs robot are its upper arms and elbows, mostly on the fixed house.
+
+### Against the spec's rule
+
+| rule | met? |
+|---|---|
+| no more falls | yes: 0 against 5 in `nav_eval`, 0 against 0 in the random walks |
+| at least the same `nav_eval` success | yes, **with the new settings only** |
+| clearly fewer door contacts | yes: 3 runs against 48 |
+
+### Doorways
+
+Free space on each side when walking through the middle, sway included:
+
+| | door_01 | door_02 | door_03 | door_04 | door_05 | door_06 | balcony |
+|---|---|---|---|---|---|---|---|
+| current robot | **-1.4 cm** | 2.6 | 4.8 | 2.5 | **-2.7 cm** | 0.4 | 31.8 |
+| legs robot | 7.6 cm | 11.5 | 13.8 | 11.4 | 6.2 cm | 9.3 | 40.7 |
+
+The floor area its centre can reach grows from 21.2 to 25.6 m². Goals only the legs robot can reach were not tested.
+
+### Sill crossings
+
+Both robots cross the real sills without falling. Straight crossings with an arm contact: current robot at the bath step and one of the balcony
+crossings; legs robot at the bath step only (upper arm on door_01). Repeated crossings of the true sill: 6 of 6 for both. The old 40 mm
+test box, higher than any sill here: 1 of 6 against 0 of 6. Both fall on the 54 and 80 mm platforms, which stay out of bounds.
+
+### New settings
+
+Slowest walk 0.3 m/s (was 0.2), turns on the spot 1.0-1.1 rad/s (was 0.7-0.8). **Tuning values**, chosen on a pilot of 25 other pairs (seed 77),
+not on the cases above. At today's settings the legs robot simply stands still in many places: 168 of 319 runs end stuck or out of time.
+
+### What the legs robot costs
+
+- **It cannot walk slowly.** Phase 5 plans 0.25 m/s near new things (5e) and 0.15 m/s for tight doorways and for pushing a door. The legs robot stands still
+  below 0.3 m/s. Those speeds would have to become about 0.3 m/s, with stopping distances to match, or be done another way.
+- **The camera-loss and uncertainty rules' "half speed"** would be 0.3 instead of 0.2 m/s, because the rule never goes below the slowest walk.
+- **The arms do nothing.** Opening doors by the handle (Phase 7) needs the arms while walking or standing; how this policy copes with that is unknown.
+- **The tuck is wider than the spec asked.** Within the hips' width (±0.147 m) is impossible: the shoulders alone reach ±0.211 m. The arms add under 1 cm to that.
+
+### Not tested here
+
+- The full `nav_eval` on the live estimate; everything above uses the true pose. A first live check follows.
+
+### After the switch: checks with the legs robot as the default
+
+| check | result |
+|---|---|
+| 8 gate cases x 3 rerun with no options | 24 of 24 identical to the table's runs |
+| the same with `ROBOT=humanoid` | 24 of 24 identical to the old robot's runs |
+| box stop, true pose, 0.3 and 0.4 m/s | no touch in 24 of 24, closest gap 10 cm |
+| box stop, live estimate, 0.3 and 0.4 m/s | no touch in 6 of 6, closest gap 7.7 cm |
+| camera cut, live, 6 runs | 6 of 6 stop with 'degraded' after 10.1-10.9 s |
+| walk through every room, live | **does not finish in 3 of 3 runs**: 'blocked' after 8, 8 and 5 of 11 legs |
+
+- **Two room walks stop at the attached toilet**, at (8.33, 5.57) and (8.31, 5.54), as the old robot did in 5a (8.21, 5.75). It is the known false stop, left
+  for 5e. Up to there: largest error 2.9 cm and 0.62 deg, no counted contact, no fall. The last 3 legs are untested live with this robot.
+- **The third stops at another doorway: leaving the bathroom** (door_01), at (1.29, 6.41), heading 26 deg, still turning towards the door at 0.37 m/s. The door frame is
+  ahead on that heading; nothing was touched and the estimate was 1.3 cm off. It looks like the same kind of false stop. The old robot passed here in its one run in 5a,
+  so whether the new robot or its faster settings make this more likely is not known.
+- The third walk is a rerun: its first attempt was lost when a worker process died (cause not found).
+- **Stopping distance** (`tools/stop_bench.py`, 12 gait phases per speed): the sensor travels at most 11.2, 16.5 and 22.9 cm from 0.3, 0.35 and
+  0.4 m/s, and the forearms reach 8.2 cm ahead of it. 5a's stop rule allows 14.1, 18.6 and 23.8 cm plus 8.3 cm, so its values were kept.
+- After the camera is lost the robot slows from 0.4 to 0.3 m/s, not to half.
+
+### How it was run
+
+`tools/robot_trial.py` (width, envelope, random walk, sills), `tools/nav_eval.py --robot --cases --follower --start-jitter`, `tools/robot_compare.py`.
+True-pose runs repeat exactly, so the second and third runs start up to 1 cm and 2 deg off, by the same amount for both robots. The 6 unit test files and the parity check (1000 ticks,
+difference 0, both policies) pass.
+
+## 5c: Door state tracking (gate approved by the owner 2026-12-28; decisions 132-138)
+
+The robot now estimates every door's angle from its own sensors, and the navigation map draws the doors from that estimate. The simulator's angles are used for
+scoring only. Code: `perception/doors.py`; evaluation: `tools/door_eval.py`; tests: `tests/test_doors.py`, `tests/test_perception_no_truth.py`.
+
+### Final live test
+
+15 walks (5 routes, seeds 0-2, not used for tuning), `legs_tucked`, estimated pose, ToF stop on. Every house door at a random angle, about 30% of the tracked
+cupboard doors too; the robot starts out believing the house model's angles. Target: 5 deg, slider 3 cm. "In view" = at least 1500 pixels of the
+leaf truly visible outside the left strip where stereo has no depth; for the slider, at least 3 of 10 points on its free edge visible to a ToF sensor.
+
+| door | in-view frames | median error | 95% | max | frames within target | views ending within target |
+|---|---|---|---|---|---|---|
+| door_01 | 379 | 0.8 deg | 6.7 deg | 43.5 deg | 93% | 33 of 33 |
+| door_02 | 283 | 0.3 deg | 29.2 deg | 50.2 deg | 93% | 23 of 25 |
+| door_03 | 345 | 1.4 deg | 34.2 deg | 67.5 deg | 86% | 24 of 28 |
+| door_04 | 573 | 0.7 deg | 38.6 deg | 59.7 deg | 86% | 52 of 63 |
+| door_05 | 86 | 0.2 deg | 0.9 deg | 29.5 deg | 97% | 9 of 9 |
+| door_06 | 122 | 0.4 deg | 1.7 deg | 65.5 deg | 99% | 13 of 13 |
+| balcony slider | 133 | 0.8 cm | 1.5 cm | 7.9 cm | 98% | 13 of 13 |
+| **all hinged house doors** | 1788 | 0.7 deg | 29.2 deg | 67.5 deg | **90%** | 154 of 171 |
+| cupboard doors | 1436 | 0.0 deg | 22.8 deg | 94.3 deg | 88% | 164 of 194 |
+
+The large values are mostly doors still at their old value, not yet measured. Of the values the layer did publish for house doors, 94% were within target;
+94% of the errors were within 2 of the stated sigma (cupboards: 88% and 88%).
+
+**How soon.** Only views that began with a wrong value count here (the others were good from the start):
+
+| | such views | became good | time, median / 90% / longest | of the views lasting 1 s or more |
+|---|---|---|---|---|
+| hinged house doors | 46 | 29 | 0.4 / 1.0 / 2.0 s | 24 of 29 |
+| balcony slider | 2 | 2 | 0.2 s | 2 of 2 |
+| cupboard doors | 41 | 11 | 0.2 / 0.8 / 1.6 s | 7 of 17 |
+
+The times are of the views that became good. The slider's start-up figure rests on two views.
+
+**By distance** (robot to hinge): within 5 deg in 94% of frames below 1.5 m, 95% at 1.5-2.5 m, 77% at 2.5-3.5 m, 44% beyond (25 frames).
+
+**What it did for navigation.** 13 goals were reported unreachable, and all 13 were: with the true angles there is no path either. 5 legs ended in a false 'blocked'
+(below) and 24 arrived. No falls. The estimated pose was at most 2.5 cm off.
+
+### Where it fails
+
+- **Glimpses.** 17 of the 46 views never became good, 12 of them shorter than 1 s. The camera has to rest on a door for about half a second.
+- **door_04 from the living room**, 2.5-4 m away, often a sliver: 11 of its 16 wrong starts were not corrected in that view.
+- **Doors nearly closed** (8-14 deg) seen from 2.5 m or more can be 6-9 deg off: stereo reads up to 4 cm short there, not equally on every door.
+- **Cupboard doors**, narrow and among neighbours, stay wrong for longer: 30 of 194 views never good. A closed one wrongly believed open is the slowest to be corrected.
+- **The left 128 columns of the image have no stereo depth.** A door seen only there is not seen.
+- **Glass is a simulator assumption.** The slider's result needs the ToF sensors to see its glass. The simulated ones do; the real sensor was not tested.
+
+### False stops and contacts in the live walks
+
+- 'blocked' 5 times with a path open under the true angles: attached toilet twice (8.24, 5.71) and (8.24, 5.47), and bathroom doorway twice in one walk
+  (1.31, 6.42) and (1.52, 6.44), all known and left for 5e; and **once at a new place, on the way to the balcony** (3.82, 2.37), slider half
+  open, ToF reading 0.42 m. That one's cause was not looked into.
+- Contacts in 3 walks: door_01 brushed by an upper arm in two (moved 10 and 9.5 deg), and the fixed house touched in two (upper arm, ankle, hip, base).
+
+### The recordings hold almost no door movement
+
+In the five walks of `logs/walks` the doors hardly vary: door_01 88-90 deg, door_02 84, door_03 84-85, door_04 70 (knocked to 45-67 late in three of them), door_05
+74, door_06 84, slider fully open throughout; the spin recording has no door angles. Those are also the values the robot starts with, so a good score there proves
+little. They were used in two ways: with the normal start (does it leave right values alone?) and with every belief started at the wrong end.
+
+| recordings, final settings | hinged frames within 5 deg | views ending within | slider | cupboards |
+|---|---|---|---|---|
+| normal start | 99% | 94 of 94 | 100% | 100% |
+| started wrong | 91% | see note | 99% | 63% |
+
+Note: 35 of the 94 views started wrong were never good, most of them glimpses of door_04. **Proposed new recordings:** the same routes with `legs_tucked`, doors
+at random angles, a pause of 1-2 s facing each door, and one door moved while out of view. Until then, live development walks (seeds 100-102) stood in for them.
+
+### Tuned values, and what they were tuned on
+
+Never on seeds 0-2. "Dev" = live walks with seeds 100-102, "synth" = posed views with seeds 900-902, "rec" = the recordings.
+
+| value | setting | tuned on |
+|---|---|---|
+| stereo noise and shared error (`sigma_z2` 0.010, `bias0` 0.015, `bias_z2` 0.008) | m at 1 m | synth 900, 901, rec |
+| stereo reads short, `z_short` | 0.003 x distance^2 | dev, rec, synth 902 |
+| largest angle error allowed for a frame to publish, `max_bias_rad` | 0.16 rad | dev, rec, synth 902 |
+| weight of a frame from an unmoved camera, `stale_weight` / `fresh_m` | 0.3 / 0.5 m | dev, rec, synth 902 (`fresh_m` not varied) |
+| confidence to publish, `conf_min` / once the old value is ruled out, `conf_left` | 0.8 / 0.6 | dev, rec, synth 902 (`conf_min` not varied there) |
+| leaf pixels needed, `min_support` | 300 | rec; 1000 tried on dev, no better |
+| house within this many sigma explains a point, `explain_sig` | 2 | rec, dev, synth 902 |
+| ToF noise and weight | `DoorParams` | synth 900-902 |
+
+The final live run was started twice. The first was stopped part-way because the recordings showed a bug (decision 137); its door results were not looked at.
+
+### Regression
+
+- 22 named and doorway cases on the true pose: identical, case by case, to the committed code before 5c, all pass. With a case list drawn for the new robot, `door_dining_table_west`
+  fails with a 3-tick contact, and does so without 5c too.
+- These 22 runs pass like 5b's table but do not repeat its numbers to the digit; the committed code differs from that table in the same way. Cause not looked into.
+- All 8 test files pass. The viewer's server runs 6 s headless on the estimate; the viewer itself was not opened in a browser.
+- Cost: 0.12 s of computing per simulated second.
+- The full `nav_eval` on the estimate was not run. Its `closed_door_*` cases expect a refusal within 2 s without moving, which no longer fits: the robot must first see the door.
+
+## 5d: Live obstacle map and changes layer (gate approved by the owner 2026-12-28; decisions 139-146)
+
+The robot now marks what stands in the flat but is not in the house model, from its own sensors at its own estimated position. **Nothing plans around these marks
+yet: that is 5e.** Code: `perception/obstacles.py`; evaluation: `tools/obstacle_eval.py`; tests: `tests/test_obstacles.py`, `web/tests/obstacles.mjs`.
+
+### Detection rate by size and room
+
+Cubes at random free places (seed 0, not used for tuning), 5 per size and room, real stereo rendering, position error 1 cm and 0.3 deg (1 sigma). The robot is moved
+towards the cube without physics, from up to 2.6 m to about 0.9 m, stands, then the cube is taken away. Detected = a cell on the live map within 10 cm of the cube.
+
+| room | 10 cm | 15 cm | 20 cm | 40 cm |
+|---|---|---|---|---|
+| attached_toilet | 3/3 | 5/5 | 4/4 | 5/5 |
+| balcony | 5/5 | 4/4 | 5/5 | 3/3 |
+| guest_bedroom | 4/4 | 4/4 | 5/5 | 5/5 |
+| hall | 5/5 | 5/5 | 5/5 | 5/5 |
+| kids_room | 5/5 | 5/5 | 5/5 | 1/1 |
+| kitchen | 2/2 | 3/3 | 4/4 | 3/3 |
+| living | 5/5 | 4/4 | 5/5 | 5/5 |
+| master_bedroom | 5/5 | 5/5 | 5/5 | 5/5 |
+| open_bathroom | 4/4 | 4/4 | 2/2 | 3/3 |
+| **detected** | 38/38 | 39/39 | 40/40 | 35/35 |
+| **became a change** | 37/38 | 39/39 | 40/40 | 35/35 |
+| **gone after removal** | 37/38 | 38/39 | 38/40 | 31/35 |
+| **first on the map at, median m** | 1.46 | 1.39 | 1.61 | 2.08 |
+| **s after coming into view, median / 90%** | 0.2 / 1.0 | 0.2 / 0.8 | 0.2 / 1.0 | 0.2 / 0.8 |
+| **false cells elsewhere, mean of the worst frame** | 1.4 | 2.4 | 2.0 | 6.1 |
+
+- 174 cubes were placed (two rooms had too little room for all five 40 cm cubes); the 22 never showing 150 pixels in the usable part of the picture (within 3 m, right of the strip without stereo) are not
+  in the table. The robot does not see those.
+- The one 10 cm cube without a remembered change was on the live map, but did not become a change before it was taken away.
+- After removal, 8 of 152 left cells behind. On the development boxes the leftovers were nearly all hidden behind something or without depth, and a change may
+  only go when it is looked at again. Not checked one by one for these 8.
+- Limits of the test: all cubes have the same plain brown surface, and there is no walking sway. Thin, shiny, glass or black things were not tested.
+
+### Phantoms in the unchanged house
+
+Ten recorded walks replayed with the estimator's own pose; nothing had been added. The first five are the walks the spec names. **They were also used for tuning; the five new
+door walks (`dr_`) were not.** Blocking = the robot walked over the cell while it stood on the map. The stricter column also counts cells that were gone up to 5 s before the
+robot got there: they stop nothing, but in 5e they could cause a detour.
+
+| walk | frames | false cells, mean per frame | worst frame | **blocking cells** | on the way up to 5 s before | false changes at the end |
+|---|---|---|---|---|---|---|
+| doorways | 924 | 4.3 | 65 | 0 | 0 | 1 |
+| dr_doorways | 1058 | 1.5 | 26 | 0 | 0 | 0 |
+| dr_fast_loop | 1037 | 1.3 | 18 | 0 | 3 | 0 |
+| dr_plain_walls | 719 | 3.3 | 38 | 0 | 0 | 0 |
+| dr_slow_loop | 1149 | 2.0 | 26 | 0 | 0 | 0 |
+| dr_spin | 704 | 8.8 | 96 | 0 | 0 | 0 |
+| fast_loop | 1018 | 2.0 | 31 | 0 | 2 | 0 |
+| plain_walls | 598 | 0.6 | 13 | 0 | 0 | 0 |
+| slow_loop | 1062 | 2.9 | 69 | 0 | 2 | 1 |
+| spin | 718 | 0.6 | 7 | 0 | 0 | 0 |
+
+- **No false cell blocked a path on any walk.** One cell is 2.5 x 2.5 cm.
+- Two of the ten walks ended with one false change: `doorways` at the master bedroom window (8.86, 2.29), 10 cells; `slow_loop` in the attached toilet (9.32, 6.68), 2 cells.
+- Most false cells sit at the bedroom window: stereo gives loose streaks on dark glass. `dr_spin` has its worst frame (96 cells) while turning at 1 rad/s in the living room; cause not looked into.
+- True leaves of doors the door layer had not caught up with are left out of these counts (at most 1.2 cells per frame).
+
+### Live check in the viewer
+
+One walk on the estimated pose with three added cubes (10, 20, 40 cm) in the hall, there and back: all three became changes, none elsewhere, and they stayed on the map from the living
+room. Heights read 13, 23 and 43 cm, 3 cm too high. Pictures in `docs/renders/changing_5d/`: `live.png` (orange: live cells), `changes_1..3.png` (magenta: changes, with number, height and
+time first seen), `end.png` (remembered from the living room).
+
+### The new recordings, and the 5c door layer on them
+
+`logs/walks_doors` (not committed): the five routes with `legs_tucked`, random door angles, a 1.5 s stop facing doors, one door moved out of sight. All legs arrived, no falls; the replayed
+position was at most 3.2 cm and 0.35 deg off. `dr_spin` has **no moved door**: from the living room the robot faces only the slider. The first version of the two loops was recorded again,
+because the door that moved was never passed a second time. Nothing in 5c was changed or tuned on these walks. Scored by `tools/door_stops.py`:
+
+| | result |
+|---|---|
+| hinged doors, angle within 5 deg after a stop with the door really in view | 37 of 38 |
+| slider, within 3 cm after a stop with its edge in view | 8 of 8 |
+| door moved out of sight | noticed in 4 of 4 walks, right 0.0, 0.2, 0.4 and 3.2 s after it came into view |
+
+The miss is door_03 in `dr_slow_loop`, 7.1 deg off. Over every frame in view, stops or not, hinged house doors were within 5 deg in 87% (5c live test: 90%); door_04 is the weak one with 74%, mostly glimpses
+from the living room, as in 5c.
+
+### Tuned values, and what they were tuned on
+
+"Dev walks" = recordings slow_loop, fast_loop, spin, doorways and the 5c live walks with seeds 101-102; "dev boxes" = seed 900.
+
+| value | setting | tuned on |
+|---|---|---|
+| depth must fill the neighbourhood (`fill_min`), and agree with its median (`rough_sig`) | 95%, 1 sigma | dev walks |
+| the house explains a point within (`explain_sig`), floor (`floor_sig`) | 2 sigma, 1 sigma | dev walks, dev boxes |
+| looked through: farther by `free_m` + `free_sig` | 2 cm + 1.5 sigma | dev boxes |
+| hit / miss / occupied log-odds, `min_points`, `change_frames`, `change_cells`, `tof_max` | `ObstacleParams` | set by hand, not varied systematically |
+| range noise and short reading | taken from 5c | - |
+
+### Regression and cost
+
+- All 9 test files pass. The 22 named and doorway cases on the true pose are identical, case by case, to 5c, all pass. The server runs headless on the estimate, and the viewer check above passes in a real browser.
+- 10-20 ms of computing per depth frame, 5 frames a second. The camera now takes projector-on frames 5 times a second all the time, before only when a door was in view.
+
+## 5e: Planning with changes, door rules and recovery (gate approved by the owner 2026-12-29; decisions 147-157)
+
+The robot now plans around new things, slows down near them, and works through a recovery ladder when its way is not free. Code: `nav/recovery.py` (new), `nav/navigator.py`,
+`nav/navmap.py`, `nav/costmap.py`, `perception/obstacles.py`, `sim/supervisor.py`. Videos: `tools/recovery_demo.py`. Tests: `tests/test_recovery.py`, `web/tests/blocked.mjs`.
+
+All live runs below use the estimated position. True positions are used for scoring only.
+
+### Recordings (`docs/renders/changing_5e/`)
+
+Left: the robot. Right: its own map (orange: new marks, magenta: remembered changes, blue: route, red ring: what blocks it).
+
+| video | what happens | result |
+|---|---|---|
+| `step1_replan.mp4` | a 30 cm box appears 1.5 m ahead | goes round it without stopping, no contact |
+| `step2_back_up_look_around.mp4` | the same box, 0.75 m ahead | stops, backs up, looks around, goes round it, no contact |
+| `step3_other_route.mp4` | a post that the camera map does not get (map switched off for this run) | the safety stop halts it twice, then it takes another route, no contact |
+| `step4_push_closed_door.mp4` | closed door_03, swinging away | pushed from 1 to 82 deg, walks through; no house contact, no fall |
+| `step4_push_half_open_door.mp4` | door_03 at 34 deg | pushed to 71 deg, walks through |
+| `blocked_door_swings_toward.mp4` | closed door_03 from the other side | "blocked: door_03 closed" after 8.8 s, no contact |
+| `blocked_box_in_doorway.mp4` | a 40 cm box fills the only doorway | "blocked: object #1" after 9.6 s; box taken away by script; goes on 10.4 s later |
+| `blocked_box_beside_table.mp4` | a box in the gap beside the dining table | blocked after 9.5 s; goes on 1.9 s after the box is gone |
+| **`viewer_blocked_box.mp4`** | the same doorway, filmed in the viewer; the box is taken away with the viewer's own **Remove box** button | goes on 5.8 s later and arrives; about 2.5 times the robot's speed |
+| `toilet_doorway.mp4` | the attached toilet's doorway | see below |
+
+The button in the viewer film was pressed by a test script in a real browser, not by a person.
+
+### The doorways with false "blocked" stops
+
+| doorway | arrived | notes |
+|---|---|---|
+| balcony, slider half open, and back | 4 of 4 (3 seeds) | no stop |
+| bathroom and back | 4 of 4 (3 seeds), one more with an earlier version | in the runs that stopped, it recovered by itself |
+| attached toilet and back, new seeds 13-15 | 3 of 3 | each stops once or twice, then goes on. Seeds 10-12 were used to fix it |
+
+In seed 13 the arm touched the toilet's door frame for 10 ticks (0.4 s); inside a doorway the scoring allows that. In the toilet the robot counts as arrived when it is stopped within 15 cm of the goal,
+because the toilet bowl and the open door stand just behind it.
+
+### Closed doors (`nav_eval`, on the estimate)
+
+| case | result |
+|---|---|
+| closed door_03, robot must push it | 4 of 4 arrived, 2-6 cm from the goal, no house contact |
+| closed door_06 (toilet), robot must push it | 4 of 4 arrived, 5-8 cm from the goal, no house contact |
+| closed door_03 swinging toward the robot | 2 of 2 "blocked: door_03 closed", after 8.8 and 9.0 s |
+| closed door_06 swinging toward the robot | 2 of 2 "blocked: door_06 closed"; the second 10.3 s after setting off |
+
+The toilet door needed work first: of the six runs before the final code, three failed (pushed past the goal; brushed the wall with an arm for one tick; gave up without pushing).
+The eight pushes above use the final code and new sensor noise. Of the two "toward the robot" runs per door, the second is on the final code.
+
+### Full `nav_eval` on the estimate (final code, one run per case, sensor noise seed 20)
+
+Seed 20 was not used for tuning. The house is unchanged in these runs, apart from the four closed-door cases: they check that 5e did not spoil ordinary walking, not how it copes with new things.
+
+| part | passed |
+|---|---|
+| doorways, both ways | 8 of 8 |
+| closed doors (2 pushed, 2 reported as blocked) | 4 of 4 |
+| room to room, and other named cases | 10 of 11 |
+| random pairs (one has no route, and was reported so) | 98 of 100 |
+| **all** | **120 of 123 (97.6%)** |
+
+676 m walked, no fall, no "stuck", no time-out. Phase 4, with another robot and before the closed-door cases counted as reachable: 96-98 of 100 random pairs per seed.
+The estimate's error is 1.1 cm RMSE and at most 5.6 cm (`pair_094`, the only run above 5 cm), heading at most 0.95 deg. The `kids_room_entry` doorway has no usable point on both sides and is skipped, as before.
+
+The three failures:
+
+- **`room_bath_to_toilet`: the right foot touched the wall for 3 ticks (0.12 s) in the toilet doorway, and the forearm brushed the frame.** The safety stop had halted the robot, it turned to its way and
+  replanned (5e's recovery), and touched while setting off with a turn, near (8.39, 5.94). The estimate was within 2 cm. It then arrived, 14 cm from the goal. **This is a fault of 5e**: the room asked for to turn (0.23 m) is tight there.
+- **`pair_013` and `pair_081`: false "lost" stops on the balcony**, 46 and 27 cm from the goal, at (4.76, 0.93) and (4.86, 0.89), 10 cm apart. The estimate was 1.3 and 1.1 cm off and there was no contact.
+  The same alarm is known from Phase 4 (decision 114), and 5e does not change the rule. Two stops at one spot point to a weakness there, not chance. 12 of the 14 walks with a goal on the balcony arrived. Cause not examined further.
+
+Neither fault was fixed: that would have meant tuning on a test seed.
+
+The recovery ladder also ran in 7 walks with nothing new in the way (5 random pairs, the dining table, the toilet). All 7 arrived, one with the contact above, but it costs time, up to about 17 s in the worst case (`pair_074`).
+
+One worker process died during the test (cause not found; memory was short). Its run was repeated and passed.
+
+### False marks
+
+A mark must stand for 1 s, with 4 marked cells together, before a route is planned round it. Until then it only slows or stops the robot. Cells the planner would have gone round, on the five door walks
+(never used for tuning), and how many of those were on the robot's way within 5 s:
+
+| walk | without the rule | with it |
+|---|---|---|
+| dr_slow_loop | 126, 0 on the way | 35, 0 |
+| dr_fast_loop | 76, 3 on the way | 13, 0 |
+| dr_doorways | 90, 0 | 31, 0 |
+| dr_plain_walls | 90, 0 | 48, 0 |
+| dr_spin | 281, 0 | 47, 0 |
+
+### Faults found by the live runs, and fixed
+
+- A removed box stayed on the map: a wall corner hid part of where it had stood. Now the hidden rest goes once more than half has been seen to be gone.
+- A half-open door was first marked as a new thing, and stayed marked after the door layer had recognised it, so the robot said "blocked" instead of pushing.
+- After a turn that went too far the robot faced a door frame and would not set off. It now turns to its way first.
+- It forgot what only the forward range sensor had seen and walked at it again.
+- It pushed past a goal just behind the door.
+- `nav_eval` measured the final error to the stand in front of a pushed door instead of the goal. It now also fails a run that says "arrived" more than 0.5 m from the goal.
+
+### Limits
+
+- **The forward safety stop does not protect against low things.** The sensor sits at 0.62 m and looks at most 37 deg down, so close up it looks over anything lower than about 35 cm. With the camera map switched off, the robot
+  walked into a 30 cm box. Low things depend on the camera map alone (5d: every visible cube from 10 cm was detected; glass, black and thin things are untested).
+- Walking speed near new things and in tight doorways is about 0.25 m/s real (command 0.3), and pushing is 0.35 m/s, not the spec's 0.15: this policy cannot walk slower (decision 147).
+- The forearms and feet push the door, not the torso. The doors in the simulation are light and have no latch. **A real latched door will not open this way.**
+- When blocked, the robot needs 2 to 10 s to notice that the way is free, because it may have to look again.
+- Turning after a stop in the toilet doorway can touch the wall (1 run of the full test, above).
+- False "lost" stops on the balcony (2 of 14 walks there).
+- One robot, one house. Few repeats per case; the full test ran each case once, and live runs do not repeat exactly. The large scenario test is 5f.
+- `door_dining_table_west` still fails on the true pose with a 1-tick contact, as it did before 5e. It passed on the estimate in the full test.
+
+### Tuned values, and what they were tuned on
+
+| value | setting | tuned on |
+|---|---|---|
+| speeds: near 0.3, push 0.35, back 0.35, rolling start 0.4 m/s for 0.8 s | `config/robot.yaml` | own benches on the true pose: open floor, 6 doors |
+| mark counts for planning (`solid_s`, `solid_cells`) | 1 s, 4 cells | walks slow_loop, fast_loop, doorways, spin; checked on dev boxes seed 900 |
+| object is gone (`gone_share`, `rest_s`) | half, 2 s | live run blocked_box, seed 0 |
+| room to turn on the spot (`turn_front_m`) | 0.23 m | measured turning circle and creep; live toilet seed 10 |
+| turn to the way first (`face_tol`), arrived when stopped (`near_goal`) | 20 deg, 15 cm | live toilet, seeds 10 and 12 |
+| room round something only felt (`felt_r`) | 0.60 m | live run other_route, seed 0; checked on the same run only |
+| the other numbers in `RecoveryParams` | - | the spec, or set by hand and not varied |
+
+### Regression and cost
+
+- All 10 test files pass. `tests/test_perception_no_truth.py` now also checks that `nav/` has no simulator access and no room names.
+- 23 runs of the named and doorway cases on the true pose: 22 pass, `door_dining_table_west` fails as before. They were run before the last changes to the recovery and the obstacle layer, which true-pose runs do not use.
+- The recordings were made during the last fixes. The later changes concern the end of a push, turning before it, and the wording for a door; the closed-door runs above have them.
+- The full `nav_eval` on the estimate was run once per case, not three times: three would take about 12 hours on this PC. Output: `work/changing_5e/full/` (not in git).

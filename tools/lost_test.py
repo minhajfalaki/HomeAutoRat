@@ -44,7 +44,7 @@ def quat_mul(a, b):
 
 def run_case(case: str, seed: int = 21) -> dict:
     import nav_eval as NE
-    from nav.navigator import Navigator, NavParams, TERMINAL
+    from nav.navigator import Navigator, TERMINAL
     from perception.estimate import EstimatedPose
     from perception.geometry import quat_to_mat, wrap, yaw_of
     from perception.mapmatch import MapMatcher, MatchParams, ReferenceMap
@@ -72,7 +72,7 @@ def run_case(case: str, seed: int = 21) -> dict:
     # the known spawn pose (as on the recorded walks): the base pose after reset
     p0 = d.qpos[w.bq:w.bq + 3].copy(); R0 = quat_to_mat(d.qpos[w.bq + 3:w.bq + 7].copy())
     est = EstimatedPose(robot, p0, yaw_of(R0), K=rig.cam.K.K(), R0=R0, cfg=cfg, matcher=mm)
-    nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, NavParams())
+    nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, sn.nav_params())
     track = []; teleported = None; lost_at = None; stopped = None; speeds = []
     t_walk0 = None; goal_i = 1
     nav.set_goal(*pts[goal_i], None, t=d.time)

@@ -24,6 +24,8 @@
   turning gait otherwise carry the robot 0.17-0.24 m during a half turn, into the wall when it stands near one (bench, open
   floor: 0.08-0.14 m at most and ~0.05 m at the end with the hold; higher gains sometimes stall the turn). Drift under
   `hold_deadband` is left alone, so a noisy pose estimate does not drive the hold.
+- Rolling start (`launch_v`, 0 = off): from a stand, walk at least this fast for `launch_s` before slowing down. A policy may keep up a slow walk
+  that it cannot start (SPEC_CHANGING_HOME 5e: legs_tucked and 0.3 m/s).
 - Arrival: within 0.10 m of the goal, stop moving forward, turn to the goal heading to within 5 deg, then stop.
 """
 from __future__ import annotations
@@ -73,6 +75,11 @@ class FollowerParams:
     hold_max: float = 0.15         # m/s
     hold_deadband: float = 0.05    # m: drift below this is left alone (a pose estimate's own error must not drive the hold;
                                    # small vx/vy commands during a turn can stall it)
+    launch_v: float = 0.0          # m/s, rolling start
+    launch_s: float = 0.8
+    v_near: float = 0.25           # m/s, top speed within 1 m of things that are not in the house model (5e.4); never below v_min
+    v_push: float = 0.15           # m/s, pushing a door (5e.6) ...
+    v_back: float = 0.2            # ... and backing up (5e.7); config/robot.yaml has what the robot can do
     rest_s: float = 0.6            # zero command long enough for the walker to count as idle (rate limit ~0.25 s + 0.2 s)
 
 
@@ -91,6 +98,8 @@ class PurePursuit:
         self.hist: list = []           # (t, x, y, yaw) while a motion command is held
         self.rest_until = -1.0
         self.restarts = 0
+        self.idle = 1.0                # s at zero command (a new follower starts from a stand, unless the caller knows better)
+        self.launch_until = -1.0
         self.anchor = None             # where the current in-place turn began
 
     def set_path(self, path: np.ndarray, goal_yaw: float | None, fast: np.ndarray | None = None) -> None:
@@ -146,7 +155,7 @@ class PurePursuit:
     def update(self, x: float, y: float, yaw: float, dt: float) -> np.ndarray:
         p = self.p; xy = np.array([x, y]); self.t += dt
         if self.t < self.rest_until:                      # stall recovery: hold zero
-            self.cmd[:] = 0.0; self.hist.clear()
+            self.cmd[:] = 0.0; self.hist.clear(); self.idle += dt
             return self.cmd.copy()
         self.progress, self.e_lat = self._project(xy)
         goal = self.path[-1]; d_goal = float(np.hypot(*(goal - xy)))
@@ -187,6 +196,10 @@ class PurePursuit:
                 v = min(p.v_max, math.sqrt(p.a_lat / k), max(p.v_min, p.approach_gain * d_goal))
                 v = min(v, p.v_min + (p.v_max - p.v_min) * self.tight)
                 v = max(v, p.v_min)
+                if self.idle >= 0.2:
+                    self.launch_until = self.t + p.launch_s
+                if self.t < self.launch_until:
+                    v = max(v, p.launch_v)
                 step = self.near_step()
                 if step:
                     v = p.v_max
@@ -207,10 +220,11 @@ class PurePursuit:
         step = np.array(p.accel) * dt
         cmd = self.cmd.copy()
         if want[0] >= p.v_min and cmd[0] < p.v_min:       # from rest: step up past the dead zone, do not creep through it
-            cmd[0] = max(cmd[0], p.v_min - step[0])
+            cmd[0] = max(cmd[0], (want[0] if self.t < self.launch_until and p.launch_v > 0 else p.v_min) - step[0])
         if self.phase in ("turn", "align") and abs(want[2]) >= p.turn_wz_min and want[2] * cmd[2] >= 0 and abs(cmd[2]) < p.turn_wz_min:
             cmd[2] = math.copysign(p.turn_wz_min - step[2], want[2])
         self.cmd = cmd + np.clip(want - cmd, -step, step)
+        self.idle = 0.0 if np.abs(self.cmd).max() > 0.05 else self.idle + dt
         if self.phase == "done":
             self.cmd[:] = 0.0
         elif self._stalled(x, y, yaw):

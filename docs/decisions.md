@@ -922,3 +922,104 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
      (all detected; far case 3.5-10.4 s, was 3.0 s) and `nav_eval` on new seeds 3-5.
 115. **4f gate (Phase 4's final gate) approved by the owner** (2026-12-27), after trying it in the viewer. Recorded as known
      issues: one fall in seed 5 (cause unknown) and one 2-tick counted contact in seed 3.
+
+## Phase 5a: close-out and safety fixes (2026-12-27, SPEC_CHANGING_HOME.md)
+
+116. **`main` brought up to date by a local fast-forward** (`b1b832a` -> `cb478b5`). PRs 6-10 had been merged into
+     `step-1a-isolate-and-close`, which is GitHub's default branch, so `origin/main` stopped at Phase 4c. Not pushed: a push
+     to `main` publishes the Pages site, so that is the owner's step.
+117. **The ToF stop range has a fourth term, `front_m` = 0.083 m** (`config/nav.yaml`, `sim/supervisor.py`). The spec's formula
+     is v^2 / (2 braking) + v latency + margin. The foot swings up to 8 cm ahead of the sensor, more than the 5 cm margin, so
+     without this term the formula describes where the sensor stops, not the robot. v is the commanded speed (the estimate's
+     own speed carries the gait's sway).
+     - **Measured** (`tools/stop_bench.py`, flat floor, 0.2-0.4 m/s, 12 gait phases each): braking 0.40 m/s^2, reaction 0.095 s,
+       fitted to the largest travel per speed (largest residual 0.9 cm). From 0.4 m/s the sensor travels 21.5 cm on average and
+       24.2 cm at most, not the 9 cm of 4f's single trial.
+     - **Latency** 0.27 s = reaction 0.095 + ToF frame period 0.067 + ToF latency 0.067 + policy tick 0.04, all worst case.
+     - Stop range: 0.28 m at 0.25 m/s, 0.44 m at 0.4 m/s (was 0.15 m at any speed; replaces decision 110).
+118. **Camera loss is judged by what the filter accepted**, not by whether frames arrive: `EstimatedPose.vision_age()` is the
+     time since a visual-odometry result or map fix last passed the filter's gates. While 'degraded', new goals are refused
+     until the camera gives something again. Half speed follows the existing slow rule, so floor steps are still crossed at
+     full speed (decision 108).
+119. **Repeats:** each case runs 3 times (`--repeats`), each with its own sensor-noise seed; repeat 0 keeps the seed used
+     before 5a. Results, plots and recordings are named `<case>__r<k>`.
+120. **Contact classes are looked at after every physics step** (`sim/contacts.py`); the older counted / allowed rule (decision
+     45) still decides pass or fail and still looks once per policy tick (40 ms), so results stay comparable with 4f. New:
+     touching a new obstacle always fails a run. A moved part does not fail a run yet; the 5 deg limit is a 5f target.
+121. **Flight recorder** (`sim/flight.py`): the 30 s buffer is on disk in 5 s segments, because 30 s of camera frames would take
+     several hundred MB of memory per process. One file per kind of failure and run, written 1 s after the failure. It also
+     keeps the whole scene's joint state at 50 Hz, so a fall can be posed again. Used by `nav_eval` and `loc_eval`;
+     `lost_test`, `sensor_record` and the Phase 2 `floor_walk` tools have their own loops and do not have it.
+122. **Curve-based ToF check dropped; the straight-ahead rule stays** (2026-12-27). The owner approved trying it with checks, the first
+     being a replay on the saved stops at the attached toilet's step. It failed that one on 3 of 3 (docs/report.md, 5a), so it was
+     not built. The obstacle there is the open leaf of door_06, not a wall. That doorway stays blocked until the approach to it
+     changes (5e, or earlier if the owner says so).
+123. **5a gate approved by the owner** (2026-12-27), with the attached toilet's doorway left for 5e: the robot overshoots the corner
+     in its path there, steers back towards the open door_06 at step speed, and the stop rule halts it (decision 122).
+
+## Phase 5b: narrower robot trial (2026-12-27, SPEC_CHANGING_HOME.md)
+
+124. **The robot is chosen in `config/robot.yaml`** (`robot`, or the `ROBOT` environment variable for one run). `Walker` runs either policy; joints the
+     policy does not drive are held by their own PD at the pose given there. Each entry can also carry the follower speeds that robot
+     needs (`follower`), so choosing the robot chooses its speeds.
+125. **Tuck pose of `legs_tucked`** (left; right mirrored): shoulder pitch -0.2, roll -0.25, yaw 0.75, elbow pitch 0.9, elbow roll 0. The spec's
+     "within the hips' width" is impossible (shoulders reach +-0.211 m against +-0.147 m). Chosen for width, 4 cm from the torso, and nothing in the
+     view of the ToF sensors or the camera.
+126. **Follower settings for the legs policy: slowest walk 0.3 m/s, turns on the spot 1.0-1.1 rad/s** (tuning, on 25 pairs of seed 77). It stands still at
+     0.25 m/s and turns unreliably below 1.0 rad/s. Stored with the robot in `config/robot.yaml` since 129; `humanoid` keeps the old speeds.
+127. **Both robots were evaluated with both settings**, because the new settings alone make the current robot faster and touch doors more.
+128. **Repeats on the true pose start with a small offset** (`nav_eval --start-jitter`, up to 1 cm and 2 deg, same for both robots). Without it, three
+     runs of a case are identical.
+129. **5b gate approved by the owner; the default robot is now `legs_tucked`** (2026-12-27), with the settings of 126. The spec's three conditions were met.
+     `ROBOT=humanoid` runs the old one. Still to settle: 5e's planned 0.25 and 0.15 m/s are below what this robot walks.
+130. **The ToF stop's values from 5a are kept for `legs_tucked`** (2026-12-27): measured again, its stopping distance and reach ahead are within them
+     (docs/report.md, 5b). The own fit of the new data gives a negative reaction time, so it is not used.
+131. **Two doorways with false 'blocked' stops are left for 5e** (owner, 2026-12-28): the attached toilet (known from 5a) and, new, the way out of the
+     bathroom (1 of 3 live walks). With the ToF stop on, the walk through every room does not finish yet (docs/report.md, 5b).
+
+## Phase 5c: door state tracking (2026-12-28, SPEC_CHANGING_HOME.md)
+
+132. **The map draws doors from the door layer, never from the simulator** (`perception/doors.py`, `sim/nav_bridge.py`). The map read the true angles in
+     two places, `SceneNav._movable` and `passage_doors`; both now use a private copy of the house model posed at the layer's values. Proved by
+     `tests/test_doors.py` (moving every true joint changes neither map nor layer) and `tests/test_perception_no_truth.py`.
+133. **Each door is a histogram over its range** (1.5 deg or 1 cm steps), updated by what each depth ray says: it ends on the leaf, passes through where the
+     leaf would be, or is stopped earlier. The value reported changes only when a frame shows enough of the leaf from near enough.
+134. **The balcony slider is fitted to the ToF sensors, not to the camera.** Stereo sees through its glass and gets only the handle. The simulated ToF sees the
+     pane; **that a real VL53L5CX does so is unproven** and has to be measured on the real glass before relying on it.
+135. **Tracked: 28 of the house's moving parts**: the 6 doors, the slider and 21 cupboard doors whose swing reaches floor the robot can stand on. Drawers and the
+     other cupboard doors keep their last known state.
+136. **Beliefs persist across goals; a simulator reset starts them again from the house model.** In `nav_eval`, true-pose runs are told their door states (nothing
+     can see them there); runs on the estimate are not. So with the estimate, a goal behind a closed door is reported unreachable only after the robot has seen it.
+137. **A point counts as house if the house has a surface within 2 sigma of the stereo noise along its ray** (camera only). Before, wall points at 3 m were taken for
+     a leaf, and three recordings lost a door they had right. Found while the first final live run was under way; that run was stopped, its door
+     results not looked at, and restarted from the beginning on the same seeds with the fixed code.
+138. **5c gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5c.
+139. **Obstacle and changes layers share one grid** (2026-12-28). A change is a live cell that is not forgotten when the robot leaves. It goes only when frames look through it at the
+     height it was seen at: looking over a 10 cm box must not clear it.
+140. **The floor is left out of the 5 cm "explained by the house" rule**, which would hide half of a 10 cm object. The floor has its own limit, 5 cm above it.
+141. **Stereo points count only where the depth picture is dense and smooth.** Dark glass gives loose streaks, which put up to several hundred false cells at the windows. The price: thin or
+     ragged things may be missed; not tested.
+142. **ToF places obstacles only up to 1 m**; beyond that a zone is wider than 10 cm.
+143. **Door walks recorded** (`logs/walks_doors`, seeds 20-24): random angles, stops facing doors, one door moved out of sight, true angles logged 10 times a second for scoring only. Kept
+     free of tuning in 5c and 5d; `dr_spin` has no moved door.
+144. **Phantoms are also counted if they were gone up to 5 s before the robot came**: 5e's planner could still go round them.
+145. **The layers are only shown in 5d.** Neither the planner nor the safety stop reads them until 5e.
+146. **5d gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5d.
+
+## Phase 5e: planning with changes, door rules, recovery (2026-12-28, SPEC_CHANGING_HOME.md)
+
+147. **Slowest steady walk instead of the spec's 0.25 and 0.15 m/s** (owner, 2026-12-28). `legs_tucked` is commanded 0.3 m/s near new things and in tight doorways
+     (about 0.25 real), 0.35 when pushing or backing up, and starts with 0.4 m/s for 0.8 s, only when the way ahead is clear. No retraining. Settings in `config/robot.yaml`.
+148. **Forearms and feet may touch a house door during a deliberate push** (owner, 2026-12-28). In the benches the torso never reached the door. Such contacts count as allowed; any
+     other contact with a movable part or a new obstacle does not.
+149. **Two maps for planning.** The strict one keeps full clearance from everything and allows no contact in doorways. The one with contact is used only if the strict one has no route.
+150. **Closed-door cases in `nav_eval` on the estimate** pass if the robot sees the door and names it within 30 s; the old rule wanted a refusal within 2 s without moving. A closed door that can be
+     pushed must be got through (proposed to the owner before the build, no objection).
+151. **A mark is planned around only after 1 s and with 4 marked cells together.** Before that it slows or stops the robot, which gives the sensors time to look again.
+152. **An object that is more than half seen to be gone is gone.** The rest, not hit for 2 s, is the part a corner hides.
+153. **The robot turns to its way before setting off** if it cannot walk straight ahead. This replaces the false "blocked" stops at the toilet and bathroom doorways (decisions 122, 131); the
+     safety stop itself is unchanged.
+154. **What only the forward range sensor saw closes 0.6 m around it for this goal**, until the robot is blocked and looks again. Its width is not known.
+155. **Stopped within 15 cm of a goal without a heading counts as arrived.** The follower's own limit stays 10 cm.
+156. **`nav_eval` measures the final error to the goal itself** and fails an arrival more than 0.5 m away. Before, a pushed door's stand could be taken for the goal.
+157. **5e gate approved by the owner** (2026-12-29), with the limits listed in docs/report.md, 5e. Open for 5f: the foot contact when turning in the toilet doorway, and the false "lost" stops on the balcony.
