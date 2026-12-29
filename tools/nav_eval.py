@@ -57,6 +57,7 @@ OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
 SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
 SETTLE_S, AFTER_S = 0.5, 1.0
 UNREACHABLE_LIMIT_S = 2.0
+BLOCKED_LIMIT_S = 30.0
 
 # ---- this apartment's named cases (world metres; yaw radians or None = arrive facing along the path) --------------------
 SPAWN = (4.43, 3.07)
@@ -77,8 +78,11 @@ NAMED = [
     # on any ridge of the free space, apart from the two dead ends of the blocked passage west of the dining table)
     dict(name="narrowest_corridor", start=(7.3, 9.8, 0.0), goal=(9.0, 9.8, 0.0)),
     # goal behind a closed door: guest bedroom with door_03 shut; attached toilet with door_06 shut
-    dict(name="closed_door_guest", start=(*ROOMS["hall"], math.pi), goal=(*ROOMS["guest_bedroom"], None), doors={"door_03": 0.0}),
-    dict(name="closed_door_toilet", start=(6.0, 5.6, 0.0), goal=(*ROOMS["attached_toilet"], None), doors={"door_06": 0.0}),
+    dict(name="closed_door_guest", start=(*ROOMS["hall"], math.pi), goal=(*ROOMS["guest_bedroom"], None), doors={"door_03": 0.0}, on_estimate="reachable"),
+    dict(name="closed_door_toilet", start=(6.0, 5.6, 0.0), goal=(*ROOMS["attached_toilet"], None), doors={"door_06": 0.0}, on_estimate="reachable"),
+    # the same doors from the side they swing toward: never pushed (5e)
+    dict(name="closed_door_guest_out", start=(*ROOMS["guest_bedroom"], math.pi / 2), goal=(*ROOMS["hall"], None), doors={"door_03": 0.0}, on_estimate="blocked"),
+    dict(name="closed_door_toilet_out", start=(*ROOMS["attached_toilet"], math.pi / 2), goal=(*ROOMS["master_bedroom"], None), doors={"door_06": 0.0}, on_estimate="blocked"),
     # goal inside furniture: the middle of the master bed (must be rejected), and 0.15 m into its inflated edge (must snap)
     dict(name="goal_in_bed", start=(7.1, 4.6, -math.pi / 2), goal=(8.5, 4.0, None)),
     dict(name="goal_bed_edge", start=(7.1, 4.6, -math.pi / 2), goal=(7.32, 3.6, None)),
@@ -170,13 +174,13 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         from nav.pose import NoisyPose
         pose_src = NoisyPose(sn.pose, lambda: d.time, sigma_xy=nz["xy"], sigma_yaw=math.radians(nz["yaw_deg"]), tau=nz["tau"],
                              max_xy=nz["xy"], max_yaw=math.radians(nz["yaw_deg"]), seed=nz["seed"])
-    stack = sup = tof = None
+    stack = sup = tof = rec_ = None
     ec = case.get("est")
     if ec is not None:                       # navigation on the estimate; scoring below stays on the true pose
         from sim.estimated import EstimateStack
         from sim.supervisor import Rules, Supervisor
         stack = EstimateStack(m, d, w, sn.robot.centre_offset, seed=ec["seed"], overrides=ec.get("overrides"), emitter=ec.get("emitter"),
-                              doors=sn.door_layer)
+                              doors=sn.door_layer, obstacles=sn.obstacles)
         pose_src = box["stack"] = stack
     elif case.get("tof_stop"):
         from sim.estimated import TofOnly
@@ -185,7 +189,8 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     nav = Navigator(sn.map, pose_src, sn.walk, sn.fallen, sn.nav_params())
     if stack is not None:
         sup = Supervisor(nav, Rules.from_config(stack.cfg, stack.sensor_cfg), sigma=stack.sigma, lost=stack.lost, tof=stack.tof_range,
-                         vision_age=stack.vision_age)
+                         vision_age=stack.vision_age, recovery=sn.recovery(nav, stack))
+        rec_ = sup.recovery
     elif tof is not None:
         sup = Supervisor(nav, Rules.from_config(tof.cfg, tof.sensor_cfg), sigma=lambda: 0.0, tof=tof.tof_range)
     if case.get("v_max"):
@@ -216,6 +221,8 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     last_touch = None                        # (t, pairs) of the last contact with anything but floor
     loc = []                                 # per tick: (t, position error, heading error, sigma) of the estimate
     def done():
+        if nav.status == "blocked" and rec_ is not None and rec_.t_blocked is not None and d.time - rec_.t_blocked < case.get("wait_blocked", 0.0):
+            return False                     # someone may still clear the way (tools/recovery_demo.py)
         return nav.status in TERMINAL or (sup is not None and nav.status in STOPS)
     def set_goal(*g):
         return sup.set_goal(*g, t=d.time) if sup is not None else nav.set_goal(*g, t=d.time)
@@ -248,7 +255,8 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         trace.append((round(d.time, 2), round(x, 3), round(y, 3), round(yaw, 3)))
         seen = {"allowed": set(), "counted": set()}
         for rb, ob, allowed, zname, pos in sn.contacts():         # the rule of decision 45, shared with sim/server.py
-            kind = "allowed" if allowed else "counted"
+            pushed = rec_ is not None and ((rec_.pushing and rec_.push["name"] == ob) or d.time - rec_.pushed.get(ob, -9.0) < 2.0)      # a deliberate push (5e)
+            kind = "allowed" if allowed or pushed else "counted"
             key = f"{rb}->{ob}" + (f" in {zname}" if allowed else "")
             if key in seen[kind]:
                 continue
@@ -335,7 +343,9 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     walked = float(np.hypot(*np.diff(tr[::10], axis=0).T).sum()) if len(tr) > 10 else 0.0     # sampled every 0.4 s: gait sway left out
     moved = float(np.hypot(*(tr - tr[0]).T).max()) if len(tr) else 0.0
     fin = nav.result
-    goal_used = fin.goal if fin is not None and fin.ok else np.array([gx, gy])
+    goal_used = np.array([gx, gy])                             # the goal as given, or where the plan snapped it to (not a stop on the way, such as the stand before a door)
+    if fin is not None and fin.ok and np.hypot(*(np.asarray(fin.goal) - goal_used)) <= nav.p.snap + 0.05:
+        goal_used = np.asarray(fin.goal)
     out = dict(name=case["name"], rep=case.get("rep"), kind=case.get("kind", "named"), start=list(case["start"]), goal=[gx, gy, gyaw],
                doors=case.get("doors") or {}, expected=case.get("expected", ""),
                status="timeout" if timed_out else nav.status, reason=nav.reason, plan_ms=round(1000 * nav.plan_wall_s, 1),
@@ -363,6 +373,9 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     out["end_xy"] = [round(x, 3), round(y, 3)]
     out["end_phase"] = nav.follower.phase if nav.follower else None
     out["counted_ev"] = counted_ev
+    out["ladder"] = [(round(t - t0, 2), e) for t, e in rec_.log] if rec_ is not None else []
+    out["blocked_after_s"] = None if rec_ is None or rec_.took is None else round(rec_.took, 1)
+    out["blocker"] = nav.blocker
     out["noise"] = nz or None
     out["wall_s"] = round(time.perf_counter() - wall_case, 1)
     out["contact_classes"] = classes.summary()
@@ -385,12 +398,17 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
 
 def judge(r: dict) -> tuple[bool, str]:
     """Pass rule. Reachable: arrived, no counted contact, no fall. Unreachable: reported 'unreachable' within 2 s, no motion."""
+    if r["expected"] == "blocked":             # on the estimate: the robot has to see the door first, then says so within 30 s (5e, decision 150)
+        ok = r["status"] == "blocked" and any(n in r["reason"] for n in r["doors"]) and (r["blocked_after_s"] or 99) <= BLOCKED_LIMIT_S and not r["contacts_counted"] and not r["fell"]
+        return ok, "" if ok else f"expected blocked by {', '.join(r['doors'])}, got {r['status']} {r['reason']} after {r['blocked_after_s']} s, {r['contacts_counted']} contact ticks"
     if r["expected"] == "unreachable":
         ok = r["status"] == "unreachable" and r["report_wall_s"] <= UNREACHABLE_LIMIT_S and r["moved_m"] < 0.1
         return ok, "" if ok else f"expected unreachable, got {r['status']} in {r['report_wall_s']} s"
     why = []
     if r["status"] != "arrived":
         why.append(r["status"] + (f" ({r['reason']})" if r["reason"] else ""))
+    if r["status"] == "arrived" and r["final_err_m"] is not None and r["final_err_m"] > 0.5:
+        why.append(f"says arrived {r['final_err_m']} m from the goal")
     if r["fell"]:
         why.append("fell")
     if r["contacts_counted"]:
@@ -484,8 +502,7 @@ def expectation(sn, cases):
         if c.get("skip"):
             c["expected"] = "skip"; continue
         reset_scene(m, d); set_doors(m, d, c.get("doors")); mujoco.mj_forward(m, d); sn.new_start(c.get("doors"))
-        _, cm = sn.map.current()
-        r = plan(cm, c["start"][:2], c["goal"][:2])
+        r = next((r for k in (False, True) if (r := plan(sn.map.current(contact=k)[1], c["start"][:2], c["goal"][:2])).ok), None) or plan(sn.map.current()[1], c["start"][:2], c["goal"][:2])
         c["expected"] = "reachable" if r.ok else "unreachable"
         c["expected_reason"] = r.reason
     reset_scene(m, d); sn.new_start()
@@ -524,6 +541,36 @@ def _init():
     _world()
 
 
+def each_result(todo: list[dict], workers: int):
+    """Results as they come. A worker process that dies (out of memory, usually) breaks the pool at once instead of hanging the run: what was not finished
+    goes to a new pool with one worker fewer; a run that was under way in three broken pools is reported as lost."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    from concurrent.futures.process import BrokenProcessPool
+    left = {run_name(c): c for c in todo}; tries = dict.fromkeys(left, 0)
+    while left:
+        ex = ProcessPoolExecutor(max(1, min(workers, len(left))), mp_context=mp.get_context("spawn"), initializer=_init)
+        fs = {ex.submit(_run, c): n for n, c in left.items()}
+        try:
+            for f in as_completed(fs):
+                r = f.result(); left.pop(fs[f]); yield r
+        except BrokenProcessPool:
+            for n in list(left)[:max(1, workers)]:              # those under way, near enough: they are handed out in order
+                tries[n] += 1
+            workers = max(1, workers - 1); print(f"A WORKER DIED; {len(left)} runs left, going on with {workers} worker(s)", flush=True); time.sleep(5)
+            for n in [n for n in left if tries[n] >= 3]:
+                c = left.pop(n); yield lost(c, "worker process died 3 times")
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+
+
+def lost(case: dict, why: str, trace=()) -> dict:
+    """The result of a run that produced none."""
+    return dict(name=case["name"], rep=case.get("rep"), kind=case.get("kind", ""), start=list(case["start"]), goal=list(case["goal"]), doors=case.get("doors") or {},
+                expected=case.get("expected", ""), status="error", reason=why, plan_ms=0, report_wall_s=0, sim_s=0,
+                astar_m=float("nan"), plan_m=float("nan"), walked_m=0, moved_m=0, goal_snap_m=None, final_err_m=None, final_yaw_err_deg=None, blocked_after_s=None,
+                fell=False, contacts_counted=0, contacts_allowed=0, counted_by={}, allowed_by={}, replans=0, restarts=0, legs=[], events=list(trace))
+
+
 def _run(case):
     try:
         try:
@@ -532,10 +579,7 @@ def _run(case):
             time.sleep(1.0); r = run_case(case)
     except Exception as e:                                   # a crash is a failed run, reported, not the end of the suite
         import traceback
-        r = dict(name=case["name"], rep=case.get("rep"), kind=case.get("kind", ""), start=list(case["start"]), goal=list(case["goal"]), doors=case.get("doors") or {},
-                 expected=case.get("expected", ""), status="error", reason=f"{type(e).__name__}: {e}", plan_ms=0, report_wall_s=0, sim_s=0,
-                 astar_m=float("nan"), plan_m=float("nan"), walked_m=0, moved_m=0, goal_snap_m=None, final_err_m=None, final_yaw_err_deg=None,
-                 fell=False, contacts_counted=0, contacts_allowed=0, counted_by={}, allowed_by={}, replans=0, restarts=0, legs=[], events=[traceback.format_exc()[-800:]])
+        r = lost(case, f"{type(e).__name__}: {e}", [traceback.format_exc()[-800:]])
     r.pop("_rec", None)
     return r
 
@@ -599,6 +643,8 @@ def main():
     if a.only:
         cases = [c for c in cases if c["name"] in a.only]
     expectation(sn, cases)
+    if pose == "estimate":          # a closed door is found out on the way, then pushed or reported (5e, decision 150); on the true pose it is known at once
+        cases = [dict(c, expected=c.get("on_estimate", c["expected"])) for c in cases]
     cases = [dict(c, rep=k) for c in cases for k in range(a.repeats if c["expected"] != "skip" else 1)]
     for c in cases:
         c["flight"] = str(OUT / "flights"); c["tof_stop"] = a.tof_stop
@@ -631,11 +677,10 @@ def main():
     print(f"{len(todo)} runs on {a.workers} workers (robot r_full {sn.robot.footprint.r_full:.3f}, r_zone {sn.robot.footprint.r_zone:.3f})", flush=True)
     results = []
     mjb = OUT / "scene.mjb"; mujoco.mj_saveModel(W["m"], str(mjb), None); _os.environ["NAV_EVAL_MJB"] = str(mjb)
-    with mp.get_context("spawn").Pool(max(1, min(a.workers, len(todo))), initializer=_init) as pool:
-        for r in pool.imap_unordered(_run, todo):
-            r["pass"], r["why"] = judge(r)
-            results.append(r)
-            print(f"{'PASS' if r['pass'] else 'FAIL'} {run_name(r):32s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
+    for r in each_result(todo, a.workers):
+        r["pass"], r["why"] = judge(r)
+        results.append(r)
+        print(f"{'PASS' if r['pass'] else 'FAIL'} {run_name(r):32s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
                   f"sim {r['sim_s']:6.1f}s walked {r['walked_m']:5.2f} A* {r['astar_m']:5.2f} counted {r['contacts_counted']:3d} "
                   f"allowed {r['contacts_allowed']:3d} replans {r['replans']} err {r['final_err_m']} yaw {r['final_yaw_err_deg']} {r['why']}", flush=True)
     mjb.unlink()

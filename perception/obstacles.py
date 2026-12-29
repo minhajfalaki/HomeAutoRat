@@ -10,7 +10,8 @@ Input: stereo depth frames and ToF frames, each with the estimated pose at its s
              a camera 0.8 m up looks over a 10 cm box without the box being gone.) Occupied: above `l_occ` and hit in at least `min_frames` frames.
              Forgotten when it leaves the `window_m` square around the robot.
   changes    cells occupied for `change_s`, joined into numbered objects. They stay when the robot walks away and across tasks, and go only
-             when frames look through them.
+             when frames look through them. Once more than half of one has been looked through and nothing of the rest has been hit for `rest_s`,
+             the rest goes too: it is the part a corner hides from here, and an object does not leave half of itself behind.
 
 All on one grid: change cells are live cells that are not forgotten outside the window.
 """
@@ -56,7 +57,11 @@ class ObstacleParams:                # tuning: the runs are in docs/report.md, 5
     change_s: float = 3.0                    # spec
     change_frames: int = 5
     change_cells: int = 3
+    gone_share: float = 0.5                  # an object is gone when less than this much of it is left ...
+    rest_s: float = 2.0                      # ... and no frame has hit the rest for this long
     join_m: float = 0.075                    # cells this close belong to one object
+    solid_s: float = 1.0                     # a live cell must have stood this long before a route is planned round it (`solid`) ...
+    solid_cells: int = 4                     # ... among this many such cells within join_m of each other; fewer must first become a change
 
 
 @dataclasses.dataclass
@@ -67,6 +72,7 @@ class Change:
     centre: tuple = (0.0, 0.0)
     outline: np.ndarray | None = None        # (k, 2) convex, world
     top: float = 0.0                         # m above the floor
+    most: int = 0                            # cells at its largest
 
 
 class ObstacleLayer:
@@ -80,8 +86,8 @@ class ObstacleLayer:
     def reset(self) -> None:
         s = self.spec.shape
         self.L = np.zeros(s, np.float32); self.n = np.zeros(s, np.int16); self.top = np.zeros(s, np.float32); self.zm = np.zeros(s, np.float32)
-        self.cam = np.zeros(s, bool); self.t0 = np.full(s, np.inf); self.cid = np.zeros(s, np.int32)
-        self.changes: dict[int, Change] = {}; self._next = 1; self._t_tof: dict = {}; self._t_join = -1e9; self.version += 1
+        self.cam = np.zeros(s, bool); self.t0 = np.full(s, np.inf); self.t_hit = np.full(s, -np.inf); self.cid = np.zeros(s, np.int32)
+        self.changes: dict[int, Change] = {}; self._next = 1; self._t_tof: dict = {}; self._t_join = -1e9; self.version += 1; self.t_now = 0.0
 
     def set_static(self, P: np.ndarray) -> None:
         """The house's surface points. A voxel is 'house' if one lies within tol_m of its centre (to half a voxel). The floor itself is left out: `band_lo`
@@ -110,6 +116,18 @@ class ObstacleLayer:
     def occupied(self) -> np.ndarray:
         """Live cells and changes: everything known to stand there that the house model does not have."""
         return ((self.L >= self.k.l_occ) & (self.n >= self.k.min_frames)) | (self.cid > 0)
+
+    def solid(self) -> np.ndarray:
+        """What the planner goes round: changes, and live cells that have stood for `solid_s`. A mark that is younger only slows or stops the robot, which
+        gives the sensors time to look again (most false marks are gone by then; docs/report.md, 5e)."""
+        k = self.k; old = (self.L >= k.l_occ) & (self.n >= k.min_frames) & (self.t_now - self.t0 >= k.solid_s); r = int(round(k.join_m / self.spec.res))
+        if old.any() and k.solid_cells > 1:
+            old &= cv2.boxFilter(old.astype(np.float32), -1, (2 * r + 1, 2 * r + 1), normalize=False, borderType=cv2.BORDER_CONSTANT) >= k.solid_cells - 0.5
+        return old | (self.cid > 0)
+
+    def forget(self, mask: np.ndarray) -> None:
+        """Drop the live cells (not the changes) under a mask, to be seen again: after a door was pushed through them."""
+        self._drop(np.argwhere(mask & (self.n > 0) & (self.cid == 0)))
 
     # ---- what explains a point ---------------------------------------------------------------------------------------------
     def _house(self, P: np.ndarray) -> np.ndarray:
@@ -143,7 +161,7 @@ class ObstacleLayer:
     def update(self, t: float, depth: np.ndarray, K, R_wc, p_wc, own=None) -> int:
         """One projector-on depth frame (m, 0 = invalid) at the estimated camera pose. own(P world) -> on the robot itself. Returns the number of
         candidate points."""
-        k = self.k; K = np.asarray(K, float); R_wc = np.asarray(R_wc, float); p_wc = np.asarray(p_wc, float); s = k.stride
+        k = self.k; K = np.asarray(K, float); R_wc = np.asarray(R_wc, float); p_wc = np.asarray(p_wc, float); s = k.stride; self.t_now = t
         z = depth[::s, ::s].astype(np.float32); n = int(k.fill_px)
         ok = (z > k.z_min) & (z < k.z_max) & (cv2.boxFilter((z > 0).astype(np.float32), -1, (n, n), borderType=cv2.BORDER_REPLICATE) >= k.fill_min)
         ok &= np.abs(z - cv2.medianBlur(z, 5)) < k.rough_sig * (k.sigma0 + k.sigma_z2 * z * z)
@@ -160,7 +178,7 @@ class ObstacleLayer:
         k = self.k
         if not self.tof_due(t, sensor):
             return 0
-        self._t_tof[sensor] = t; ok = np.isfinite(r) & (r < k.tof_max); r1 = r[ok]
+        self._t_tof[sensor] = t; self.t_now = max(self.t_now, t); ok = np.isfinite(r) & (r < k.tof_max); r1 = r[ok]
         iy, ix, h = self._candidates(np.asarray(o, float), D[ok], r1, 0.02 + 0.05 * r1)           # noise and the zone's own width
         hit = self._hits(t, iy, ix, h, k.l_tof, 1, False)
         # a zone that reads farther looks through the cells only ToF has seen (a camera cell may be too small to turn a whole zone)
@@ -179,7 +197,7 @@ class ObstacleLayer:
             hh = (cnt > 0) & (cv2.boxFilter(cnt, -1, (3, 3), normalize=False, borderType=cv2.BORDER_CONSTANT) >= min_points)
             hit[a:b, c:d] = hh; i = np.nonzero(hit); m = (hs[hh] / cnt[hh]).astype(np.float32); first = self.n[i] == 0
             self.zm[i] = np.where(first, m, 0.7 * self.zm[i] + 0.3 * m); np.maximum.at(self.top, (iy, ix), h.astype(np.float32))
-            self.n[i] += 1; self.L[i] = np.minimum(self.L[i] + dl, self.k.l_max); self.cam[i] |= cam
+            self.t_hit[i] = t; self.n[i] += 1; self.L[i] = np.minimum(self.L[i] + dl, self.k.l_max); self.cam[i] |= cam
             new = hit & np.isinf(self.t0) & (self.L >= self.k.l_occ) & (self.n >= self.k.min_frames); self.t0[new] = t
         return hit
 
@@ -223,9 +241,9 @@ class ObstacleLayer:
             return
         self._t_join = t; old = self.cid > 0
         ripe = (self.L >= k.l_occ) & (t - self.t0 >= k.change_s) & (self.n >= k.change_frames) & ~old
-        # a movable part's believed place may have moved onto cells seen before: those are the part, not a change
-        if self.doors is not None and (ripe | old).any():
-            c = np.argwhere(ripe | old); gone = self.doors.explains(self._points(c), k.part_tol_m); self._drop(c[gone]); i = tuple(c[gone].T)
+        # a movable part's believed place may have moved onto cells seen before: those are the part, neither a change nor a live mark
+        if self.doors is not None and (self.n > 0).any():
+            c = np.argwhere(self.n > 0); gone = self.doors.explains(self._points(c), k.part_tol_m); self._drop(c[gone]); i = tuple(c[gone].T)
             ripe[i] = False; old[i] = False
         if ripe.any() or old.any():
             r = max(1, int(round(k.join_m / self.spec.res / 2))); ker = np.ones((2 * r + 1, 2 * r + 1), np.uint8)
@@ -239,7 +257,8 @@ class ObstacleLayer:
                 self.cid[new] = ids[0]; self.version += 1                                       # joins the oldest object it touches
         for i in list(self.changes):
             c = np.argwhere(self.cid == i); ch = self.changes[i]
-            if len(c) < 2:
+            ch.most = max(ch.most, len(c))
+            if len(c) < 2 or (len(c) < k.gone_share * ch.most and t - self.t_hit[tuple(c.T)].max() >= k.rest_s):
                 self._drop(c); del self.changes[i]; self.version += 1; continue
             if len(c) != ch.cells:
                 x, y = self.spec.centre_of(c[:, 0], c[:, 1]); h = self.spec.res / 2

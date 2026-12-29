@@ -80,7 +80,7 @@ export function createNav({ sim, view, canvas }) {
       pathLine.geometry.dispose();
       pathLine.geometry = new THREE.BufferGeometry().setFromPoints(m.pts.map(([x, y]) => new THREE.Vector3(x, y, 0.05)));
     } else if (m.type === 'nav') {
-      state = m;
+      state = m; sim.onBlocker?.(m);                                    // obstacles.js
       if (m.goal) placeMarker(goalMark, m.goal[0], m.goal[1], m.goal[2]); else goalMark.visible = false;
       if (m.look && show.look) { look.position.set(m.look[0], m.look[1], 0.1); look.visible = true; } else look.visible = false;
       pathLine.visible = show.path && !!m.goal && (m.status === 'walking' || m.status === 'planning');
@@ -154,7 +154,7 @@ export function createNav({ sim, view, canvas }) {
       const short = (n) => n.replace(/^(arm|leg)_/, '').replace(/_(roll|yaw|pitch)$/, '');
       const ct = lastContact && now - lastContact.at < 2000
         ? ` · contact ${short(lastContact.c.robot)}–${lastContact.c.other}: ${lastContact.c.allowed ? `allowed (${lastContact.c.zone})` : 'COUNTED'}` : '';
-      line.textContent = `nav: ${state.status}${r}` + (state.status === 'walking' ? ` · ${state.phase}${state.replans ? ` · replans ${state.replans}` : ''}` : '')
+      line.textContent = `nav: ${state.status}${r}` + (state.status === 'walking' ? ` · ${state.mode || state.phase}${state.contact ? ' · tight doorway' : ''}${state.replans ? ` · replans ${state.replans}` : ''}` : state.status === 'blocked' && state.mode ? ` · ${state.mode}: clear it, or press Space to cancel` : '')
         + (counted ? ` · counted contacts ${counted}` : '') + ct;
       line.className = `rline nav-${state.status}`;
     },

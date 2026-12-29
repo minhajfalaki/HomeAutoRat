@@ -226,6 +226,10 @@ class EstimateStack:
         """Position 1 sigma of the navigation centre: the larger axis of its x, y covariance, m."""
         return math.sqrt(max(float(np.linalg.eigvalsh(self.est.cov()[:2, :2]).max()), 0.0))
 
+    def tilt(self) -> float:
+        """Estimated tilt of the base from upright, deg."""
+        return math.degrees(math.acos(min(1.0, max(-1.0, float(self.est.f.R[2, 2]))))) if self.est.f.started else 0.0
+
     def lost(self) -> bool:
         return self.est.status() == "lost"
 

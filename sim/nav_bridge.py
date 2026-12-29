@@ -26,6 +26,7 @@ from nav.grid import Boxes, rasterise_boxes
 from nav.navigator import NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
+from nav.recovery import Recovery, RecoveryParams, Sight
 from nav.zones import PassageDoor, TightPassage
 from perception.doors import DoorLayer, DoorModel
 from perception.obstacles import ObstacleLayer
@@ -233,14 +234,22 @@ class SceneNav:
         far = distance_field(self.map.static_occ, cfg.res, self.map.robot.r_zone + cfg.res) >= self.map.robot.r_zone
         self.door_layer = DoorLayer(door_models(m, self.house_joints, {p.name for p in self.doors}, largest_region(far), self.map.spec, band))
         self.door_layer.extra_static = fixed_part_points(m)
-        # what stands in the house that its model does not have; fed by sim/estimated.py, not yet used for planning (SPEC_CHANGING_HOME 5e)
+        # what stands in the house that its model does not have; fed by sim/estimated.py, planned around since SPEC_CHANGING_HOME 5e
         self.obstacles = ObstacleLayer(self.map.spec, self.map.floor_h, self.map.band[1], self.door_layer)
+        self.map.set_obstacles(self.obstacles.solid)
         self.joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in self.house_joints]
         self.pose = GroundTruthPose(d.qpos, walker.bq, self.robot.centre_offset)
         # walkable floor = what the grid leaves out: planes, and static boxes whose top is below the band (raised wet-room floors, sills)
         top = static.z_range()[1]
         self.floor_geoms = {g for g in range(m.ngeom) if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE} | \
                            {g for g, t in zip(self.static_geoms, top) if t <= cfg.band_lo}
+
+    def recovery(self, nav, stack) -> Recovery:
+        """The recovery for a navigator on the estimate (stack: sim.estimated.EstimateStack), with this robot's footprint."""
+        o, dl = self.obstacles, self.door_layer; f = self.robot.detail["full"]
+        see = Sight(marks=o.occupied, changes=lambda: o.changes, change_cells=lambda: o.cid, part_cells=self.part_cells, door_q=lambda k: dl.q_map()[k] if k not in dl.watch else dl.state(k).q,
+                    watch=lambda s: setattr(dl, "watch", set(s)), forget=o.forget, front=stack.tof_range, tilt=stack.tilt)
+        return Recovery(nav, see, RecoveryParams(half_long=f["half_long"] + 0.01, half_lat=f["half_lat"] + 0.01, radius=f["radius"] + 0.012))
 
     def nav_params(self) -> NavParams:
         """Navigator settings for this scene's robot: the defaults, with the speeds config/robot.yaml gives it."""
@@ -269,12 +278,20 @@ class SceneNav:
             out.append((rb, ob, allowed, zname if allowed else None, np.array(c.pos[:2])))
         return out
 
-    def _movable(self):
-        """Movable parts at the door layer's values (not the simulator's)."""
-        now = self.door_layer.q_map(); q = np.array([now[n] for n in self.joint_names])
+    def _movable(self, suppose: dict | None = None):
+        """Movable parts at the door layer's values (not the simulator's), or at those of `suppose` where it names them."""
+        now = {**self.door_layer.q_map(), **(suppose or {})}; q = np.array([now[n] for n in self.joint_names])
         self._belief.qpos[self.q_adr] = self.m.qpos0[self.q_adr] + q
         mujoco.mj_kinematics(self.m, self._belief)
         return q, self.q_hinge, geom_boxes(self.m, self._belief, self.movable_geoms)
+
+    def part_cells(self) -> dict[str, np.ndarray]:
+        """{part: cells its collision shape covers in the robot's height band, where the door layer believes it is}."""
+        self._movable(); out = {}
+        for j, n in zip(self.house_joints, self.joint_names):
+            b = int(self.m.jnt_bodyid[j]); g = [k for k in self.movable_geoms if self.m.body_weldid[self.m.geom_bodyid[k]] == b]
+            out[n] = rasterise_boxes(self.map.spec, geom_boxes(self.m, self._belief, g), *self.map.band)
+        return out
 
     def new_start(self, doors: dict | None = None) -> None:
         """The scene was reset: the door layer starts again from the house model's states, or from `doors` where a test states them. Seen changes are

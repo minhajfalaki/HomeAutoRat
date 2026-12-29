@@ -63,7 +63,7 @@ async function main() {
   // ghost robot + covariance ellipse: shown once the server sends state.est (--pose estimate)
   const estimate = hasRobot && sim.remote ? createEstimate({ sim, view, makeMeshes: robot.makeMeshes }) : null;
   // what the robot found that is not in the house model (same mode)
-  const obstacles = hasRobot && sim.remote ? createObstacles({ sim, view }) : null;
+  const obstacles = hasRobot && sim.remote ? createObstacles({ sim, view, canvas, nav }) : null;
   T.ready = performance.now() - T.start;
   const ui = hasRobot ? null : createInteraction({ canvas, sim, view, config, partsMeta: meta.parts, hud });
   $('loading').remove();

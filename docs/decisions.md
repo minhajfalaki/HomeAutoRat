@@ -1005,3 +1005,21 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
 144. **Phantoms are also counted if they were gone up to 5 s before the robot came**: 5e's planner could still go round them.
 145. **The layers are only shown in 5d.** Neither the planner nor the safety stop reads them until 5e.
 146. **5d gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5d.
+
+## Phase 5e: planning with changes, door rules, recovery (2026-12-28, SPEC_CHANGING_HOME.md)
+
+147. **Slowest steady walk instead of the spec's 0.25 and 0.15 m/s** (owner, 2026-12-28). `legs_tucked` is commanded 0.3 m/s near new things and in tight doorways
+     (about 0.25 real), 0.35 when pushing or backing up, and starts with 0.4 m/s for 0.8 s, only when the way ahead is clear. No retraining. Settings in `config/robot.yaml`.
+148. **Forearms and feet may touch a house door during a deliberate push** (owner, 2026-12-28). In the benches the torso never reached the door. Such contacts count as allowed; any
+     other contact with a movable part or a new obstacle does not.
+149. **Two maps for planning.** The strict one keeps full clearance from everything and allows no contact in doorways. The one with contact is used only if the strict one has no route.
+150. **Closed-door cases in `nav_eval` on the estimate** pass if the robot sees the door and names it within 30 s; the old rule wanted a refusal within 2 s without moving. A closed door that can be
+     pushed must be got through (proposed to the owner before the build, no objection).
+151. **A mark is planned around only after 1 s and with 4 marked cells together.** Before that it slows or stops the robot, which gives the sensors time to look again.
+152. **An object that is more than half seen to be gone is gone.** The rest, not hit for 2 s, is the part a corner hides.
+153. **The robot turns to its way before setting off** if it cannot walk straight ahead. This replaces the false "blocked" stops at the toilet and bathroom doorways (decisions 122, 131); the
+     safety stop itself is unchanged.
+154. **What only the forward range sensor saw closes 0.6 m around it for this goal**, until the robot is blocked and looks again. Its width is not known.
+155. **Stopped within 15 cm of a goal without a heading counts as arrived.** The follower's own limit stays 10 cm.
+156. **`nav_eval` measures the final error to the goal itself** and fails an arrival more than 0.5 m away. Before, a pushed door's stand could be taken for the goal.
+157. **5e gate approved by the owner** (2026-12-29), with the limits listed in docs/report.md, 5e. Open for 5f: the foot contact when turning in the toilet doorway, and the false "lost" stops on the balcony.

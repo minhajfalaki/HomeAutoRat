@@ -149,7 +149,7 @@ class DoorLayer:
         box = {m.name: self._sweep_box(m) for m in models if len(m.half)}
         self._near = {n: [m for m in models if m.name != n and m.name in box and np.all(box[m.name][0] < box[n][1] + 0.05) and np.all(box[m.name][1] > box[n][0] - 0.05)]
                       for n in self.doors}
-        self._reach: dict = {}; self._grid = None; self.extra_static = np.zeros((0, 3))       # house surfaces the map file leaves out (fixed panes)
+        self.watch: set = set(); self._reach: dict = {}; self._grid = None; self.extra_static = np.zeros((0, 3))       # house surfaces the map file leaves out (fixed panes)
         if static_points is not None:
             self.set_static(static_points)
 
@@ -221,10 +221,10 @@ class DoorLayer:
 
     def update_tof(self, t: float, sensor: str, o, D, r) -> list[str]:
         """One ToF frame at the estimated pose: origin (3,), unit zone directions (N, 3), ranges (N,) with NaN where nothing came back (no
-        evidence). Only doors with a see-through leaf use it."""
+        evidence). Only doors with a see-through leaf use it, and those in `watch`: a door the robot pushes is too close for the camera."""
         k = self.k; out = []; ok = np.isfinite(r)
         for n, d in self.doors.items():
-            if d.m.pane is None or t - d.t_tof.get(sensor, -1e9) < k.tof_every_s - 1e-6 or not ok.any():
+            if (d.m.pane is None and n not in self.watch) or t - d.t_tof.get(sensor, -1e9) < k.tof_every_s - 1e-6 or not ok.any():
                 continue
             o32, D32, z = np.asarray(o, np.float32), np.asarray(D, np.float32)[ok], np.asarray(r, np.float32)[ok]
             dl = self._leaf_depth(d, o32, D32); dl[dl > k.z_max] = np.inf

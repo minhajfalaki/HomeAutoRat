@@ -17,6 +17,11 @@ Slow: position sigma above `half_speed_m`, or no camera result for `vision_slow_
 walking policy stands still, decision 51). Within reach of a floor step the speed is left alone: a slower walk stalls on the
 edge (decisions 43, 57). Turns in place keep their rate: the policy does not turn below about 0.6 rad/s (decision 51).
 
+With a `recovery` (nav/recovery.py, SPEC_CHANGING_HOME 5e) the safety stop is not the end: the recovery backs up, looks, goes another way or pushes a door,
+and 'blocked' then means that nothing helped; it waits and goes on by itself when the way is free. It also asks for the slow speed near new things
+(`FollowerParams.v_near`). While a door is pushed the safety stop is off: the door is meant to be touched, and the recovery watches it.
+The robot also slows down where the slowest walk could still pass the ToF rule and the present speed soon could not.
+
 No house and no simulator here: the inputs are callables.
 """
 from __future__ import annotations
@@ -56,10 +61,11 @@ class Rules:
 
 class Supervisor:
     def __init__(self, nav, rules: Rules, sigma: Callable[[], float], lost: Callable[[], bool] = lambda: False,
-                 tof: Callable[[], float] = lambda: math.inf, vision_age: Callable[[], float] = lambda: 0.0):
+                 tof: Callable[[], float] = lambda: math.inf, vision_age: Callable[[], float] = lambda: 0.0, recovery=None):
         """vision_age: seconds since the camera (visual odometry or map matching) last gave the estimator anything. sigma: position 1 sigma, m. lost: the estimator's verdict. tof: the nearest valid forward range, m (inf: none)."""
         self.nav, self.rules = nav, rules
         self.sigma, self.lost, self.tof, self.vision_age = sigma, lost, tof, vision_age
+        self.recovery = recovery
         self.slow = False
         self.max_sigma = 0.0
         self.slow_s = 0.0
@@ -71,7 +77,10 @@ class Supervisor:
         if self.vision_age() > self.rules.vision_stop_s:
             self._halt("degraded", t)
             return self.nav.status
-        return self.nav.set_goal(x, y, yaw, t=t)
+        self.nav.set_goal(x, y, yaw, t=t)
+        if self.recovery is not None:
+            self.recovery.goal_set(t)
+        return self.nav.status
 
     def obstructed(self, cmd) -> bool:
         """Something closer than the stop range at the commanded speed, and the command walks towards it."""
@@ -83,8 +92,8 @@ class Supervisor:
         return self.tof() < r.stop_range(v)
 
     def update(self, t: float, dt: float, cmd=(0.0, 0.0, 0.0)) -> None:
-        nav = self.nav
-        if nav.status != "walking":
+        nav = self.nav; rec = self.recovery
+        if nav.status != "walking" and not (rec is not None and nav.status == "blocked" and rec.state != "follow"):
             return
         if self.lost():
             return self._halt("lost", t)
@@ -95,10 +104,14 @@ class Supervisor:
         self.max_sigma = max(self.max_sigma, s)
         if s > self.rules.stop_m:
             return self._halt("uncertain", t)
-        if self.obstructed(cmd):
+        front = self.obstructed(cmd)
+        if front and rec is None:
             return self._halt("blocked", t)
         self._speed(s > self.rules.half_speed_m or age > self.rules.vision_slow_s, dt)
-        nav.update(t, dt)
+        if rec is None:
+            nav.update(t, dt)
+        else:
+            rec.update(t, dt, cmd, front and not rec.pushing)
 
     # ---- internals --------------------------------------------------------------------------------------------------
     def _speed(self, slow: bool, dt: float) -> None:
@@ -112,11 +125,15 @@ class Supervisor:
         if slow and not f.near_step():
             f.p = dataclasses.replace(base, v_max=max(base.v_max / 2, base.v_min))
             self.slow_s += dt
+        elif self.recovery is not None and not f.near_step() and (self.recovery.near or self.tof() < self.rules.stop_range(base.v_max) + 0.10):
+            f.p = dataclasses.replace(base, v_max=max(base.v_near, base.v_min))
         else:
             f.p = base
 
     def _halt(self, why: str, t: float) -> None:
         nav = self.nav
+        if self.recovery is not None:
+            self.recovery.reset()
         nav.cancel()                              # zero command, goal and path dropped
         nav.status, nav.reason = why, ""
         nav.events.append((t, why))
