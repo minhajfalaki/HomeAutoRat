@@ -166,6 +166,24 @@ def test_does_not_push_past_a_goal_just_behind_the_door():
     assert w.said("at the goal behind door_a") and math.hypot(w.x - 3.45, w.y - 1.4) < 0.15, (w.x, w.y, w.rec.log)
 
 
+def test_follows_a_pushed_door_until_it_has_left_it():
+    """The toilet door: it swung on after the push, but was no longer followed; the robot kept clear of a leaf that was not there, took the real one for a new thing and could not get out."""
+    w = World(q=0.0); seen = []; w.rec.see.watch = lambda s: seen.append(set(s))
+    assert w.run((3.45, 1.4)) == "arrived" and seen[-1] == {"door_a"}, seen
+    w.believed = math.pi / 2; assert w.run(GOAL) == "arrived" and seen[-1] == set(), (seen, w.rec.log)
+    w = World(q=0.0); seen = []; w.rec.see.watch = lambda s: seen.append(set(s)); w.sup.set_goal(*GOAL, None, t=0.0)
+    while not (w.rec.pushing and w.q > 0.3):
+        w.step()
+    w.sup.set_goal(3.45, 1.4, None, t=w.t); assert seen[-1] == {"door_a"} and not w.rec.pushing      # a new goal in the middle of the push
+
+
+def test_steps_back_along_what_it_stands_beside():
+    """The toilet door: a wall 0.2 m ahead, the open leaf 0.2 m to the left. It could not turn, did not dare to step back along the leaf, and stayed there."""
+    w = World(start=(1.5, 2.0, 0.0)); w.sup.set_goal(*GOAL, None, t=0.0); w.t = 9.0
+    for boxes, free in (((1.0, 2.2, 1.6, 2.3),), True), (((1.0, 2.2, 1.6, 2.3), (1.0, 2.12, 1.3, 2.2)), False), (((1.1, 1.9, 1.3, 2.1),), False), (((1.0, 2.2, 1.6, 2.3), (1.1, 1.7, 1.3, 1.85)), False):
+        w.known = {b: 0.0 for b in boxes}; w.nav.refresh(); assert w.rec._behind_free(0.2) == free, boxes      # beside it; coming nearer; behind it; also something on the other side
+
+
 def test_never_pushes_a_door_that_swings_toward_it():
     w = World(q=0.0, start=(5.0, 1.4, math.pi))
     assert w.run((1.0, 1.4)) == "blocked" and w.nav.reason == "door_a closed" and not w.said("pushing") and w.t < 30, (w.nav.reason, w.rec.log)

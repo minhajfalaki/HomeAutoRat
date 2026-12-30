@@ -1427,6 +1427,34 @@ The robot starts each task by itself. Between tasks a script moves things, and t
 First attempt, one run; the places were chosen by hand so that a way exists. No fall and no box or chair touched. The changes layer had every change right at the end of each task.
 In the bedroom doorway its shoulders brushed the frame and the door, which the scoring allows there. On the way out it was held up by that once ("no progress") and freed itself.
 
+## The half-open toilet door (2026-12-30; decisions 170-173)
+
+The robot pushed the half-open toilet door open, went in, and then said "blocked" on the way out although the door stood at 84 deg. Three causes:
+
+| cause | fix |
+|---|---|
+| The door was no longer followed once the push ended. The leaf swung on (believed 65 deg, true 84), so the robot kept clear of a leaf that was not there and took the real one for a new object | followed until the robot has left the door |
+| With the right angle: 0.18 m to the wall ahead, too little to turn, and stepping back was refused because the open leaf beside the robot grazed its safety outline by 1-2 cm | stepping back along something it already stands beside is allowed |
+| Pilot case mid_door_s30_002: another door hid about 80% of the toilet door, and stray pixels at its edge turned the wide open door from 84 to 49 deg. The robot then "pushed" an open door and ended in a corner | no new angle from a view that is more than 75% hidden |
+
+Live, in and out of the toilet from in front of the door, door at 36-51 deg, one run per seed:
+
+| code | noise seeds | got out | runs with a counted contact |
+|---|---|---|---|
+| old | 30-35 | 5 of 6 (35 blocked) | 1 (30, foot on the door) |
+| first and third fix only | 30, 31, 33, 35 | 3 of 4 (30 blocked: the second cause) | 0 |
+| final | 30, 32, 35, 36 (development) | 4 of 4 | 0 |
+| final | 45, 46, 47 (check) | 3 of 3 | 1 (45, feet on the house) |
+
+Also with the final code: the whole test case `toilet_half_open` from the bedroom (noise 45) and mid_door_s30_002 (noise 30) passed without a counted contact; the latter no longer pushes the open door. All 11 test files pass.
+
+Limits:
+- **The contact on seed 45 is not new and not fixed.** The robot stopped in the doorway in front of the half-open door and turned round there to line up for the push; its feet touched the house at 6.0-7.2 s. The old code touches at the same
+  times and places. By the pass rule that run is a fail.
+- The failure does not come up every time (1 of 6 with the old code), so 7 good runs are a small sample. The cause was seen in the logs and is gone there.
+- The 75% rule on recorded frames with known angles (10 files at 0.25 or stricter): nearly unchanged. On `walk_dr_slow_loop_1` the share of frames more than 10 deg wrong fell from 11.3% to 7.9%. On `live_hall_bath_kids_102` the
+  95% error in view rose from 16.8 to 40.5 deg, with the same share of frames within target (85.1%).
+
 ## Phase 5 acceptance checklist (2026-12-30)
 
 [x] met, [~] partly met, [ ] not met or not proven. Evidence is in the section named.

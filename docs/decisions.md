@@ -1052,3 +1052,11 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
 169. **The sill fix is approved, and the long final test is not run** (owner, 2026-12-30). Neither the 2,100 runs of the spec nor the proposed 700 or 350: the owner's PC cannot be kept busy for more than about 3 hours.
      The owner will test by hand at the end and have the issues found there fixed. So the success rate per scenario (at least 95%) and "zero falls" of the acceptance list stay **unproven**: the evidence is the pilot
      (34 of 35), the benches and the live repeats. The reserved seeds 200-209 are still unused.
+170. **Seeds of the toilet-door fix** (written before its first run, 2026-12-30). Development: the pilot recording of mid_door_s30_002 (noise seed 30) and live noise seeds 30-36 (start and door angle varied a little with the same seed). Check, after the last
+     change: live noise seeds 45-47. The reserved seeds 200-209 stay unused.
+171. **A pushed door is followed at arm's length until the robot has left it** (`watch_m` in `nav/recovery.py`: 0.6 m beyond the leaf's reach), also when the push is cut short by a new goal. Before, it was
+     no longer followed from the moment the push ended, while the leaf swung on by up to 19 deg.
+172. **A door more than 75% hidden by something in front gives no new angle** (`min_shown` 0.25 in `perception/doors.py`). Tuned on the recording of mid_door_s30_002 (noise 30): 0.20 still takes the false angle, 0.25 does not.
+     0.30 and 0.40 read fewer visible doors correctly on the recorded frames.
+173. **Stepping straight back beside a wall or an open leaf is allowed** where the robot already stands closer to it than the footprint allows, if nothing on that side comes nearer than it is now
+     (`_behind_free` in `nav/recovery.py`).
