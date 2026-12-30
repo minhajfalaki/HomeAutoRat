@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "perception"
-NAV = ("recovery.py", "navigator.py", "planner.py", "costmap.py", "navmap.py", "follower.py")      # 5e: what decides where to walk
+NAV = ("recovery.py", "navigator.py", "planner.py", "costmap.py", "navmap.py", "follower.py", "steps.py")      # 5e, 5f: what decides where to walk
 FORBIDDEN_IMPORTS = ("sim", "robot", "tools", "nav_eval", "nav_bridge", "sensor_record")
 ROOM_WORDS = ("living", "balcony", "hall", "guest", "bathroom", "master", "toilet", "kitchen", "kids")
 

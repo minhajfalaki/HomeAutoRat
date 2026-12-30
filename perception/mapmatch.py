@@ -137,7 +137,7 @@ class MatchParams:
     min_points: int = 300                  # fewer: no match (tuning)
     glass_m: float = 0.10                  # m: this close before a glass pane counts as on it (stereo noise at 3 m; set by hand)
     glass_min_points: int = 1500           # with points left out for glass, fewer than this is no match: a lost robot's 439 points "fitted" (tuning,
-                                           # on two recordings at the balcony, noise seed 20)
+                                           # on two recordings looking out through glass, noise seed 20)
     dists: tuple = (0.20, 0.10, 0.05)      # m, correspondence distance per stage (spec: 20 cm -> 5 cm)
     iters: tuple = (12, 10, 10)            # ICP iterations per stage (tuning)
     tukey_frac: float = 0.5                # Tukey scale = this x the stage's distance (tuning)

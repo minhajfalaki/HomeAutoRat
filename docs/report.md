@@ -1385,6 +1385,7 @@ It works from the map's step edges only: no room names, no coordinates.
 | door moved in mid-walk, goal in the bathroom | 1 of 2 | 3 of 3 |
 
 - Coming back in, the shoulder brushed the slider frame in all 3 runs (6 to 7 physics steps, allowed in doorways). In one of them the hip touched it for a single physics step, which the scoring does not count.
+- One of these runs (door moved in mid-walk) made one phantom stop near the bathroom door, 0.87 m from what was ahead; it went on by itself.
 - These cases were known while the rule was made, so they show that it works live, not how often.
 - Ordinary routes to the balcony (`pair_013`, `pair_081`, moved furniture) passed 6 of 6 with the earlier version. They were not repeated.
 - The PC went to sleep for 38 minutes during these runs. The run went on by itself afterwards. For long runs, sleep must be switched off.
@@ -1425,3 +1426,34 @@ The robot starts each task by itself. Between tasks a script moves things, and t
 
 First attempt, one run; the places were chosen by hand so that a way exists. No fall and no box or chair touched. The changes layer had every change right at the end of each task.
 In the bedroom doorway its shoulders brushed the frame and the door, which the scoring allows there. On the way out it was held up by that once ("no progress") and freed itself.
+
+## Phase 5 acceptance checklist (2026-12-30)
+
+[x] met, [~] partly met, [ ] not met or not proven. Evidence is in the section named.
+
+**8 met, 5 partly met, 2 not met or not proven.** The long final test was not run (decision 169), so nothing here rests on fresh, reserved cases.
+
+- [x] **Phase 4 merged into `main`; door names removed from `nav/` comments.** Checked again: Phase 4's branch is contained in `main`, and no `door_0x` is left in `nav/`.
+- [~] **Flight recorder saves the last 30 s of every failed run.** Every live 5f run that fell, stopped for good or touched something has its file. One failed run has none: a chain that arrived everywhere and failed
+  only because the robot had forgotten a box (5f part 1). Example of a full file: 5a, deliberate fall.
+- [~] **Every evaluation case runs 3 times, reported per case.** The tools do it (5a), and it was done for the robot trial (5b, 957 runs per robot and setting) and the last live sill check (5f, 4 cases x 3). The full test
+  on the estimate (5e) and the pilot (5f) ran each case once.
+- [x] **Box stop test at 0.25 and 0.4 m/s without contact.** 6 of 6 live runs (5a). Done with the earlier robot; for the present one the stopping distance was measured again and is within the same values (decision 130).
+  This sensor looks over things lower than about 35 cm close up (5e, limits).
+- [x] **Camera-loss mode.** 6 of 6 stop with `degraded` 10.1 to 10.9 s after the cut, half speed after 2.1 to 2.9 s (5a). Exception: on floor steps it keeps its speed, or it would stall there.
+- [x] **Narrow-robot trial, owner decision recorded.** `legs_tucked` is the default (5b, decision 129).
+- [~] **Doors within 5 deg in view, slider within 3 cm.** Typical error 0.7 deg and 0.8 cm. Within the target in 90% of the frames for house doors, 98% for the slider (5c). Short glimpses and far doors can stay wrong.
+- [x] **Boxes from 10 cm detected; phantoms reported.** 152 of 152 visible test boxes. In 10 walks through the unchanged house no false mark blocked the way (5d).
+- [~] **The changes layer keeps and clears, across a 5-task chain.** It cleared 14 of 14 but kept 24 of 25: one box was forgotten (5f part 1). All right in the recorded 4-task chain.
+- [x] **Push-through works, and only on house doors.** Closed doors pushed open in 8 of 8 runs (5e), in 4 of 4 pilot runs that needed it, and in the recording. Only house doors that swing away are considered
+  (`nav/recovery.py`); `tests/test_recovery.py` checks that a door swinging toward the robot is not pushed. Once the robot misjudged the angle of an open door and tried to push it (5f part 1). Real doors with a latch will not open this way.
+- [x] **Blocked within 30 s, naming the blocker, and going on once it is cleared.** Pilot: 5 of 5 fully blocked cases, at most 9.6 s (5f part 1).
+- [ ] **At least 95% success in every scenario: not proven.** Pilot 34 of 35, with only 5 cases per scenario; doors at any angle 4 of 5 (5f part 1).
+- [ ] **Zero contacts with new things, zero falls, no door moved without a push: not met.** Two falls in the live pilot runs, both at the balcony sill, one of them over a box; the same box was touched in 3 of 4 runs with
+  an earlier version of the sill fix. With the final code: none in 12 live sill runs and the recording. But on the bench it still fell in 2 of 180 runs with a box close to the sill. No live run of 5f moved a door more than 5 deg without a push.
+- [~] **Unchanged house at least 96%, no phantom stops.** 120 of 123 (97.6%) before the 5f changes (5e), but with two false "lost" stops, since fixed. With the 5f changes only the pilot's 5 cases, 5 of 5 without a phantom
+  stop, and a few repeats. Not run again in full with the final code.
+- [x] **No room names or coordinates of this flat in `sensors/`, `perception/`, `nav/`.** `tests/test_perception_no_truth.py` checks the names in the code of `perception/` and the walking part of `nav/`. Two gaps were closed for this
+  list: `nav/steps.py` was not covered by that test, and a comment in `perception/mapmatch.py` named the balcony. There was no room name in `nav/steps.py`.
+
+**Final gate:** the recording is done. The scenario table exists for the pilot only.
