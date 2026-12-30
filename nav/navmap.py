@@ -77,21 +77,42 @@ class NavMap:
         dx = (np.abs(np.diff(self.floor_h, axis=1)) >= cfg.step_min) & reach[:, 1:] & reach[:, :-1]
         e[1:] |= dy; e[:-1] |= dy; e[:, 1:] |= dx; e[:, :-1] |= dx
         self.step_edges = e
+        h = self.floor_h
+        for ax in (0, 1):                                       # slope of the floor, smoothed over 5 cells: across an edge, whatever part of it is within reach
+            h = sum(np.roll(h, k, ax) for k in (-2, -1, 0, 1, 2)) / 5
+        self.step_slope = np.stack(np.gradient(h)[::-1], -1)     # (ny, nx, 2): x, y
         self.step_zone = distance_field(e, cfg.res, cfg.step_reach + cfg.res) <= cfg.step_reach if e.any() else e
         self._cache: OrderedDict[str, CostMap] = OrderedDict()
+        self._house: OrderedDict[str, tuple] = OrderedDict()       # joint-state hash -> (movable cells, distance to the house, to movable parts)
+        self._new: Callable[[], np.ndarray | None] = lambda: None  # cells of things that are not in the house model (5e: the obstacle layers)
         self.builds = 0
+
+    def set_obstacles(self, cells: Callable[[], np.ndarray | None]) -> None:
+        self._new = cells
 
     def state_hash(self, q: np.ndarray, hinge: np.ndarray) -> str:
         quant = np.where(hinge, self.cfg.q_quant_rad, self.cfg.q_quant_m)
         return hashlib.sha1(np.round(np.asarray(q) / quant).astype(np.int64).tobytes()).hexdigest()
 
-    def current(self) -> tuple[str, CostMap]:
-        q, hinge, boxes = self._movable()
-        h = self.state_hash(q, hinge)
+    def current(self, contact: bool = False, doors: dict | None = None, new: bool = True) -> tuple[str, CostMap]:
+        """The map as the robot believes it, and a hash of what it shows. contact: doorway zones may be crossed with the arms touching (5e.2: only
+        when no other route exists). doors: {part: joint value} to suppose instead of the believed ones. new: with the obstacle layers."""
+        q, hinge, boxes = self._movable(doors) if doors else self._movable()
+        hq = self.state_hash(q, hinge); cells = self._new() if new else None
+        if cells is not None and not cells.any():
+            cells = None
+        h = hq + ("" if cells is None else hashlib.sha1(np.packbits(cells).tobytes()).hexdigest()) + ("c" if contact else "")
         cm = self._cache.get(h)
         if cm is None:
-            mov = rasterise_boxes(self.spec, boxes, *self.band)
-            cm = build_costmap(self.spec, self.static_occ | mov, self.zone, self.params, occ_movable=mov)
+            if hq not in self._house:
+                mov = rasterise_boxes(self.spec, boxes, *self.band); r = self.params.r_full + self.params.gradient + self.cfg.res
+                self._house[hq] = (mov, distance_field(self.static_occ | mov, self.cfg.res, r),
+                                   distance_field(mov, self.cfg.res, self.params.r_full + self.params.movable_soft + self.cfg.res))
+                while len(self._house) > 8:
+                    self._house.popitem(last=False)
+            self._house.move_to_end(hq); mov, dist, dm = self._house[hq]
+            cm = build_costmap(self.spec, self.static_occ | mov, self.zone, self.params, occ_movable=mov, new=cells, contact=contact, dist=dist,
+                               dist_movable=dm)
             self.builds += 1
             self._cache[h] = cm
             while len(self._cache) > self.cfg.cache:

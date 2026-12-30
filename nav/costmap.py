@@ -18,6 +18,9 @@ r_full elsewhere. Cost per metre:
     zero on the passage's centre line, centre_weight at the inflation edge. The gradient alone is flat near its outer end, so in a
     corridor a few cm wider than the robot it barely cares where the path runs; this term does, and it falls to nothing where
     the passage opens out.
+
+Since SPEC_CHANGING_HOME 5e zones use r_zone only on a map built with `contact=True`, which is planned on when no route exists without it. Things
+that are not in the house model (`new`) always get r_full, on both maps.
 """
 from __future__ import annotations
 
@@ -57,6 +60,7 @@ class InflationParams:
     weight: float = 8.0    # extra cost per metre at the inflation edge
     arm_weight: float = 30.0  # extra cost per metre where only the arms-excluded inflation holds (zones)
     movable_weight: float = 30.0  # the same again, measured to movable parts only: brushing a passive door moves it
+    movable_soft: float = 0.05    # m beyond r_full over which movable_weight falls to nothing (5e.2: full inflation plus a contact cost)
     centre_weight: float = 0.0    # extra cost per metre at the inflation edge of a narrow passage (0 = off)
     centre_window: float = 0.35   # m: how far the passage's centre line is looked for
 
@@ -98,11 +102,29 @@ def max_filter(a: np.ndarray, k: int) -> np.ndarray:
     return out
 
 
-def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: InflationParams, occ_movable: np.ndarray | None = None) -> CostMap:
+def distance_near(occ: np.ndarray, res: float, max_dist: float) -> np.ndarray:
+    """distance_field for a few occupied cells: computed only in the window they can reach. The field of a union is the smaller of the two fields,
+    so new obstacles are merged with the house without computing the house again."""
+    out = np.full(occ.shape, np.inf); iy, ix = np.nonzero(occ)
+    if len(iy):
+        k = int(np.ceil(max_dist / res)) + 2
+        w = np.s_[max(0, iy.min() - k):iy.max() + k + 1, max(0, ix.min() - k):ix.max() + k + 1]
+        out[w] = distance_field(occ[w], res, max_dist)
+    return out
+
+
+def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: InflationParams, occ_movable: np.ndarray | None = None,
+                  new: np.ndarray | None = None, contact: bool = True, dist: np.ndarray | None = None, dist_movable: np.ndarray | None = None) -> CostMap:
+    """occ: the house, movable parts included. new: cells of things that are not in the house model. contact: zones use r_zone. dist, dist_movable: the
+    distance fields of occ and occ_movable, if already known."""
     r_out = p.r_full + p.gradient
-    dist = distance_field(occ, spec.res, r_out + spec.res)
-    r = np.where(zone > 0, p.r_zone, p.r_full)
+    if dist is None:
+        dist = distance_field(occ, spec.res, r_out + spec.res)
+    r = np.where(zone > 0, p.r_zone, p.r_full) if contact else p.r_full
     blocked = occ | (dist < r)
+    if new is not None and new.any():
+        dn = distance_near(new, spec.res, r_out + spec.res)
+        blocked |= new | (dn < p.r_full); occ = occ | new; dist = np.minimum(dist, dn)
     t = np.clip((r_out - dist) / max(r_out - p.r_full, 1e-9), 0.0, 1.0)
     cost = 1.0 + p.weight * t * t
     ramp = lambda dd: np.clip((p.r_full - dd) / max(p.r_full - p.r_zone, 1e-9), 0.0, 1.0)
@@ -114,7 +136,9 @@ def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: Inflatio
         off = np.clip((M - dd) / np.maximum(M - p.r_full, 1e-9), 0.0, 1.0)
         cost += np.where(narrow, p.centre_weight * off * off, 0.0)
     if occ_movable is not None and occ_movable.any() and p.movable_weight > 0:
-        cost += p.movable_weight * ramp(distance_field(occ_movable, spec.res, p.r_full + spec.res))
+        reach = p.r_full + p.movable_soft
+        dm = distance_field(occ_movable, spec.res, reach + spec.res) if dist_movable is None else dist_movable
+        cost += p.movable_weight * np.clip((reach - dm) / max(reach - p.r_zone, 1e-9), 0.0, 1.0)
     cost[blocked] = np.inf
     return CostMap(spec, occ, dist, zone, blocked, cost, components(blocked), p)
 

@@ -26,6 +26,7 @@ from nav.grid import Boxes, rasterise_boxes
 from nav.navigator import NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
+from nav.recovery import Recovery, RecoveryParams, Sight
 from nav.zones import PassageDoor, TightPassage
 from perception.doors import DoorLayer, DoorModel
 from perception.obstacles import ObstacleLayer
@@ -191,6 +192,17 @@ def fixed_part_points(m: mujoco.MjModel, step: float = 0.02) -> np.ndarray:
     return P[np.unique(np.floor(P / step).astype(int), axis=0, return_index=True)[1]]
 
 
+def fixed_glass(m: mujoco.MjModel) -> np.ndarray:
+    """(n, 3, 3): world triangles of the see-through surfaces of the house model that never move (panes, railings), for the map matcher."""
+    d = model_pose(m); out = [np.zeros((0, 3, 3))]
+    for g in range(m.ngeom):
+        if m.geom_group[g] != 1 or m.body_weldid[m.geom_bodyid[g]] != 0 or m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH or _opaque(m, g):
+            continue
+        k = m.geom_dataid[g]; V = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]] @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]
+        out.append(V[m.mesh_face[m.mesh_faceadr[k]:m.mesh_faceadr[k] + m.mesh_facenum[k]]])
+    return np.concatenate(out)
+
+
 def largest_region(free: np.ndarray) -> np.ndarray:
     """The largest 4-connected region of a mask that does not touch the grid's border (indoors)."""
     n, lab, stats, _ = cv2.connectedComponentsWithStats(free.astype(np.uint8), connectivity=4)
@@ -203,9 +215,11 @@ class SceneNav:
     """Everything the navigator needs from one MuJoCo scene with a walker in it."""
 
     def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict = DEFAULT_MANIFEST,
-                 cfg: MapConfig = MapConfig(), new_bodies=()):
+                 cfg: MapConfig = MapConfig(), new_bodies=(), loose_bodies=()):
         """new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
         and never count as floor; contacts with them are never allowed. For scoring: navigation is not told about them."""
+        # loose_bodies: names of bodies that are furniture of the house, cut free so that a test can move them (tools/scenario_world.py). The house model has them where they
+        # stand in the scene file: they are static on the map, wherever the simulation puts them.
         self.m, self.d, self.walker = m, d, walker
         man = manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
         self.robot = robot_geometry(m, walker)
@@ -222,8 +236,9 @@ class SceneNav:
             raise ValueError(f"new_bodies not in the scene: {new_bodies}")
         self.new_geoms = {g for g in coll if int(m.geom_bodyid[g]) in new}
         coll = [g for g in coll if g not in self.new_geoms]
-        self.static_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] == 0]
-        self.movable_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] != 0]
+        loose = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in loose_bodies}; fixed = lambda g: m.body_weldid[m.geom_bodyid[g]] == 0 or int(m.geom_bodyid[g]) in loose
+        self.static_geoms = [g for g in coll if fixed(g)]
+        self.movable_geoms = [g for g in coll if not fixed(g)]
         band = (cfg.band_lo, self.robot.footprint.height + cfg.band_above_robot)
         self.doors = passage_doors(m, man, band)
         self._belief = model_pose(m)          # the house drawn at the door layer's values, for the map; never the simulation's data
@@ -233,14 +248,22 @@ class SceneNav:
         far = distance_field(self.map.static_occ, cfg.res, self.map.robot.r_zone + cfg.res) >= self.map.robot.r_zone
         self.door_layer = DoorLayer(door_models(m, self.house_joints, {p.name for p in self.doors}, largest_region(far), self.map.spec, band))
         self.door_layer.extra_static = fixed_part_points(m)
-        # what stands in the house that its model does not have; fed by sim/estimated.py, not yet used for planning (SPEC_CHANGING_HOME 5e)
+        # what stands in the house that its model does not have; fed by sim/estimated.py, planned around since SPEC_CHANGING_HOME 5e
         self.obstacles = ObstacleLayer(self.map.spec, self.map.floor_h, self.map.band[1], self.door_layer)
+        self.map.set_obstacles(self.obstacles.solid)
         self.joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in self.house_joints]
         self.pose = GroundTruthPose(d.qpos, walker.bq, self.robot.centre_offset)
         # walkable floor = what the grid leaves out: planes, and static boxes whose top is below the band (raised wet-room floors, sills)
         top = static.z_range()[1]
         self.floor_geoms = {g for g in range(m.ngeom) if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE} | \
                            {g for g, t in zip(self.static_geoms, top) if t <= cfg.band_lo}
+
+    def recovery(self, nav, stack) -> Recovery:
+        """The recovery for a navigator on the estimate (stack: sim.estimated.EstimateStack), with this robot's footprint."""
+        o, dl = self.obstacles, self.door_layer; f = self.robot.detail["full"]
+        see = Sight(marks=o.occupied, changes=lambda: o.changes, change_cells=lambda: o.cid, part_cells=self.part_cells, door_q=lambda k: dl.q_map()[k] if k not in dl.watch else dl.state(k).q,
+                    watch=lambda s: setattr(dl, "watch", set(s)), forget=o.forget, front=stack.tof_range, tilt=stack.tilt)
+        return Recovery(nav, see, RecoveryParams(half_long=f["half_long"] + 0.01, half_lat=f["half_lat"] + 0.01, radius=f["radius"] + 0.012))
 
     def nav_params(self) -> NavParams:
         """Navigator settings for this scene's robot: the defaults, with the speeds config/robot.yaml gives it."""
@@ -269,12 +292,20 @@ class SceneNav:
             out.append((rb, ob, allowed, zname if allowed else None, np.array(c.pos[:2])))
         return out
 
-    def _movable(self):
-        """Movable parts at the door layer's values (not the simulator's)."""
-        now = self.door_layer.q_map(); q = np.array([now[n] for n in self.joint_names])
+    def _movable(self, suppose: dict | None = None):
+        """Movable parts at the door layer's values (not the simulator's), or at those of `suppose` where it names them."""
+        now = {**self.door_layer.q_map(), **(suppose or {})}; q = np.array([now[n] for n in self.joint_names])
         self._belief.qpos[self.q_adr] = self.m.qpos0[self.q_adr] + q
         mujoco.mj_kinematics(self.m, self._belief)
         return q, self.q_hinge, geom_boxes(self.m, self._belief, self.movable_geoms)
+
+    def part_cells(self) -> dict[str, np.ndarray]:
+        """{part: cells its collision shape covers in the robot's height band, where the door layer believes it is}."""
+        self._movable(); out = {}
+        for j, n in zip(self.house_joints, self.joint_names):
+            b = int(self.m.jnt_bodyid[j]); g = [k for k in self.movable_geoms if self.m.body_weldid[self.m.geom_bodyid[k]] == b]
+            out[n] = rasterise_boxes(self.map.spec, geom_boxes(self.m, self._belief, g), *self.map.band)
+        return out
 
     def new_start(self, doors: dict | None = None) -> None:
         """The scene was reset: the door layer starts again from the house model's states, or from `doors` where a test states them. Seen changes are

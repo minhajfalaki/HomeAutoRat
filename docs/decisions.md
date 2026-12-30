@@ -1005,3 +1005,50 @@ that for this stage they would accept being within +-0.3 m (2026-12-26). The rep
 144. **Phantoms are also counted if they were gone up to 5 s before the robot came**: 5e's planner could still go round them.
 145. **The layers are only shown in 5d.** Neither the planner nor the safety stop reads them until 5e.
 146. **5d gate approved by the owner** (2026-12-28), with the limits listed in docs/report.md, 5d.
+
+## Phase 5e: planning with changes, door rules, recovery (2026-12-28, SPEC_CHANGING_HOME.md)
+
+147. **Slowest steady walk instead of the spec's 0.25 and 0.15 m/s** (owner, 2026-12-28). `legs_tucked` is commanded 0.3 m/s near new things and in tight doorways
+     (about 0.25 real), 0.35 when pushing or backing up, and starts with 0.4 m/s for 0.8 s, only when the way ahead is clear. No retraining. Settings in `config/robot.yaml`.
+148. **Forearms and feet may touch a house door during a deliberate push** (owner, 2026-12-28). In the benches the torso never reached the door. Such contacts count as allowed; any
+     other contact with a movable part or a new obstacle does not.
+149. **Two maps for planning.** The strict one keeps full clearance from everything and allows no contact in doorways. The one with contact is used only if the strict one has no route.
+150. **Closed-door cases in `nav_eval` on the estimate** pass if the robot sees the door and names it within 30 s; the old rule wanted a refusal within 2 s without moving. A closed door that can be
+     pushed must be got through (proposed to the owner before the build, no objection).
+151. **A mark is planned around only after 1 s and with 4 marked cells together.** Before that it slows or stops the robot, which gives the sensors time to look again.
+152. **An object that is more than half seen to be gone is gone.** The rest, not hit for 2 s, is the part a corner hides.
+153. **The robot turns to its way before setting off** if it cannot walk straight ahead. This replaces the false "blocked" stops at the toilet and bathroom doorways (decisions 122, 131); the
+     safety stop itself is unchanged.
+154. **What only the forward range sensor saw closes 0.6 m around it for this goal**, until the robot is blocked and looks again. Its width is not known.
+155. **Stopped within 15 cm of a goal without a heading counts as arrived.** The follower's own limit stays 10 cm.
+156. **`nav_eval` measures the final error to the goal itself** and fails an arrival more than 0.5 m away. Before, a pushed door's stand could be taken for the goal.
+157. **5e gate approved by the owner** (2026-12-29), with the limits listed in docs/report.md, 5e. Open for 5f: the foot contact when turning in the toilet doorway, and the false "lost" stops on the balcony.
+
+## Phase 5f: scenario tests and evaluation (2026-12-29, SPEC_CHANGING_HOME.md)
+
+158. **Seeds of 5f** (written before any 5f run). Development, free to look at and tune on: noise seeds 30-49, scenario and pair seeds 30-49; also everything already used (0-5, 10-15, 20-24, 77,
+     101, 102, 900, pair seed 0). **Reserved for the final test, not to be run, listed or looked at before it: noise seeds 200-209, scenario and pair seeds 200-209.** The generator refuses the
+     reserved seeds unless it is called with `--final`.
+159. **The toilet-doorway contact: a route taken from a stand starts with one straight line of 0.35 m, and the push-off steers by a point at least 0.35 m ahead** (`join_m` in `nav/recovery.py`,
+     `look_launch` in `config/robot.yaml`). Cause: the new route began with a 9 cm step to the side, and the quick push-off steered by a point only 0.2 m ahead, so the robot swung round into the frame.
+     Tuned on start-bench seed 31, checked on seeds 34-36.
+160. **The false "lost" on the balcony: points at or behind the house's fixed glass are left out of the map match** (`perception/mapmatch.py`). The "lost" rule of decision 114 is unchanged. Glass comes
+     from the house model. If fewer than 1500 points are left after that, the match says nothing (tuned on the recordings of pair_013 and pair_081, noise seed 20).
+161. **Furniture is moved in a test copy of the scene**, not in the model files (`tools/scenario_world.py`). In the scene all furniture is one piece with the house. The copy frees 7 pieces by shape.
+     The robot's house model keeps them at home, so the place a chair has left stays closed on its map.
+162. **"Reachable" means a route is left even with every changed thing 2.5 cm bigger all round.** Without that margin the generator made gaps that exist only for a robot that knows every place exactly.
+     Things beside the route must be in sight of it.
+163. **A phantom stop is a stop without a true cause.** Stops in front of a real wall or real furniture (within 0.6 m ahead) are counted apart, as stops at the house.
+164. **A case fails if a door moves more than 5 deg (slider 3 cm) other than by a deliberate push or by the script.** Which doors the robot should be able to push is worked out with the rules of
+     `nav/recovery.py` on the true state, so an error in those rules themselves would not show in the expected result.
+165. **5f part 1 approved by the owner** (2026-12-29). Next, before the final test: the falls at the balcony sill. Development on bench seeds 37-41, checks on seeds 42-46 and live noise seeds 37-39.
+     The reserved seeds of decision 158 stay untouched.
+166. **Floor steps are crossed squarely** (`nav/steps.py`, followed by `nav/follower.py`; `square_steps` in `nav/navigator.py` switches it off). Every step on a route gets one straight piece across it:
+     line up on the spot first, walk it at full speed, no turning on it. Reason: all falls of the real planner came out of a tight bend that ended on the sill. Square crossings almost never fell. It costs 1 to 2 s per crossing.
+167. **Exceptions where the route stays as planned:** no free straight piece; no free 45 cm behind it, which is how far the robot rolls on; or a start right at the step. In the last case a forced straight line
+     put the arms on the frame of narrow doorways.
+168. **Things standing close behind a sill remain a known risk.** The margin behind the crossing and the 0.6 s pause before turning are kept because the rule does worse without them, not because they solve it.
+     On unseen seeds, falls with a box there are as frequent as without the rule.
+169. **The sill fix is approved, and the long final test is not run** (owner, 2026-12-30). Neither the 2,100 runs of the spec nor the proposed 700 or 350: the owner's PC cannot be kept busy for more than about 3 hours.
+     The owner will test by hand at the end and have the issues found there fixed. So the success rate per scenario (at least 95%) and "zero falls" of the acceptance list stay **unproven**: the evidence is the pilot
+     (34 of 35), the benches and the live repeats. The reserved seeds 200-209 are still unused.

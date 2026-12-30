@@ -12,6 +12,9 @@ Steps (each value is in MatchParams, all tuning unless the spec gives it):
   live cloud   stereo depth between 0.3 and 3 m (spec), every `pixel_step`-th pixel, back-projected with the camera's
                intrinsics; 2.5 cm voxels (spec: 2-3 cm, the centroid of each voxel); statistical outlier removal (a point whose
                mean distance to its `outlier_nb` neighbours is more than `outlier_std` standard deviations above the mean).
+  glass        points at or behind a fixed glass pane of the house model (`set_glass`), seen from the filter's pose, are left out: the map has no
+               glass, stereo looks through it, and what it returns for the open air behind a railing or a window is made up. Without this a view
+               out over a glass railing failed every match, and the robot was called lost while it was 1 cm off (SPEC_CHANGING_HOME 5f).
   seed         the cloud in the world with the filter's pose at the frame's stamp: q_w = R_b (R_bc q + p_bc) + p_b.
   ICP          Open3D point-to-plane ICP against the map's points near the cloud (its bounding box + `crop_margin`), with the
                correspondence distance shrinking 20 -> 10 -> 5 cm (spec) and a Tukey biweight kernel on the point-to-plane
@@ -132,6 +135,9 @@ class MatchParams:
     outlier_nb: int = 16                   # statistical outlier removal (tuning)
     outlier_std: float = 2.0
     min_points: int = 300                  # fewer: no match (tuning)
+    glass_m: float = 0.10                  # m: this close before a glass pane counts as on it (stereo noise at 3 m; set by hand)
+    glass_min_points: int = 1500           # with points left out for glass, fewer than this is no match: a lost robot's 439 points "fitted" (tuning,
+                                           # on two recordings looking out through glass, noise seed 20)
     dists: tuple = (0.20, 0.10, 0.05)      # m, correspondence distance per stage (spec: 20 cm -> 5 cm)
     iters: tuple = (12, 10, 10)            # ICP iterations per stage (tuning)
     tukey_frac: float = 0.5                # Tukey scale = this x the stage's distance (tuning)
@@ -203,7 +209,22 @@ class MapMatcher:
     def __init__(self, ref: ReferenceMap, cam_mount, params: MatchParams | None = None):
         self.ref = ref; self.k = params or MatchParams()
         self.R_bc = np.asarray(cam_mount.R, float); self.p_bc = np.asarray(cam_mount.p, float)
-        self._grid = None
+        self._grid = None; self._glass = None
+
+    def set_glass(self, T) -> None:
+        """T (n, 3, 3): world triangles of the house's fixed see-through surfaces."""
+        T = np.asarray(T, np.float32); self._glass = None
+        if len(T):
+            o3d = _o3d(); self._glass = o3d.t.geometry.RaycastingScene(nthreads=1)
+            self._glass.add_triangles(T.reshape(-1, 3).copy(), np.arange(3 * len(T), dtype=np.uint32).reshape(-1, 3))
+
+    def before_glass(self, q_w: np.ndarray, eye: np.ndarray) -> np.ndarray:
+        """Which world points lie clearly in front of any glass on their ray from `eye`."""
+        if self._glass is None or not len(q_w):
+            return np.ones(len(q_w), bool)
+        v = q_w - eye; r = np.linalg.norm(v, axis=1)
+        rays = np.hstack([np.broadcast_to(eye, v.shape), v / np.maximum(r, 1e-9)[:, None]]).astype(np.float32)
+        return r < self._glass.cast_rays(rays, nthreads=1)["t_hit"].numpy() - self.k.glass_m
 
     # -- live cloud (camera frame; independent of the filter, so it can be cached)
     def live_cloud(self, depth: np.ndarray, K) -> np.ndarray:
@@ -235,6 +256,9 @@ class MapMatcher:
         if len(q_cam) < k.min_points:
             res.reason = "few_points"; res.compute_s = time.perf_counter() - c0; return res
         q_w = (q_cam @ self.R_bc.T + self.p_bc) @ R_b.T + p_b
+        q_w = q_w[self.before_glass(q_w, R_b @ self.p_bc + p_b)]; res.n_points = len(q_w)
+        if len(q_w) < (k.min_points if len(q_w) == len(q_cam) else k.glass_min_points):
+            res.reason = "few_points"; res.compute_s = time.perf_counter() - c0; return res
         wide = sigma_xy > k.wide_sigma_xy or sigma_yaw > k.wide_sigma_yaw
         margin = k.crop_margin + (3 * sigma_xy + 3 * sigma_yaw * 3.0 if wide else 0.0)
         M, Nm = self.ref.crop(q_w.min(0) - margin, q_w.max(0) + margin)

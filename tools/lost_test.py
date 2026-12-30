@@ -16,6 +16,8 @@ Cases (house-specific points, like the rest of tools/):
   far     to another room (kitchen), turned 90 deg: the view no longer matches the map anywhere near the estimate
   near    0.6 m sideways and 30 deg, inside the same room: beyond the plausible-correction limit (0.3 m, 10 deg)
   none    no teleport (control: the walk must end 'ok')
+  balcony_far, balcony_near, balcony_none    the same three, but the robot is on its way out onto the balcony, looking over the glass railing, where the
+          map matcher leaves out what is behind glass (SPEC_CHANGING_HOME 5f): that must not hide a robot that is lost
 
 Output: docs/renders/map_4e/lost_<case>.json, lost_<case>.png, and lost_test.json (all cases); prints a summary.
 """
@@ -31,7 +33,10 @@ REN = ROOT / "docs/renders/map_4e"
 
 ROUTE = ["living", "hall", "kids_room"]
 T_TELEPORT = 20.0           # sim s after the start of walking
-CASES = {"far": dict(to="kitchen", dyaw=90.0), "near": dict(shift=(0.0, 0.6), dyaw=30.0), "none": None}
+CASES = {"far": dict(to="kitchen", dyaw=90.0), "near": dict(shift=(0.0, 0.6), dyaw=30.0), "none": None,
+         "balcony_far": dict(to="kitchen", dyaw=90.0), "balcony_near": dict(shift=(0.0, 0.6), dyaw=30.0), "balcony_none": None}
+BALCONY = ["living", "balcony", "living"]; T_BALCONY = 5.5
+GLASS = True
 STOP_WATCH_S = 2.0          # after 'lost': measure the base speed for this long
 LIMIT_S = 60.0
 
@@ -42,7 +47,7 @@ def quat_mul(a, b):
                      w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
 
 
-def run_case(case: str, seed: int = 21) -> dict:
+def run_case(case: str, seed: int = 21, a_out: Path | None = None) -> dict:
     import nav_eval as NE
     from nav.navigator import Navigator, TERMINAL
     from perception.estimate import EstimatedPose
@@ -52,14 +57,14 @@ def run_case(case: str, seed: int = 21) -> dict:
     from robot.walker import Walker
     from sensors.config import SensorConfig
     from sensors.rig import SensorRig
-    from sim.nav_bridge import SceneNav
+    from sim.nav_bridge import SceneNav, fixed_glass
     from sim.scene import load_scene, reset_scene
     import mapmatch_eval as ME
 
     spec = CASES[case]
-    m, d = load_scene(ROOT / "model/scene_bhl_sensors.xml")
+    NE.SCENE = ROOT / "model/scene_bhl_sensors.xml"; m, d = NE._load(load_scene)       # NAV_EVAL_MJB: compiled before, for less memory
     w = Walker(m, d); sn = SceneNav(m, d, w)
-    pts = [NE.ROOMS[r] for r in ROUTE]
+    route, t_tele = (BALCONY, T_BALCONY) if case.startswith("balcony") else (ROUTE, T_TELEPORT); pts = [NE.ROOMS[r] for r in route]
     reset_scene(m, d); mujoco.mj_forward(m, d)
     sx, sy = pts[0]; syaw = math.atan2(pts[1][1] - sy, pts[1][0] - sx)
     bx, by = sn.base_pose_for(sx, sy, syaw)
@@ -68,7 +73,7 @@ def run_case(case: str, seed: int = 21) -> dict:
     cfg = SensorConfig()
     rig = SensorRig(m, cfg, seed=seed, camera=True, mode="alternate", lockstep=True)
     robot = RobotModel()
-    mm = MapMatcher(ReferenceMap.load(ME.MAP, z_max=ME.MAP_Z_MAX), robot.cam, MatchParams())
+    mm = MapMatcher(ReferenceMap.load(ME.MAP, z_max=ME.MAP_Z_MAX), robot.cam, MatchParams()); mm.set_glass(fixed_glass(m) if GLASS else [])
     # the known spawn pose (as on the recorded walks): the base pose after reset
     p0 = d.qpos[w.bq:w.bq + 3].copy(); R0 = quat_to_mat(d.qpos[w.bq + 3:w.bq + 7].copy())
     est = EstimatedPose(robot, p0, yaw_of(R0), K=rig.cam.K.K(), R0=R0, cfg=cfg, matcher=mm)
@@ -92,7 +97,7 @@ def run_case(case: str, seed: int = 21) -> dict:
     t_walk0 = d.time
     while d.time - t_walk0 < LIMIT_S and not w.fallen:
         t_rel = d.time - t_walk0
-        if spec is not None and teleported is None and t_rel >= T_TELEPORT:
+        if spec is not None and teleported is None and t_rel >= t_tele:
             teleported = dict(t=d.time, t_rel=t_rel, **teleport(m, d, w, sn, NE, spec))
         if lost_at is None and est.status() == "lost":
             lost_at = dict(t=d.time, t_rel=t_rel, est_lost_t=est.lost_t)
@@ -120,14 +125,14 @@ def run_case(case: str, seed: int = 21) -> dict:
     tail = sp[sp[:, 0] >= STOP_WATCH_S - 0.5, 1] if len(sp) else np.array([])
     M = est.matches
     after = [r for r in M if teleported and r.t >= teleported["t"]]
-    out = dict(case=case, seed=seed, route=ROUTE, teleport=teleported, lost=lost_at, fell=bool(w.fallen),
+    out = dict(case=case, seed=seed, route=route, teleport=teleported, lost=lost_at, fell=bool(w.fallen),
                status_end=est.status(), sim_s=round(d.time - t_walk0, 2), wall_s=round(time.perf_counter() - wall0, 1),
                detect_delay_s=round(lost_at["t"] - teleported["t"], 2) if (lost_at and teleported) else None,
                speed_after_stop_mps=round(float(tail.mean()), 3) if len(tail) else None,
                speed_at_lost_mps=round(float(sp[0, 1]), 3) if len(sp) else None,
                matches_before=dict(n=sum(1 for r in M if not teleported or r.t < teleported["t"]),
                                    applied=sum(1 for r in M if r.applied and (not teleported or r.t < teleported["t"]))),
-               matches_after=[dict(t_rel=round(r.t - teleported["t"], 2), ok=r.ok, reason=r.reason, applied=r.applied,
+               matches_after=[dict(t_rel=round(r.t - teleported["t"], 2), ok=r.ok, reason=r.reason, applied=r.applied, n_points=r.n_points,
                                    filter_reason=r.filter_reason, fitness=round(r.fitness, 3), dp=round(r.dp, 3),
                                    dth_deg=round(math.degrees(r.dth), 2)) for r in after],
                max_err_before_m=None)
@@ -140,8 +145,8 @@ def run_case(case: str, seed: int = 21) -> dict:
             np.array([x[2] for x in track]) - np.array([x[4] for x in track]))))[k])), 2)
     import pickle
     (ROOT / "work/map_4e").mkdir(parents=True, exist_ok=True)
-    pickle.dump(dict(out=out, track=track, speeds=speeds), open(ROOT / f"work/map_4e/lost_{case}.pkl", "wb"))
-    plot(out, track, speeds, REN / f"lost_{case}.png")
+    pickle.dump(dict(out=out, track=track, speeds=speeds), open(ROOT / f"work/map_4e/lost_{case}__s{seed}.pkl", "wb"))
+    plot(out, track, speeds, REN / f"lost_{case}.png" if a_out is None else a_out / f"lost_{case}__s{seed}.png")
     return out
 
 
@@ -214,12 +219,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", choices=list(CASES), action="append")
     ap.add_argument("--seed", type=int, default=21)
+    ap.add_argument("--no-glass", action="store_true", help="without the matcher's glass rule, to compare")
+    ap.add_argument("--out", help="another folder; one lost_<case>__s<seed>.json per run")
     a = ap.parse_args()
+    global GLASS
+    GLASS = not a.no_glass
     REN.mkdir(parents=True, exist_ok=True)
     for c in a.case or list(CASES):
-        r = run_case(c, a.seed)
+        r = run_case(c, a.seed, None if a.out is None else Path(a.out))
+        if a.out:
+            json.dump(r, open(Path(a.out) / f"lost_{c}__s{a.seed}.json", "w"), indent=1); print(f"{c} s{a.seed}: status {r['status_end']} delay {r['detect_delay_s']} fell {r['fell']}", flush=True); continue
         print(json.dumps({k: v for k, v in r.items() if k != "matches_after"}, indent=1), flush=True)
         json.dump(r, open(REN / f"lost_{c}.json", "w"), indent=1)          # one file per case (cases run in parallel)
+    if a.out:
+        return
     res = {c: json.load(open(REN / f"lost_{c}.json")) for c in CASES if (REN / f"lost_{c}.json").exists()}
     json.dump(res, open(REN / "lost_test.json", "w"), indent=1)
 

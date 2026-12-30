@@ -107,6 +107,20 @@ def test_far_seed_is_refused():
     assert not r.ok and r.reason in ("fitness", "implausible", "rmse"), r.reason
 
 
+def test_made_up_points_behind_glass_do_not_fail_the_match():
+    """5f, the balcony: one side of the room is glass, stereo puts made-up points in the open air behind it. Known glass: matched as before. Too little left in front: no evidence."""
+    rng = np.random.default_rng(4); P, N = room(); far = P[:, 0] > 1.99; ref = ReferenceMap(P[~far], N[~far]); p_true = np.array([0.3, -0.3, 0.0]); R_true = rot_z(math.radians(20))
+    glass = np.array([[[2, -9, -1], [2, 9, -1], [2, 9, 4]], [[2, -9, -1], [2, 9, 4], [2, -9, 4]]], float)
+    air = np.stack([rng.uniform(2.15, 2.9, 60000), rng.uniform(-2, 3, 60000), rng.uniform(0, 1.5, 60000)], 1)
+    q = np.vstack([mm_voxel(MapMatcher(ref, CAM, MatchParams()), view(P[~far], p_true, R_true, rng)), view(air, p_true, R_true, rng)[:9000]])
+    out = []
+    for g, k in ((None, {}), (glass, dict(glass_min_points=300)), (glass, dict(glass_min_points=10 ** 6))):
+        mm = MapMatcher(ref, CAM, MatchParams(**k)); g is not None and mm.set_glass(g); out.append(mm.match(0.0, q, p_true + np.array([0.0, 0.05, 0.0]), R_true))
+    assert not out[0].ok and out[0].reason != "few_points", out[0].reason
+    assert out[1].ok and abs(out[1].p[1] - p_true[1]) < 0.01, (out[1].reason, out[1].p - p_true)
+    assert out[2].reason == "few_points"
+
+
 def test_ply_round_trip():
     P = np.random.default_rng(3).random((100, 3)).astype(np.float32); N = np.tile([0, 0, 1.0], (100, 1)).astype(np.float32)
     with tempfile.TemporaryDirectory() as d:

@@ -80,6 +80,15 @@ def test_a_box_becomes_a_change_after_3_s_and_goes_only_when_seen_through():
     t = look(L, 12, [], t); assert 1 not in L.changes                                                             # looked through: gone
 
 
+def test_the_hidden_rest_of_a_removed_box_goes_with_it():
+    """A corner hides a third of the place where a box stood (5e, the blocked doorway): when the rest is seen to be gone, so is that third."""
+    B = [cube(1.5, 0.0, 0.4)]; L = layer(); t = look(L, 22, B); assert 1 in L.changes
+    post = ((0.8, -1.0, 0), (0.85, -0.035, 1.5))                                                                  # hides the box where y < -0.07
+    keep = look(L, 22, [*B, post], t); assert 1 in L.changes                                                      # hidden in part, but there: kept
+    t = look(L, 8, [post], keep); assert L.changes and L.changes[1].cells < 0.5 * L.changes[1].most, "the post must hide some of it"
+    look(L, 14, [post], t); assert 1 not in L.changes and not (L.cid == 1).any()          # (the post is a change of its own)
+
+
 def test_a_low_box_seen_over_is_not_cleared():
     """The camera looks over a 10 cm box at the floor behind it: that is not 'through'."""
     B = [cube(1.2, 0.0, 0.1)]; L = layer(); look(L, 40, B); assert near(L, 1.2, 0, 0.15)[0] > 3 and L.changes
@@ -94,7 +103,8 @@ def test_a_door_leaf_is_no_obstacle_where_it_is_believed():
     leaf = DoorModel("leaf", "hinge", np.array([1.5, 0.4, 0.0]), np.array([0.0, 0, 1]), (-2.0, 0.0), np.array([[1.5, 0.0, 0.5]]), np.eye(3)[None], np.array([[0.02, 0.4, 0.5]]), q_init=0.0)
     D = DoorLayer([leaf], HOUSE); B = [((1.48, -0.4, 0), (1.52, 0.4, 1.0))]
     L = layer(D); look(L, 5, B); assert not L.occupied().any()
-    D.tell("leaf", -1.5); L.reset(); look(L, 5, B); assert L.occupied().any()
+    D.tell("leaf", -1.5); L.reset(); t = look(L, 3, B); assert L.occupied().any()                     # seen before the door layer has caught up: marks ...
+    D.tell("leaf", 0.0); look(L, 4, B, t); assert not L.occupied().any()                              # ... that go once it has, however few frames they had
 
 
 def test_loose_stereo_streaks_are_ignored():
