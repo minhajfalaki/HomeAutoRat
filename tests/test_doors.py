@@ -67,6 +67,16 @@ def test_hidden_door_keeps_its_value():
     assert L.state("leaf").q == q and abs(L.q_map()["leaf"] - q) < math.radians(2)
 
 
+def test_a_sliver_past_something_in_front_gives_no_value():
+    """The toilet door behind another door: a few stray pixels at that one's edge turned a wide open door to 49 deg."""
+    for gate, moved in ((0.0, True), (DoorParams().min_shown, False)):
+        L = layer(q_init=0.0); L.k.min_shown = gate; rng = np.random.default_rng(1)
+        for i in range(8):
+            z = image(L, math.radians(-50), rng); z[:, :336] = 0.6              # all but a strip of the leaf (columns 248-352) is hidden
+            L.update(0.2 * i, z, K, R_WC, CAM)
+        assert (abs(L.state("leaf").q) > math.radians(10)) == moved, (gate, math.degrees(L.state("leaf").q))
+
+
 def test_sigma_grows_out_of_view():
     L = layer(q_init=0.0); see(L, math.radians(-50)); t = L.state("leaf").t_seen
     a, b, c = (L.state("leaf", t + dt) for dt in (0, 30, 300))

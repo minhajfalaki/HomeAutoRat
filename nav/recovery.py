@@ -18,7 +18,7 @@ The count starts again once the robot is `clear_m` away from where the trouble b
 
 Push: stand square to the door, walk against it at `v_push` holding the line. The door layer must see the angle grow; no growth for 3 s, a robot that no
 longer gets ahead, or a tilt above 20 deg ends it, and that door is not pushed again until its angle has changed. Only hinged doors the
-manifest calls passages; never one that swings toward the robot.
+manifest calls passages; never one that swings toward the robot. The door swings on after the push, so it is followed at arm's length until the robot has left it.
 
 Facing: a turn on the spot overshoots by about 15 deg, so a robot can end up looking at a door frame beside its way, too close to walk off. It then turns to its way first.
 
@@ -92,6 +92,7 @@ class RecoveryParams:
     push_grow: float = math.radians(3)
     push_move: float = 0.06          # m of progress in push_stall_s
     push_max_s: float = 25.0
+    watch_m: float = 0.6             # m beyond the reach of a pushed door's leaf: up to here it is still followed
 
 
 @dataclasses.dataclass
@@ -107,14 +108,19 @@ class Trouble:
 class Recovery:
     def __init__(self, nav, sight: Sight, p: RecoveryParams | None = None):
         self.nav, self.see, self.p = nav, sight, p or RecoveryParams()
-        self.reset()
+        self.beside = None                           # (door, its hinge, how far from the hinge it is followed) after a push
+        self.state = "follow"; self.reset()
         self.log: list[tuple[float, str]] = []       # (t, step) of every ladder step
         self.pushed: dict = {}                       # door -> when the last push on it ended
         self.took: float | None = None               # s from the first sign of trouble to 'blocked'
 
     def reset(self) -> None:
+        if self.pushing and self.push is not None:    # stopped or sent elsewhere in the middle of a push
+            self._end_push()
         self.state = "follow"; self.trouble: Trouble | None = None; self.failed: dict = {}; self.near = False; self.push = None; self.faces = 0; self.felt = []
-        self.t0 = 0.0; self.t_blocked = None; self.see.watch(set())
+        self.t0 = 0.0; self.t_blocked = None
+        if self.beside is None:
+            self.see.watch(set())
 
     # ---- called by the supervisor ------------------------------------------------------------------------------------------
     def goal_set(self, t: float) -> None:
@@ -132,6 +138,8 @@ class Recovery:
         if nav._fallen():
             self.state = "follow"; return nav._end("fell", "", t)
         self.xy, self.yaw, self.t = np.array([x, y]), yaw, t
+        if self.beside is not None and np.hypot(*(self.xy - self.beside[1])) > self.beside[2]:
+            self.beside = None; self.see.watch(set())
         getattr(self, "_" + self.state)(t, dt, cmd, front)
 
     # ---- walking -----------------------------------------------------------------------------------------------------------
@@ -332,9 +340,14 @@ class Recovery:
         return math.atan2(d[1], d[0]) if np.hypot(*d) > 0.3 else None
 
     def _behind_free(self, dist: float) -> bool:
+        """Room to walk straight back. Beside a wall or an open leaf that it already stands closer to than the footprint allows, stepping back is no worse, as long as
+        nothing on that side comes nearer to its line than it is now."""
         x, y, yaw = self.nav.pose_src.pose(); self.xy, self.yaw = np.array([x, y]), yaw
-        cm = self.nav.cm; P = self._marks(1.0, cm.occ | self.see.marks()); c, s = math.cos(yaw), math.sin(yaw); P = P[~self._inside(P, x, y, yaw)]
-        E = self._marks(1.0, self.nav.map.step_edges)
+        cm = self.nav.cm; P = self._marks(1.0, cm.occ | self.see.marks()); c, s = math.cos(yaw), math.sin(yaw); i = self._inside(P, x, y, yaw); lat = c * (P[:, 1] - y) - s * (P[:, 0] - x)
+        for side in (1.0, -1.0):
+            if (now := i & (side * lat > 0)).any():
+                i |= side * lat > (side * lat[now]).min() - cm.spec.res / 2
+        P = P[~i]; E = self._marks(1.0, self.nav.map.step_edges)
         return not any(self._inside(P, x - k * c, y - k * s, yaw, 0.01).any() or self._inside(E, x - k * c, y - k * s, yaw).any()
                        for k in np.arange(0.05, dist + 0.05, 0.05))
 
@@ -469,7 +482,7 @@ class Recovery:
         return True
 
     def _push_now(self, t: float) -> None:
-        g = self.push; q = self.see.door_q(g["name"]); self.see.watch({g["name"]}); g.update(t=t, t_ok=t, q=q, q0=q, s=None, s_ok=None, squared=False)
+        g = self.push; q = self.see.door_q(g["name"]); self.beside = None; self.see.watch({g["name"]}); g.update(t=t, t_ok=t, q=q, q0=q, s=None, s_ok=None, squared=False)
         self._go("push", f"pushing {g['name']}", t)
 
     def _push(self, t, dt, cmd, front) -> None:
@@ -518,9 +531,10 @@ class Recovery:
             self._trouble("no route", t)
 
     def _end_push(self) -> None:
-        g = self.push; self.pushed[g["name"]] = self.t; self.see.watch(set()); sp = self.nav.cm.spec
+        g = self.push; self.pushed[g["name"]] = self.t; sp = self.nav.cm.spec
         m = np.zeros(sp.shape, bool); iy, ix = np.mgrid[0:sp.ny, 0:sp.nx]; x, y = sp.centre_of(iy, ix); d = g["door"]
-        m |= np.hypot(x - d.pivot[0], y - d.pivot[1]) < float(np.hypot(*(np.vstack(d.leaf_at(0.0)) - d.pivot).T).max()) + 0.15
+        reach = float(np.hypot(*(np.vstack(d.leaf_at(0.0)) - d.pivot).T).max()); self.beside = (g["name"], np.array(d.pivot[:2]), reach + self.p.watch_m)
+        m |= np.hypot(x - d.pivot[0], y - d.pivot[1]) < reach + 0.15
         self.see.forget(m); self.push = None                             # the leaf went through these cells: what is really there is seen again
 
     # ---- blocked ------------------------------------------------------------------------------------------------------------------

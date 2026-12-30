@@ -84,6 +84,7 @@ class DoorParams:                    # all tuning; the runs they were tuned on a
     stale_weight: float = 0.3                # ... and what it counts for without any movement (exponent of its likelihood)
     min_support: int = 300                   # pixels on the leaf for a frame to count as seeing the door ...
     min_match: float = 0.6                   # ... and this share of the leaf's unhidden pixels must be where the leaf is
+    min_shown: float = 0.25                  # ... and at least this share of its rays must not be stopped by something in front: past another door's edge, a few stray pixels fit any angle
     forget_per_s: float = 0.02
     p_floor: float = math.exp(-12.0)         # no bin falls further below the best one: a moved door is picked up in a few frames
     prior_known: float = 0.5                 # weight of the last known state in the first belief; the rest is uniform
@@ -301,7 +302,8 @@ class DoorLayer:
         on = hit[i] & (np.abs(res[i]) < 3 * sig); support = int((on if left and k.left_any else on & (base < 0)).sum()) * unit   # points only the leaf explains (a closed front is part of the house: any point, once the old value is ruled out)
         shown = hit[i] & (res[i] > -3 * sig)                      # leaf rays that nothing in front stopped
         match = int(on.sum()) / max(1, int(shown.sum()))
-        if vague or conf < (k.conf_left if left else k.conf_min) or support < min_support or match < k.min_match:
+        hidden = d.m.pane is None and unit > 1 and shown.sum() < k.min_shown * hit[i].sum()      # camera only: a ToF zone on a watched door is close by
+        if vague or conf < (k.conf_left if left else k.conf_min) or support < min_support or match < k.min_match or hidden:
             d.conf = conf if support >= min_support else d.conf
             return False
         d.q, d.conf, d.support, d.t_seen = q, conf, support, t
