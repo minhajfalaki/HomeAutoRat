@@ -1271,3 +1271,142 @@ A mark must stand for 1 s, with 4 marked cells together, before a route is plann
 - 23 runs of the named and doorway cases on the true pose: 22 pass, `door_dining_table_west` fails as before. They were run before the last changes to the recovery and the obstacle layer, which true-pose runs do not use.
 - The recordings were made during the last fixes. The later changes concern the end of a push, turning before it, and the wording for a door; the closed-door runs above have them.
 - The full `nav_eval` on the estimate was run once per case, not three times: three would take about 12 hours on this PC. Output: `work/changing_5e/full/` (not in git).
+
+## 5f part 1: two faults, the scenario generator and a pilot (2026-12-29; decisions 158-164; approved)
+
+Code: `tools/scenario_world.py` (test world), `tools/scenarios.py` (generator), `tools/scenario_eval.py` (runs, scoring, tables). All runs below are on development seeds; no final seed was used.
+All live runs use the estimated position; true states only make and score the cases. Output: `work/changing_5f/` (not in git).
+
+### The two faults from 5e
+
+| fault | cause | fix | check on new seeds |
+|---|---|---|---|
+| foot on the wall when setting off in the toilet doorway | the new route began with a 9 cm sidestep; the push-off steered by a point 0.2 m ahead and swung the robot round | straight first 0.35 m, and at least 0.35 m look-ahead during the push-off | bench on the true pose: 0 of 89 starts touch (seeds 34, 35; old code 9 of 45 on seed 34); all doorways 0 of 43 (seed 36). Live: no wall contact in 10 runs (noise 32, 33) |
+| false "lost" near (4.8, 0.9) | the camera looks out through the glass railing; stereo makes up depths for the open air, the match fails and counts as evidence | points at or behind the house's fixed glass are left out | live: 8 of 8 walks to the balcony arrive, none lost (noise 32). Teleport test: 12 of 12 lost robots found, 6 of 6 controls fine (seeds 30-32) |
+
+- 3 of the first 4 live toilet runs ended "blocked", 4, 15 and 23 cm from the goal. The test case had been given a goal heading that the original does not have, and there is no room to turn there. With the original goal: 6 of 6.
+- A lost robot was noticed after 3 to 13 s. The slowest case takes 13 s without the fix too.
+- Not repeated: the recorded-walk match test (it builds its own matcher, without glass) and the named and doorway cases on the true pose.
+
+### Moving furniture
+
+In the scene no chair, stool or table can be moved: they are part of one house mesh. The test copy frees 7 pieces: an office chair, 4 dining chairs, a small table and a bench. With all at home it is the same
+house: 0 of 70,666 map cells and 0 step-zone cells differ, and 2 depth pixels in 6 views.
+
+### Pilot (scenario seed 30, noise seed 30, one run per case)
+
+| scenario | passed | falls | touched new things | replans | pushes ok / tried | s to "blocked", median (max) | s per metre (x unchanged) | min per run, one of two workers |
+|---|---|---|---|---|---|---|---|---|
+| moved furniture | 5/5 | 0 | 0 | 5 | - | - | 4.20 (1.05) | 4.5 |
+| floor objects | 5/5 | 0 | 0 | 15 | - | - | 4.80 (1.20) | 4.6 |
+| doors at any angle | **4/5** | **1** | 0 | 6 | 1/1 | 8.4 (9.3) | 5.45 (1.36) | 3.0 |
+| mid-walk box | 5/5 | 0 | 0 | 13 | - | - | 4.77 (1.19) | 4.0 |
+| mid-walk door | 5/5 | 0 | 0 | 13 | 3/3 | 7.2 (7.2) | 5.46 (1.37) | 6.7 |
+| fully blocked | 5/5 | 0 | 0 | 11 | - | 9.0 (9.6) | - | 6.8 |
+| unchanged house | 5/5 | 0 | 0 | 0 | - | - | 3.99 (1.00) | 2.6 |
+| **all seven** | **34/35** | **1** | **0** | | | | | **4.6** |
+
+No house contact, and no door moved more than 5 deg without a push. No phantom stops; two runs stopped once at a real wall. One mid-walk box case was too tight under decision 162 (it passed); its replacement passed too (noise 35).
+
+**Extra set, low, dark and thin things (not in the spec): 10 of 10**, none touched (seed 30 noise 30, seed 31 noise 36). They are 3 to 60 cm wide and 10 to 34 cm tall. Only one low dark box was among them.
+
+**Chains of 5 tasks** (final generator, noise seed 35): 2 of 2 arrived at all 5 goals, no contact, no fall. The changes layer kept 24 of 25 things it should have, cleared 14 of 14 that were gone, no false cells. One chain fails for the one lost thing.
+
+### Every failure
+
+| run | what happened | kind | done |
+|---|---|---|---|
+| doors_s30_000 (pilot) | fell on the balcony sill (26 mm): came round a tight corner 19 cm off its path, crossed at about 45 deg and slowed to turn with its feet on the sill. 4 of 4 passed when repeated (noise 34) | robot | listed |
+| chain seed 30 (pilot) | crossed the sill straight, came off it at about 0.7 m/s instead of 0.4, could not stop before a 15 cm box behind it, fell over it | robot | listed |
+| mid_door_s30_002 (repeat, noise 34; passed in the pilot) | took the open toilet door (84 deg) for one at 45 deg, "pushed" it, ended 15 cm from a wall with no room to turn or back up: "blocked" | robot | listed |
+| chain seed 30 (final generator) | forgot a 20 cm box that was still there. It stood 15 cm from a chair that was taken away; probably both had been remembered as one object. Not proven: the run arrived, so there is no recording | robot, probably | listed |
+| chain seed 30 (second generator version, noise 34) | "blocked" at a gap that was only free with every place known exactly | generator | fixed (162) |
+| chain, first version | a moved chair stood behind a wall, where the robot could never see it | generator | fixed (162) |
+| three stops at real walls | counted as phantom | scoring | fixed (163) |
+| one "blocked" stop with the box 1.2 m away | counted as phantom, although the way was truly closed | scoring | fixed (163) |
+
+**The sill is the main risk.** 2 falls in 39 crossings in all 5f runs so far. In 5e there were none in 19 walks to or from the balcony. Falls there were known before (decision 55).
+
+### Limits
+
+- Few cases: 5 per scenario. 34 of 35 is still consistent with a true rate anywhere between 85 and 99.9%.
+- The place a moved chair has left stays closed for the robot, because its house model still has the chair there.
+- A flight recording is kept only for a run that did not arrive, fell or touched something.
+
+### Tuned values
+
+| value | setting | tuned on | checked on |
+|---|---|---|---|
+| `join_m` | 0.35 m | start bench seeds 31, 32 | seeds 34, 35, 36 |
+| `look_launch` | 0.35 m | start bench seed 31 | seeds 34, 35, 36 |
+| `glass_min_points` | 1500 | recordings of pair_013, pair_081, noise 20 | teleport test seeds 30-32, live noise 32 |
+| `glass_m` | 0.10 m | set by hand | - |
+
+### Cost
+
+With two workers one run takes 2.3 min of clock time, averaged over the seven scenarios (4.6 min per worker). Two workers need about 5.2 GB of free memory; with one it is about 4 min per run.
+A chain takes about 23 min on one worker. All 10 test files pass, with new tests for both fixes.
+
+## 5f: the falls at the balcony sill (2026-12-29; decisions 165-169; approved)
+
+**Cause.** The sill is 26 mm high. A tight bend led straight onto it, so the robot crossed it 35 to 50 deg off square, often still turning. On an open floor with the same sill it fell in 0 of 300
+crossings within 20 deg of square, but in 7 of 120 at 45 deg and 16 of 120 at 60 deg. Just after any step it also rolls on for 35 to 45 cm, whatever it is told.
+
+**Fix.** The route crosses each floor step on one straight, square piece. The robot turns on the spot at its start, walks it without turning, and slows down straight ahead before it turns again.
+It works from the map's step edges only: no room names, no coordinates.
+
+### Bench: real planner and follower, true position, no sensors
+
+"Unseen" = the seed was not looked at before that version ran. Rule off = the code of part 1.
+
+| situation | rule off: falls | rule on: falls | seeds |
+|---|---|---|---|
+| ordinary routes over the sill, seeds used for tuning | 6 of 180 | 0 of 180 | 38 |
+| ordinary routes, unseen, earlier versions of the rule | 4 of 300 (seed 42 only) | 1 of 777 | 42, 43, 44 |
+| ordinary routes, unseen, last versions | not run | **0 of 360** | 45 (final code), 46 (before the last fix) |
+| start beside the sill, unseen, final code | 1 of 100 | 0 of 100 | 44 |
+| into and out of bathroom and toilet (raised floors), unseen | 1 of 240 | 0 of 240 | 44, 45 |
+| **a 20 cm box 0.55 to 1.05 m from the sill, unseen** | **2 of 180** | **2 of 180** | 45, 46 |
+
+- With the box, the robot touched it in 8 of 180 runs with the rule and 11 of 180 without. That difference may be chance. On the seed used for tuning (44) it looked much better: 0 falls and 1 touch against 3 and 6. **That gain did not hold up on new seeds.**
+- Without the margin and the pause the rule did worse there: 3 falls and 12 touches in 180.
+- House contacts in bathroom and toilet: 1 run of 240 with the rule, 3 of 240 without. So the rule does not explain the elbow that brushed the bathroom wall in one earlier live run; its cause is not known.
+- The benches have no safety stop and no recovery.
+
+### Live, estimated position
+
+12 of 12 runs passed, no falls (final code, noise seed 39, 3 runs per case).
+
+| case | before (earlier version of the rule, noise 37, 38) | final code |
+|---|---|---|
+| the pilot case that fell | 4 of 4 | 3 of 3 |
+| 15 cm box behind the sill, going out | 0 of 4 | 3 of 3 |
+| the same box, coming back in | 1 of 2 | 3 of 3 |
+| door moved in mid-walk, goal in the bathroom | 1 of 2 | 3 of 3 |
+
+- Coming back in, the shoulder brushed the slider frame in all 3 runs (6 to 7 physics steps, allowed in doorways). In one of them the hip touched it for a single physics step, which the scoring does not count.
+- These cases were known while the rule was made, so they show that it works live, not how often.
+- Ordinary routes to the balcony (`pair_013`, `pair_081`, moved furniture) passed 6 of 6 with the earlier version. They were not repeated.
+- The PC went to sleep for 38 minutes during these runs. The run went on by itself afterwards. For long runs, sleep must be switched off.
+
+### Tuned values
+
+| value | setting | tuned on | checked on |
+|---|---|---|---|
+| run-in and landing | 45 and 50 cm, shorter where it is tight (down to 30 and 30) | bench seed 38 | 42-46 |
+| lean allowed in tight openings | up to 15 deg | bench seed 38 | 42-46 |
+| free room behind the landing | 45 cm long, 35 cm to each side, else 25 | box bench seeds 41, 44 | 45, 46 |
+| pause before turning (`line_settle`) | 0.6 s | box bench seed 44 | 45, 46 |
+| start counts as "at the step" | within 45 cm of the edge and 68 cm of the crossing | start bench seeds 40, 46 | 44 |
+| other `line_*` values | see `FollowerParams` | set by hand | - |
+
+### Limits
+
+- A thing close behind the sill can still be touched, or make the robot fall.
+- A few bench runs got stuck against a door post after starting very close to the sill. Live, the recovery is there to back out; that was not tested for this case.
+- The rule costs 1 to 2 s per crossing.
+- All 11 test files pass, with a new one for this rule (`tests/test_steps.py`). The named and doorway cases on the true position were run with an earlier version of the rule only: 131 of 136 finished runs passed, no falls.
+
+### Final test: not run (decision 169)
+
+The owner decided against the long final test and will test by hand instead. The success rates per scenario and "zero falls" are therefore not proven; the pilot had only 5 cases per scenario.

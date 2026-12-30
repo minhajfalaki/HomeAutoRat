@@ -25,6 +25,7 @@ from nav.costmap import CostMap
 from nav.navmap import NavMap
 from nav.planner import PlanResult, plan, segment_cost, without
 from nav.pose import PoseSource
+from nav.steps import square
 from nav.watchdog import Watchdog
 
 TERMINAL = ("idle", "arrived", "unreachable", "stuck", "fell")
@@ -40,6 +41,7 @@ class NavParams:
     follower: FollowerParams = dataclasses.field(default_factory=FollowerParams)
     touch_m: float = 0.5
     switch_gain: float = 0.15        # tuning
+    square_steps: bool = True        # cross floor steps squarely (nav/steps.py)
     tight_follow: bool = True        # give the follower the map's clearance (slow down, shorter look-ahead where tight)
 
 
@@ -136,9 +138,9 @@ class Navigator:
         goal = goal if goal is not None else (self.sub or self.goal)
         for contact in ((False,) if strict else (False, True)):
             cm = self.map.current(contact=True)[1] if contact else self.cm
-            r = plan(without(cm, [*self.avoid, *avoid], (x, y)), (x, y), goal[:2], self.p.snap, self.p.step)
+            free = without(cm, [*self.avoid, *avoid], (x, y)); r = plan(free, (x, y), goal[:2], self.p.snap, self.p.step)
             if r.ok:
-                return r, contact, cm
+                return square(self.map, free, r, self.p.step, on=self.follower.walking_line() if self.follower is not None else None) if self.p.square_steps else r, contact, cm
             first = first or (r, contact, cm)
         return first
 
@@ -150,9 +152,9 @@ class Navigator:
         self.result, self.contact, self.cm_path = r, contact, cm; self.stale = self.touched = False
         if self.follower is None:
             self.follower = PurePursuit(r.path, (self.sub or self.goal)[2], self.p.follower, fast=self.map.near_step(r.path),
-                                        clearance=self._clearance if self.p.tight_follow else None)
+                                        clearance=self._clearance if self.p.tight_follow else None, lines=r.lines)
         else:
-            self.follower.set_path(r.path, (self.sub or self.goal)[2], fast=self.map.near_step(r.path))
+            self.follower.set_path(r.path, (self.sub or self.goal)[2], fast=self.map.near_step(r.path), lines=r.lines)
         self.path_version += 1
         self.status, self.reason = "walking", ""
         self.events.append((t, what + (" (contact route)" if contact else "")))

@@ -28,6 +28,7 @@ from perception.robot import RobotModel
 from sensors.config import SensorConfig
 from sensors.rig import SensorRig
 from sensors.tof import zone_dirs
+from sim.nav_bridge import fixed_glass
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENE = ROOT / "model" / "scene_bhl_sensors.xml"
@@ -105,7 +106,7 @@ class EstimateStack:
         robot = robot_model()
         self.rig = SensorRig(m, self.sensor_cfg, seed=seed, camera=True, mode=emitter, lockstep=True, queue=True,
                              frame_filter=self._wants_frame)
-        self.matcher = MapMatcher(ref, robot.cam, MatchParams())
+        self.matcher = MapMatcher(ref, robot.cam, MatchParams()); self.matcher.set_glass(fixed_glass(m))
         # matching is driven here (map_modes empty), so that its result can arrive late; VO stays inside the estimator
         self.map_modes = ("passive",) if emitter == "passive" else ("active",)
         p0 = d.qpos[walker.bq:walker.bq + 3].copy(); R0 = quat_to_mat(d.qpos[walker.bq + 3:walker.bq + 7].copy())

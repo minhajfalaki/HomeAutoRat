@@ -32,6 +32,7 @@ class PlanResult:
     goal_snapped: float = 0.0            # how far the goal moved
     start_snapped: float = 0.0
     expanded: int = 0
+    lines: list = dataclasses.field(default_factory=list)      # straight pieces (from, to) over floor steps, to be walked squarely (nav/steps.py)
 
 
 def nearest_free(cm: CostMap, p, radius: float, comp: int | None = None):

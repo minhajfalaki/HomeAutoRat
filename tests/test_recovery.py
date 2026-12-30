@@ -3,6 +3,7 @@ exactly; new boxes are "seen" within 2 m, count as solid after 1 s and as change
 
     .venv/Scripts/python.exe tests/test_recovery.py       (or pytest)
 """
+import dataclasses
 import math
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ from nav.follower import FollowerParams
 from nav.grid import Boxes
 from nav.navigator import Navigator, NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
+from nav.planner import plan
 from nav.recovery import Recovery, Sight
 from nav.zones import PassageDoor
 from sim.supervisor import Rules, Supervisor
@@ -216,6 +218,16 @@ def test_a_brief_mark_is_waited_out():
         if 0.5 < w.t < 1.1: w.box[k] = 1
         else: w.box.pop(k, None)
     assert w.run(GOAL, each=blink) == "arrived" and not w.said("step 2") and w.nav.replans <= 1, w.rec.log
+
+
+def test_a_new_route_starts_straight():
+    """5f, the toilet doorway: a plan from a place off the middle began with a step to the side, and the push-off swung the robot into the frame."""
+    w = World(start=(2.6, 1.32, 0.0)); w.sup.set_goal(*GOAL, None, t=0.0); w.step(); r = w.rec; r.xy = np.array([w.x, w.y]); cm = w.map.current()[1]
+    jog = dataclasses.replace(plan(cm, tuple(r.xy), GOAL, 0.3, 0.1), path=np.array([[2.6, 1.32], [2.6, 1.40], [3.0, 1.40], [5.0, 1.40]])); P = r._joined(jog, cm).path
+    a = np.abs(np.degrees(np.arctan2(*np.diff(P[:6], axis=0).T[::-1]))); assert a.max() < 25 and np.allclose(P[0], r.xy) and np.allclose(P[-1], jog.path[-1]), P
+    r.xy = np.array([2.6, 0.75]); away = dataclasses.replace(jog, path=np.array([[2.6, 0.75], [2.6, 0.95], [3.3, 0.95], [5.0, 1.40]]))
+    x, _ = cm.spec.centre_of(*np.indices(cm.dist.shape)); tight = dataclasses.replace(cm, blocked=np.ones_like(cm.blocked), dist=np.where(x > 2.65, 0.0, 1.0))
+    assert r._joined(away, tight) is away                                        # the line comes nearer to something than the robot stands: left alone
 
 
 if __name__ == "__main__":

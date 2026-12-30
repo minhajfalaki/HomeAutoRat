@@ -65,7 +65,7 @@ def test_door_layer_and_map_have_no_simulator():
     # the bridge's map callback and its door models draw from the private copy, not from the running simulation
     src = (ROOT / "sim" / "nav_bridge.py").read_text(encoding="utf-8")
     for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.FunctionDef) and node.name in ("_movable", "passage_doors", "door_models", "fixed_part_points"):
+        if isinstance(node, ast.FunctionDef) and node.name in ("_movable", "passage_doors", "door_models", "fixed_part_points", "fixed_glass"):
             text = ast.get_source_segment(src, node)
             assert "self.d." not in text and "self.d," not in text and "d.qpos" not in text.replace("_belief.qpos", ""), node.name
 

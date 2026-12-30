@@ -28,6 +28,7 @@ robots:
       turn_wz_min: 1.0           # rad/s; slower turns on the spot often do not start
       turn_wz_max: 1.1
       launch_v: 0.4              # m/s for launch_s (0.8 s): 0.3 m/s is often not started from a stand, but kept up after this (decision 147)
+      look_launch: 0.35          # m, least look-ahead during that push-off: with the 0.2 m of tight places it swung round and into the door frame (tuning: decision 159)
       v_near: 0.3                # near things not in the house model; its slowest steady walk, about 0.25 m/s over the ground (owner, decision 147)
       v_push: 0.35               # pushing a house door open (owner, decision 147)
       v_back: 0.35               # backing up: at 0.3 it first lurches up to 5 cm forward

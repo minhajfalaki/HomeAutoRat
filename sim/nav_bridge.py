@@ -192,6 +192,17 @@ def fixed_part_points(m: mujoco.MjModel, step: float = 0.02) -> np.ndarray:
     return P[np.unique(np.floor(P / step).astype(int), axis=0, return_index=True)[1]]
 
 
+def fixed_glass(m: mujoco.MjModel) -> np.ndarray:
+    """(n, 3, 3): world triangles of the see-through surfaces of the house model that never move (panes, railings), for the map matcher."""
+    d = model_pose(m); out = [np.zeros((0, 3, 3))]
+    for g in range(m.ngeom):
+        if m.geom_group[g] != 1 or m.body_weldid[m.geom_bodyid[g]] != 0 or m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH or _opaque(m, g):
+            continue
+        k = m.geom_dataid[g]; V = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]] @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]
+        out.append(V[m.mesh_face[m.mesh_faceadr[k]:m.mesh_faceadr[k] + m.mesh_facenum[k]]])
+    return np.concatenate(out)
+
+
 def largest_region(free: np.ndarray) -> np.ndarray:
     """The largest 4-connected region of a mask that does not touch the grid's border (indoors)."""
     n, lab, stats, _ = cv2.connectedComponentsWithStats(free.astype(np.uint8), connectivity=4)
@@ -204,9 +215,11 @@ class SceneNav:
     """Everything the navigator needs from one MuJoCo scene with a walker in it."""
 
     def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict = DEFAULT_MANIFEST,
-                 cfg: MapConfig = MapConfig(), new_bodies=()):
+                 cfg: MapConfig = MapConfig(), new_bodies=(), loose_bodies=()):
         """new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
         and never count as floor; contacts with them are never allowed. For scoring: navigation is not told about them."""
+        # loose_bodies: names of bodies that are furniture of the house, cut free so that a test can move them (tools/scenario_world.py). The house model has them where they
+        # stand in the scene file: they are static on the map, wherever the simulation puts them.
         self.m, self.d, self.walker = m, d, walker
         man = manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
         self.robot = robot_geometry(m, walker)
@@ -223,8 +236,9 @@ class SceneNav:
             raise ValueError(f"new_bodies not in the scene: {new_bodies}")
         self.new_geoms = {g for g in coll if int(m.geom_bodyid[g]) in new}
         coll = [g for g in coll if g not in self.new_geoms]
-        self.static_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] == 0]
-        self.movable_geoms = [g for g in coll if m.body_weldid[m.geom_bodyid[g]] != 0]
+        loose = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in loose_bodies}; fixed = lambda g: m.body_weldid[m.geom_bodyid[g]] == 0 or int(m.geom_bodyid[g]) in loose
+        self.static_geoms = [g for g in coll if fixed(g)]
+        self.movable_geoms = [g for g in coll if not fixed(g)]
         band = (cfg.band_lo, self.robot.footprint.height + cfg.band_above_robot)
         self.doors = passage_doors(m, man, band)
         self._belief = model_pose(m)          # the house drawn at the door layer's values, for the map; never the simulation's data

@@ -26,6 +26,8 @@
   `hold_deadband` is left alone, so a noisy pose estimate does not drive the hold.
 - Rolling start (`launch_v`, 0 = off): from a stand, walk at least this fast for `launch_s` before slowing down. A policy may keep up a slow walk
   that it cannot start (SPEC_CHANGING_HOME 5e: legs_tucked and 0.3 m/s).
+- Straight pieces over floor steps (`lines`, from nav/steps.py): the way to one is not cut short, at its start the robot turns on the spot until it looks along it (within `line_go`), and
+  on it the follower holds the line at top speed and never turns on the spot. If it has to turn where the piece ends, it first slows down straight ahead (`line_settle`). Turning or curving while the feet meet the edge is what made the robot fall (SPEC_CHANGING_HOME 5f).
 - Arrival: within 0.10 m of the goal, stop moving forward, turn to the goal heading to within 5 deg, then stop.
 """
 from __future__ import annotations
@@ -77,6 +79,13 @@ class FollowerParams:
                                    # small vx/vy commands during a turn can stall it)
     launch_v: float = 0.0          # m/s, rolling start
     launch_s: float = 0.8
+    look_launch: float = 0.0       # m, least look-ahead during the rolling start (0 = as otherwise)
+    line_turn: float = math.radians(15)    # heading error at the start of a straight piece over a floor step that is turned away on the spot ...
+    line_go: float = math.radians(7)       # ... to within this
+    line_reach: float = 0.12               # m before that start where the piece begins to count
+    line_late: float = 0.20                # m into it: too late to stop and turn, the feet may be on the edge
+    line_wz: float = 0.6                   # rad/s, corrections on it
+    line_settle: float = 0.6               # s: slow down straight ahead after it before turning on the spot, or the robot swings sideways while it still rolls
     v_near: float = 0.25           # m/s, top speed within 1 m of things that are not in the house model (5e.4); never below v_min
     v_push: float = 0.15           # m/s, pushing a door (5e.6) ...
     v_back: float = 0.2            # ... and backing up (5e.7); config/robot.yaml has what the robot can do
@@ -85,11 +94,11 @@ class FollowerParams:
 
 class PurePursuit:
     def __init__(self, path: np.ndarray, goal_yaw: float | None, p: FollowerParams = FollowerParams(), cmd0=(0.0, 0.0, 0.0),
-                 fast: np.ndarray | None = None, clearance=None):
+                 fast: np.ndarray | None = None, clearance=None, lines=()):
         self.p = p
         self.clearance = clearance     # callable: (n, 2) world points -> (n,) distance to the nearest obstacle, m (or None)
         self.tight = 1.0               # 0 = as tight as tight_lo, 1 = clearance tight_hi or more
-        self.set_path(path, goal_yaw, fast)
+        self.set_path(path, goal_yaw, fast, lines)
         self.cmd = np.array(cmd0, float)
         self.phase = "track"
         self.look = path[-1].copy()
@@ -100,9 +109,10 @@ class PurePursuit:
         self.restarts = 0
         self.idle = 1.0                # s at zero command (a new follower starts from a stand, unless the caller knows better)
         self.launch_until = -1.0
+        self.settle_until = -1.0
         self.anchor = None             # where the current in-place turn began
 
-    def set_path(self, path: np.ndarray, goal_yaw: float | None, fast: np.ndarray | None = None) -> None:
+    def set_path(self, path: np.ndarray, goal_yaw: float | None, fast: np.ndarray | None = None, lines=()) -> None:
         self.path = np.asarray(path, float)
         self.fast = np.zeros(len(self.path), bool) if fast is None else np.asarray(fast, bool)
         seg = np.diff(self.path, axis=0)
@@ -112,6 +122,10 @@ class PurePursuit:
         end_yaw = float(self.heading[-1]) if len(self.heading) else 0.0
         self.goal_yaw = end_yaw if goal_yaw is None else float(goal_yaw)
         self.progress = 0.0
+        self.lines = []; k = 0                                          # [from, to (m along the path), heading, lined up]
+        for a, b in lines:
+            i = k + int(np.argmin(np.hypot(*(self.path[k:] - a).T))); k = i + int(np.argmin(np.hypot(*(self.path[i:] - b).T)))
+            self.lines.append([float(self.s[i]), float(self.s[k]), math.atan2(b[1] - a[1], b[0] - a[0]), False])
         if getattr(self, "phase", "track") != "align":
             self.phase = "track"
 
@@ -149,6 +163,18 @@ class PurePursuit:
         lo, hi = self.progress - self.p.fast_back, self.progress + self.p.fast_ahead
         return bool(self.fast[(self.s >= lo) & (self.s <= hi)].any())
 
+    def _line(self, yaw: float):
+        """The straight piece the robot is at the start of, or on; None = none."""
+        for l in self.lines:
+            if l[0] - self.p.line_reach <= self.progress < l[1] - 0.05:
+                err = abs(wrap(l[2] - yaw)); l[3] = l[3] or err < (self.p.line_go if self.phase == "turn" else self.p.line_turn) or self.progress > l[0] + self.p.line_late and err < self.p.turn_enter
+                return l
+        return None
+
+    def walking_line(self):
+        """End of the straight piece the robot is walking on or lining up with now, or None."""
+        return next((self._point_at(s1) for s0, s1, _, _ in self.lines if s0 - self.p.line_reach <= self.progress < s1 - 0.05), None)
+
     def remaining(self) -> float:
         return float(self.s[-1] - self.progress)
 
@@ -163,13 +189,21 @@ class PurePursuit:
             if d_goal < p.arrive_dist and self.remaining() < 0.3:
                 self.phase = "align"
         want = np.zeros(3)
-        phase_in = self.phase
+        phase_in = self.phase; landed = phase_in == "track" and any(l[1] - 0.1 <= self.progress < l[1] + 0.25 for l in self.lines)
         if self.phase == "align":
             err = wrap(self.goal_yaw - yaw)
             if abs(err) < p.heading_tol:
                 self.phase = "done"
             else:
                 want[2] = math.copysign(min(max(p.turn_gain * abs(err), p.turn_wz_min), p.turn_wz_max), err)
+        elif (line := self._line(yaw)) is not None:
+            self.look = self._point_at(line[1]); err = wrap(line[2] - yaw)
+            if not line[3]:                                                      # line up first
+                self.phase = "turn"; want[2] = math.copysign(min(max(p.turn_gain * abs(err), p.turn_wz_min), p.turn_wz_max), err)
+            else:
+                if self.phase == "turn":
+                    self.launch_until = self.t + p.launch_s
+                self.phase = "track"; want[0] = p.v_max; want[2] = float(np.clip(p.turn_gain * wrap(err - np.clip(self.e_lat, -0.2, 0.2)), -p.line_wz, p.line_wz))
         elif self.phase in ("track", "turn"):
             v_now = abs(self.cmd[0])
             L = p.look_min + (p.look_max - p.look_min) * min(v_now / p.v_max, 1.0)
@@ -178,7 +212,10 @@ class PurePursuit:
                 L = p.look_tight
             else:                                               # tight: between look_tight and the speed-based value
                 L = p.look_tight + (L - p.look_tight) * self.tight
-            self.look = self._point_at(self.progress + L)
+            if self.phase == "track" and (self.idle >= 0.2 or self.t < self.launch_until):       # fast, whatever the place: steer as for that speed
+                L = max(L, p.look_launch)
+            ahead = next((s0 for s0, _, _, _ in self.lines if s0 > self.progress), math.inf)
+            self.look = self._point_at(min(self.progress + L, max(ahead, self.progress + 0.05)))      # do not cut the corner into a straight piece
             dv = self.look - xy; Ld = float(np.hypot(*dv))
             if Ld < 1e-6:
                 alpha = 0.0
@@ -200,7 +237,7 @@ class PurePursuit:
                     self.launch_until = self.t + p.launch_s
                 if self.t < self.launch_until:
                     v = max(v, p.launch_v)
-                step = self.near_step()
+                step = self.near_step() and not ahead < self.progress + p.fast_ahead + 0.2       # the run-up to a straight piece is ordinary floor
                 if step:
                     v = p.v_max
                 want[0] = v
@@ -209,6 +246,8 @@ class PurePursuit:
         if self.phase in ("turn", "align") and p.hold_gain > 0:
             if self.anchor is None or phase_in not in ("turn", "align"):      # a new in-place turn: hold this point
                 self.anchor = xy.copy()
+            if self.phase == "turn" and (l := self._line(yaw)) is not None and not l[3]:      # lining up for a floor step: hold the start of the straight piece
+                self.anchor = self._point_at(l[0])
             ex, ey = self.anchor - xy; c, s = math.cos(yaw), math.sin(yaw)
             n = math.hypot(ex, ey)
             k = max(n - p.hold_deadband, 0.0) / n if n > 1e-9 else 0.0
@@ -217,6 +256,10 @@ class PurePursuit:
             want[1] = float(np.clip(p.hold_gain * (-s * ex + c * ey), -p.hold_max, p.hold_max))
         else:
             self.anchor = None
+        if landed and self.phase in ("turn", "align"):
+            self.settle_until = self.t + p.line_settle
+        if self.t < self.settle_until and self.phase != "done":
+            want[:] = 0.0
         step = np.array(p.accel) * dt
         cmd = self.cmd.copy()
         if want[0] >= p.v_min and cmd[0] < p.v_min:       # from rest: step up past the dead zone, do not creep through it

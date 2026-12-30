@@ -156,7 +156,10 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
     from sim.flight import FlightRecorder
     from sim.scene import reset_scene
     W = _world(); m, d, w, sn = W["m"], W["d"], W["w"], W["sn"]
-    reset_scene(m, d); set_doors(m, d, case.get("doors")); mujoco.mj_forward(m, d)
+    reset_scene(m, d); set_doors(m, d, case.get("doors"))
+    if case.get("setup"):                    # tools/scenario_eval.py, in this process only: what stands elsewhere than in the house model
+        case["setup"](m, d, sn)
+    mujoco.mj_forward(m, d)
     # the map draws doors from the door layer. Without the camera (true pose) nothing can see them, so the case states them at the start
     sn.new_start(case.get("doors") if case.get("est") is None else None)
     wall_case = time.perf_counter()
@@ -206,7 +209,7 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         rig = stack.rig if stack is not None else tof.rig if tof is not None else None
         cfg = stack.sensor_cfg if stack is not None else tof.sensor_cfg if tof is not None else None
         fr = box["fr"] = FlightRecorder(
-            fdir, run_name(case), meta=dict(case={k: v for k, v in case.items() if k != "hook"}, scene=str(SCENE)),
+            fdir, run_name(case), meta=dict(case={k: v for k, v in case.items() if k not in ("hook", "setup")}, scene=str(SCENE)),
             enc_names=rig.enc.names if rig else None, K=stack.rig.cam.K if stack is not None else None,
             config=None if cfg is None else dict(raw=cfg.raw, overrides=cfg.overrides), biases=rig.biases() if stack is not None else None)
     n_ev = 0
@@ -541,15 +544,15 @@ def _init():
     _world()
 
 
-def each_result(todo: list[dict], workers: int):
+def each_result(todo: list[dict], workers: int, init=None, run=None):
     """Results as they come. A worker process that dies (out of memory, usually) breaks the pool at once instead of hanging the run: what was not finished
     goes to a new pool with one worker fewer; a run that was under way in three broken pools is reported as lost."""
     from concurrent.futures import ProcessPoolExecutor, as_completed
     from concurrent.futures.process import BrokenProcessPool
     left = {run_name(c): c for c in todo}; tries = dict.fromkeys(left, 0)
     while left:
-        ex = ProcessPoolExecutor(max(1, min(workers, len(left))), mp_context=mp.get_context("spawn"), initializer=_init)
-        fs = {ex.submit(_run, c): n for n, c in left.items()}
+        ex = ProcessPoolExecutor(max(1, min(workers, len(left))), mp_context=mp.get_context("spawn"), initializer=init or _init)
+        fs = {ex.submit(run or _run, c): n for n, c in left.items()}
         try:
             for f in as_completed(fs):
                 r = f.result(); left.pop(fs[f]); yield r

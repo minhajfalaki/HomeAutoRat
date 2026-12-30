@@ -77,6 +77,10 @@ class NavMap:
         dx = (np.abs(np.diff(self.floor_h, axis=1)) >= cfg.step_min) & reach[:, 1:] & reach[:, :-1]
         e[1:] |= dy; e[:-1] |= dy; e[:, 1:] |= dx; e[:, :-1] |= dx
         self.step_edges = e
+        h = self.floor_h
+        for ax in (0, 1):                                       # slope of the floor, smoothed over 5 cells: across an edge, whatever part of it is within reach
+            h = sum(np.roll(h, k, ax) for k in (-2, -1, 0, 1, 2)) / 5
+        self.step_slope = np.stack(np.gradient(h)[::-1], -1)     # (ny, nx, 2): x, y
         self.step_zone = distance_field(e, cfg.res, cfg.step_reach + cfg.res) <= cfg.step_reach if e.any() else e
         self._cache: OrderedDict[str, CostMap] = OrderedDict()
         self._house: OrderedDict[str, tuple] = OrderedDict()       # joint-state hash -> (movable cells, distance to the house, to movable parts)

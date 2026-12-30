@@ -78,6 +78,7 @@ class RecoveryParams:
     near_goal: float = 0.15          # m: stopped this close to the goal, by something just beyond it, is arrived (the follower itself arrives within 0.10)
     face_tol: float = math.radians(20)       # farther off its way than this, a robot that cannot walk off straight ahead turns to it first
     face_tries: int = 3
+    join_m: float = 0.35             # m: a route taken from a stand begins with one straight line to the point this far along it (0 = as planned), where that is free
     clear_m: float = 0.8
     avoid_r: float = 0.35
     felt_r: float = 0.60             # m round what only the forward range saw: a point is known, not how wide the thing is
@@ -222,7 +223,18 @@ class Recovery:
         self.trouble.rung = max(self.trouble.rung, 1); self._climb(t)
 
     def _walk_on(self, r, t, mode: str = "") -> None:
-        self._go("follow", mode, t); self.nav.blocker = None; self.nav.follow(*r, t, "replanned"); self.nav.replans += 1
+        self._go("follow", mode, t); self.nav.blocker = None; self.nav.follow(self._joined(r[0], r[2]), *r[1:], t, "replanned"); self.nav.replans += 1
+
+    def _joined(self, r, cm):
+        """The route with its first `join_m` made one straight line, if that is free and no nearer to anything than the robot stands. A plan from a place off the middle of a doorway begins with a short step to the side;
+        the push-off is too quick for it: the robot swung round after it and into the wall. The line is also the way the robot has turned to (`_bearing`)."""
+        P = r.path; s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+        if self.p.join_m <= 0 or s[-1] <= self.p.join_m or r.lines and np.hypot(*(r.lines[0][0] - self.xy)) < 2 * self.p.join_m:      # a floor step comes first: leave its run-in alone
+            return r
+        q = np.array([np.interp(self.p.join_m, s, P[:, i]) for i in (0, 1)]); line = self.xy + np.linspace(0, 1, 5)[:, None] * (q - self.xy)
+        w = np.linspace(line[0], line[-1], 40); iy, ix = cm.spec.cell_of(w[:, 0], w[:, 1]); near = cm.dist[iy, ix]
+        bad = cm.blocked[iy, ix] & (near < near[0] - cm.spec.res / 2) if cm.blocked[iy[0], ix[0]] else cm.blocked[iy, ix]      # it may stand too near something already: then no nearer
+        return r if bad.any() else dataclasses.replace(r, path=np.vstack([line, P[s > self.p.join_m + 0.02]]))
 
     def _bearing(self, path: np.ndarray) -> float:
         """Where this path leads from here (0.35 m along it), world."""
