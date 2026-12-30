@@ -78,8 +78,8 @@ class Film:
         self.rec.cam.distance, self.rec.cam.elevation, self.rec.cam.azimuth = 3.8, -80.0, 90.0      # north up, as the map; from the side walls hide it
         self.rec.opt.geomgroup[3] = 0                                    # the textured house, not its collision boxes
         self.out = cv2.VideoWriter(str(self.path), cv2.VideoWriter_fourcc(*"mp4v"), self.FPS, (self.W + self.H, self.H + 90))
-        for q, mp, png, texts in self.shots:
-            self.d.qpos[:] = q; self.d.mocap_pos[:] = mp; mujoco.mj_forward(self.m, self.d); self.rec.r.update_scene(self.d, self.rec.cam, self.rec.opt)
+        for q, mp, *mq, png, texts in self.shots:
+            self.d.qpos[:] = q; self.d.mocap_pos[:] = mp; self.d.mocap_quat[:] = mq[0] if mq else self.d.mocap_quat; mujoco.mj_forward(self.m, self.d); self.rec.r.update_scene(self.d, self.rec.cam, self.rec.opt)
             img = np.full((self.H + 90, self.W + self.H, 3), 28, np.uint8); img[:self.H, :self.W] = cv2.cvtColor(self.rec.r.render(), cv2.COLOR_RGB2BGR); img[:self.H, self.W:] = cv2.imdecode(png, 1)
             for s, x, y, k, c in texts:
                 cv2.putText(img, s, (x, y), cv2.FONT_HERSHEY_SIMPLEX, k, c, 1, cv2.LINE_AA)
@@ -95,7 +95,7 @@ class Film:
         col = (90, 90, 255) if nav.status == "blocked" else (120, 230, 130) if nav.status == "arrived" else (235, 235, 235); texts = []; put = lambda *a: texts.append(a)
         put(text, 12, self.H + 26, .65, col); put(f"last step: {last}", 12, self.H + 52, .5, (170, 170, 170)); put(f"{self.d.time:5.1f} s   {np.hypot(*cmd[:2]):.2f} m/s", self.W + self.H - 210, self.H + 26, .6, (200, 200, 200))
         put(self.title, 12, self.H + 78, .5, (255, 255, 255))
-        self.shots.append((self.d.qpos.copy(), self.d.mocap_pos.copy(), cv2.imencode(".png", self.map(nav, rec))[1], texts))
+        self.shots.append((self.d.qpos.copy(), self.d.mocap_pos.copy(), self.d.mocap_quat.copy(), cv2.imencode(".png", self.map(nav, rec))[1], texts))
 
     def map(self, nav, rec, half=2.4) -> np.ndarray:
         cm = nav.cm; sp = self.sn.map.spec; x, y, yaw = nav.pose_src.pose(); k = self.H / (2 * half); o = self.sn.obstacles

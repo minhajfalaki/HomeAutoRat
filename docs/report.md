@@ -1410,3 +1410,18 @@ It works from the map's step edges only: no room names, no coordinates.
 ### Final test: not run (decision 169)
 
 The owner decided against the long final test and will test by hand instead. The success rates per scenario and "zero falls" are therefore not proven; the pilot had only 5 cases per scenario.
+
+### Recording of a task chain (`docs/renders/changing_5f/task_chain.mp4`, `tools/chain_demo.py`)
+
+Four tasks in one run, 2 min 22 s, at the robot's own speed, on the estimated position (noise seed 30). Left: the robot. Right: its own map (magenta: remembered changes, orange: new marks, blue: route).
+The robot starts each task by itself. Between tasks a script moves things, and the robot is not told.
+
+| task | what has changed | result |
+|---|---|---|
+| living room to kitchen | a dining chair moved, a 30 cm box on the way | goes round both, 42 s |
+| kitchen to hall | the box moved | goes round it, 29 s |
+| hall to guest bedroom | the box gone, the door half open (34 deg) | backs up, looks around, pushes the door open and goes through, 24 s |
+| guest bedroom to living room | a new 25 cm box behind the door | stops once at the door, replans, goes round the box, 45 s |
+
+First attempt, one run; the places were chosen by hand so that a way exists. No fall and no box or chair touched. The changes layer had every change right at the end of each task.
+In the bedroom doorway its shoulders brushed the frame and the door, which the scoring allows there. On the way out it was held up by that once ("no progress") and freed itself.
