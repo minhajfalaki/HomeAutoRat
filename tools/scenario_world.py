@@ -12,7 +12,7 @@ The house model that navigation uses (map, reference cloud) still has every piec
 """
 from __future__ import annotations
 
-import argparse, json, sys
+import argparse, hashlib, json, sys
 from pathlib import Path
 
 import mujoco
@@ -163,6 +163,21 @@ def merge(cubes: set) -> list[tuple[np.ndarray, np.ndarray]]:
                     left.discard((x, y, z))
         out.append((np.array(a), np.array(b)))
     return out
+
+
+def key() -> str:
+    """Of everything the world is made from: a house that was changed needs a new one."""
+    h = hashlib.sha1()
+    for f in [Path(__file__), ROOT / "model/bhl_sensors.xml", HOUSE.yaml, *sorted(HOUSE.build.glob("*.xml"))]:
+        if f.exists(): h.update(f.name.encode() + f.read_bytes())
+    return h.hexdigest()
+
+
+def ensure(out: Path = OUT) -> None:
+    """Builds the world if there is none, or if it is of the house as it was before."""
+    k = out / "world.key"; now = key()
+    if (out / "world.mjb").exists() and k.exists() and k.read_text() == now: return
+    k.unlink(missing_ok=True); build(out); k.write_text(now)
 
 
 def build(out: Path = OUT) -> dict:

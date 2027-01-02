@@ -50,8 +50,7 @@ def load_world() -> dict:
     """The world, once per process, in the form tools/nav_eval.py uses."""
     if not NE._W:
         from robot.walker import Walker
-        if not (SW.OUT / "world.mjb").exists():
-            SW.build()
+        SW.ensure()
         w = json.load(open(SW.OUT / "world.json")); m = mujoco.MjModel.from_binary_path(str(SW.OUT / "world.mjb")); d = mujoco.MjData(m); reset_scene(m, d); wk = Walker(m, d)
         NE._W.update(m=m, d=d, w=wk, sn=SceneNav(m, d, wk, new_bodies=[t["name"] for t in w["things"]], loose_bodies=[p["name"] for p in w["pieces"]]), info=w)
     return NE._W

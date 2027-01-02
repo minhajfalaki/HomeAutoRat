@@ -21,7 +21,7 @@ from package import ROOT, hull  # noqa: E402,F401  (first: it sets the import pa
 from glb_read import GLB  # noqa: E402
 
 # kg per m2 of leaf, damping, friction loss: STANDARD.md section 6
-LEAF = dict(wood=(12., .5, 0), glass=(25., .5, 0), cupboard=(10., .5, 0), metal=(20., .5, 0)); DRAWER = (2., .5, 0)
+LEAF = dict(wood=(12., .5, .5), glass=(25., .5, 1.), cupboard=(10., .5, .2), metal=(20., .5, 1.)); DRAWER = (2., .5, 1.5); SLIDING = .2       # SLIDING: N per kg of a sliding door
 
 
 @dataclasses.dataclass
@@ -333,10 +333,11 @@ class Package:
         for i in (*leaf, *more): self.node[i] = name; self.solids.add(i)
         for s in fit(self._p(more))[0] if more else []: self.add(s, name)
         d, damp, fric = DRAWER if weight == "drawer" else LEAF[weight or (material if material in LEAF else "wood")]; given = [k for k, v in (("mass", mass),) if v is None] + ["damping", "frictionloss"]; r = lambda v: [round(float(a), 5) for a in v]
+        kg = round(float(mass if mass is not None else d if weight == "drawer" else max(.3, d * w[0] * w[1])), 2); fric = round(SLIDING * kg, 1) if kind == "slide" and weight != "drawer" else fric
         if kind != "fixed" and pivot is None and kind == "slide": pivot = b["pos"]
         e = dict(name=name, room=room, storey=storey, kind=kind, **({"passage": True} if passage else {}))
         if kind != "fixed": e.update(pivot=r(pivot), axis=[float(a) for a in axis], open_sign=open_sign, range=[float(a) for a in range], initial_value=float(start))
-        e.update(material=material, size_wh_m=r(w), thickness_m=round(float(h[thin]), 4), **({"handle_site": r(handle)} if handle is not None else {}), mass=round(float(mass if mass is not None else d if weight == "drawer" else max(.3, d * w[0] * w[1])), 2), damping=damp, frictionloss=fric, defaults=given, latch=None, closer=None, break_force=None, swing=dict(status=swing, **({"evidence": evidence} if evidence else {})), **fields); self.parts.append(e)
+        e.update(material=material, size_wh_m=r(w), thickness_m=round(float(h[thin]), 4), **({"handle_site": r(handle)} if handle is not None else {}), mass=kg, damping=damp, frictionloss=fric, defaults=given, latch=None, closer=None, break_force=None, swing=dict(status=swing, **({"evidence": evidence} if evidence else {})), **fields); self.parts.append(e)
 
     def thing(self, name, ids, kind="furniture", storey="ground", mass=3.0, friction=.5) -> None:
         """A loose piece of furniture, or with kind='objects' a small object."""

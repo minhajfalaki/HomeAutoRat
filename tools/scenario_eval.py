@@ -278,8 +278,7 @@ def main():
     done = {(r["case"], r["rep"]) for r in map(json.loads, open(F))} if F.exists() else set(); left = [c for c in todo if (c["name"], c["rep"]) not in done]
     if not left:
         print("all finished"); return report(out, None)
-    if not (SC.SW.OUT / "world.mjb").exists():
-        SC.SW.build()
+    SC.SW.ensure()
     f = free_gb(); n = a.workers or int(min(3, max(1, (f - SPARE_GB) // RUN_GB))); print(f"{len(left)} of {len(todo)} runs to do, {f:.1f} GB free, {n} worker(s)", flush=True); t0 = time.time()
     for i, r in enumerate(NE.each_result(left, n, init=_init, run=run_one), 1):
         r.setdefault("case", r["name"]); r.setdefault("scenario", r.get("kind", "")); r.setdefault("why", r["reason"]); r.setdefault("pass", False)

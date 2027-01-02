@@ -367,7 +367,7 @@ parts:
   - 1.03
   mass: 22.4
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -405,7 +405,7 @@ parts:
   - 1.03
   mass: 19.6
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -443,7 +443,7 @@ parts:
   - 1.03
   mass: 14.7
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -481,7 +481,7 @@ parts:
   - 1.03
   mass: 22.0
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -519,7 +519,7 @@ parts:
   - 1.03
   mass: 19.6
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -557,7 +557,7 @@ parts:
   - 1.048
   mass: 19.4
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -595,7 +595,7 @@ parts:
   - 1.03
   mass: 17.1
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -633,7 +633,7 @@ parts:
   - 3.75
   mass: 19.6
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults:
   - damping
   - frictionloss
@@ -671,7 +671,7 @@ parts:
   - 1.05
   mass: 58.3
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 11.7
   defaults:
   - damping
   - frictionloss
@@ -708,7 +708,7 @@ parts:
   - 0.445
   mass: 5.5
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.2
   defaults:
   - damping
   - frictionloss
@@ -745,7 +745,7 @@ parts:
   - 0.735
   mass: 4.1
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 1.5
   defaults:
   - damping
   - frictionloss
@@ -782,7 +782,7 @@ parts:
   - 0.46
   mass: 4.1
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 1.5
   defaults:
   - damping
   - frictionloss
@@ -819,7 +819,7 @@ parts:
   - 0.17
   mass: 4.2
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 1.5
   defaults:
   - damping
   - frictionloss
@@ -856,7 +856,7 @@ parts:
   - 0.445
   mass: 5.5
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.2
   defaults:
   - damping
   - frictionloss
@@ -893,7 +893,7 @@ parts:
   - 0.4
   mass: 4.5
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.2
   defaults:
   - damping
   - frictionloss
@@ -930,7 +930,7 @@ parts:
   - 1.01
   mass: 10.7
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.2
   defaults:
   - damping
   - frictionloss
@@ -967,7 +967,7 @@ parts:
   - 1.01
   mass: 10.7
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.2
   defaults:
   - damping
   - frictionloss

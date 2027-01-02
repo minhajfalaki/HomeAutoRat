@@ -79,7 +79,8 @@ def wall(p, q, thick, z0, z1, *openings, mat="plaster") -> None:
 
 def part(name, room, kind, pivot, axis, sign, rng, start, wh, t, site, mass, material="wood", storey="ground", latch="none", **more):
     r = lambda v: [round(float(a), 5) for a in v]
-    PARTS.append(dict(name=name, room=room, storey=storey, kind=kind, **more, pivot=r(pivot), axis=axis, open_sign=sign, range=rng, initial_value=start, material=material, size_wh_m=r(wh), thickness_m=t, handle_site=r(site), mass=round(mass, 1), damping=.5, frictionloss=0, defaults=["damping", "frictionloss"], latch=latch, closer=None, break_force=None, swing=dict(status="approved")))
+    loss = (.5 if more.get("passage") else .2) if kind == "hinge" else round(.2 * mass, 1) if more.get("passage") else 1.5      # STANDARD.md section 6
+    PARTS.append(dict(name=name, room=room, storey=storey, kind=kind, **more, pivot=r(pivot), axis=axis, open_sign=sign, range=rng, initial_value=start, material=material, size_wh_m=r(wh), thickness_m=t, handle_site=r(site), mass=round(mass, 1), damping=.5, frictionloss=loss, defaults=["damping", "frictionloss"], latch=latch, closer=None, break_force=None, swing=dict(status="approved")))
 
 
 def door(name, room, hinge, end, side, wall_t, top, rng, start, z=0.0, thick=.04, mat="birch", storey="ground", latch="lever") -> None:

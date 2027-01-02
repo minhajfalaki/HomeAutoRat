@@ -199,7 +199,7 @@ Never take floors from `solid`: 5 mm matter there. Measure and use `slab`.
 
 ## 7. Default weights and friction
 
-For parts see STANDARD.md, section 6; `part(..., weight="wood" | "glass" | "cupboard" | "metal" | "drawer")` fills them in and lists them in `defaults`. Metal doors: 20 kg per m².
+For parts see STANDARD.md, section 6; `part(..., weight="wood" | "glass" | "cupboard" | "metal" | "drawer")` fills them in and lists them in `defaults`. Metal doors: 20 kg per m², friction loss as for glass.
 
 For loose things: volume of the solid material times its density, or the weight of a usual one. None of these values was measured here.
 

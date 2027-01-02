@@ -64,7 +64,7 @@ parts:
   handle_site: [4.0, 1.83, 1.03]
   mass: 19.5
   damping: 0.5
-  frictionloss: 0
+  frictionloss: 0.5
   defaults: [mass, damping, frictionloss]
   latch: null
   closer: null

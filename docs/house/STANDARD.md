@@ -110,12 +110,13 @@ A folding door is two parts; the second names the first as its `parent`. The cod
 
 | Default | Mass | Damping | Friction loss |
 | --- | --- | --- | --- |
-| Inner door, wood | 12 kg per m² of leaf | 0.5 N·m·s/rad | 0 |
-| Door or panel, glass | 25 kg per m² | 0.5 | 0 |
-| Cupboard door | 10 kg per m² | 0.5 | 0 |
-| Drawer | 2 kg, empty | 0.5 N·s/m | 0 |
+| Inner door, wood | 12 kg per m² of leaf | 0.5 N·m·s/rad | 0.5 N·m |
+| Door or panel, glass | 25 kg per m² | 0.5 | 1 N·m |
+| Sliding door, any material | as above | 0.5 N·s/m | 0.02 of its weight: 0.2 N per kg |
+| Cupboard door | 10 kg per m² | 0.5 | 0.2 N·m |
+| Drawer | 2 kg, empty | 0.5 N·s/m | 1.5 N |
 
-The values for wood and drawers are those of the flat (cupboard doors: its median). Glass is 10 mm thick at 2500 kg/m³. None has been measured on a real door.
+The values for wood and drawers are those of the flat (cupboard doors: its median). Glass is 10 mm thick at 2500 kg/m³. None has been measured on a real door. The friction losses are estimates (docs/decisions.md 250); without any, a door glides on for metres after a light touch.
 
 ## 7. Appearance
 

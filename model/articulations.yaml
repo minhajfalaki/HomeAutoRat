@@ -27,7 +27,7 @@ parts:
   open_dir: [-1.0, -0.001]
   handle_site: [1.7862, 6.5568, 1.0255]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -59,7 +59,7 @@ parts:
   open_dir: [-0.001, 1.0]
   handle_site: [2.446, 7.5056, 1.0255]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -91,7 +91,7 @@ parts:
   open_dir: [-0.0, -1.0]
   handle_site: [2.4439, 5.8808, 1.0244]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -123,7 +123,7 @@ parts:
   open_dir: [1.0, -0.0]
   handle_site: [6.4567, 5.0885, 1.0255]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -155,7 +155,7 @@ parts:
   open_dir: [1.0, -0.0]
   handle_site: [7.4471, 8.41, 1.0255]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -187,7 +187,7 @@ parts:
   open_dir: [-0.001, 1.0]
   handle_site: [8.4163, 5.8682, 1.0266]
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -254,7 +254,7 @@ parts:
   size_wh_m: [1.454, null]
   source: work/doors_found.json (Step 1a)
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 5.0
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -301,7 +301,7 @@ parts:
   handle_site: [8.9729, 5.3251, 1.5328]
   handle_count: 2
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -333,7 +333,7 @@ parts:
     top_z: 0.8771
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -366,7 +366,7 @@ parts:
   handle_site: [8.9729, 2.7095, 1.5328]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -398,7 +398,7 @@ parts:
     top_z: 0.8771
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -431,7 +431,7 @@ parts:
   handle_site: [8.9729, 2.6468, 1.5328]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -464,7 +464,7 @@ parts:
   handle_site: [8.9729, 5.4018, 2.1186]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -497,7 +497,7 @@ parts:
   handle_site: [8.9729, 5.3251, 2.1186]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -530,7 +530,7 @@ parts:
   handle_site: [9.1159, 4.5265, 2.157]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -563,7 +563,7 @@ parts:
   handle_site: [9.1159, 3.5744, 2.157]
   handle_count: 3
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -596,7 +596,7 @@ parts:
   handle_site: [8.9729, 2.713, 2.1186]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -629,7 +629,7 @@ parts:
   handle_site: [8.9729, 2.6485, 2.1186]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -660,7 +660,7 @@ parts:
   handle_site: [6.3026, 8.807, 0.4262]
   handle_count: 2
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -693,7 +693,7 @@ parts:
   handle_site: [7.7556, 9.3831, 0.7585]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -726,7 +726,7 @@ parts:
   handle_site: [7.8579, 9.3831, 0.7586]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -757,7 +757,7 @@ parts:
   handle_site: [8.4392, 9.3831, 0.2658]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -788,7 +788,7 @@ parts:
   handle_site: [8.4392, 9.3831, 0.4525]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -819,7 +819,7 @@ parts:
   handle_site: [8.4392, 9.3831, 0.6394]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -850,7 +850,7 @@ parts:
   handle_site: [8.4392, 9.3831, 0.826]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -883,7 +883,7 @@ parts:
   handle_site: [9.0756, 9.3831, 0.7585]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -916,7 +916,7 @@ parts:
   handle_site: [9.1778, 9.3831, 0.7586]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -948,7 +948,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -980,7 +980,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1012,7 +1012,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1044,7 +1044,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1076,7 +1076,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1109,7 +1109,7 @@ parts:
   handle_site: [6.6821, 10.1981, 0.9002]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.0
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1140,7 +1140,7 @@ parts:
   handle_site: [7.6692, 10.2691, 0.2658]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1171,7 +1171,7 @@ parts:
   handle_site: [7.6692, 10.2691, 0.4525]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1202,7 +1202,7 @@ parts:
   handle_site: [7.6692, 10.2691, 0.6394]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1233,7 +1233,7 @@ parts:
   handle_site: [7.6692, 10.2691, 0.826]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1264,7 +1264,7 @@ parts:
   handle_site: [8.4117, 10.2691, 0.3629]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1295,7 +1295,7 @@ parts:
   handle_site: [8.4117, 10.2691, 0.6468]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1326,7 +1326,7 @@ parts:
   handle_site: [8.4117, 10.2691, 0.826]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1359,7 +1359,7 @@ parts:
   handle_site: [9.1855, 10.2691, 0.7586]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1392,7 +1392,7 @@ parts:
   handle_site: [9.288, 10.2691, 0.7586]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1425,7 +1425,7 @@ parts:
   handle_site: [8.366, 10.4439, 1.7098]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1458,7 +1458,7 @@ parts:
   handle_site: [8.4573, 10.4439, 1.7098]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1490,7 +1490,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1522,7 +1522,7 @@ parts:
     top_z: 2.3982
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1554,7 +1554,7 @@ parts:
     top_z: 0.5381
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1584,7 +1584,7 @@ parts:
     top_z: 0.7644
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1617,7 +1617,7 @@ parts:
     top_z: 0.5381
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1647,7 +1647,7 @@ parts:
     top_z: 0.7644
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1679,7 +1679,7 @@ parts:
   handle_site: [5.235, 4.137, 0.275]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1712,7 +1712,7 @@ parts:
   handle_site: [5.9459, 3.5046, 0.7132]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1745,7 +1745,7 @@ parts:
   handle_site: [5.9459, 3.4349, 0.7132]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1778,7 +1778,7 @@ parts:
   handle_site: [5.9284, 2.6061, 1.0445]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1811,7 +1811,7 @@ parts:
   handle_site: [5.9284, 2.5456, 1.0445]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1841,7 +1841,7 @@ parts:
     top_z: 1.8118
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1872,7 +1872,7 @@ parts:
   handle_site: [6.0226, 4.2231, 1.871]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1903,7 +1903,7 @@ parts:
   handle_site: [6.0226, 4.1533, 1.871]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1936,7 +1936,7 @@ parts:
   handle_site: [6.0226, 3.3512, 1.7944]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -1969,7 +1969,7 @@ parts:
   handle_site: [6.0226, 3.2815, 1.7944]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2002,7 +2002,7 @@ parts:
   handle_site: [5.9459, 2.6049, 1.8361]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2035,7 +2035,7 @@ parts:
   handle_site: [5.9459, 2.5456, 1.8361]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2065,7 +2065,7 @@ parts:
     top_z: 0.2317
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2099,7 +2099,7 @@ parts:
   handle_site: [1.3459, 8.377, 0.0475]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2132,7 +2132,7 @@ parts:
   handle_site: [2.319, 7.1107, 0.7515]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2165,7 +2165,7 @@ parts:
   handle_site: [2.319, 7.0549, 0.7515]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2198,7 +2198,7 @@ parts:
   handle_site: [0.3475, 10.5956, 0.445]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2231,7 +2231,7 @@ parts:
   handle_site: [0.4985, 9.5752, 0.0227]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2264,7 +2264,7 @@ parts:
   handle_site: [1.6668, 8.1553, 0.6609]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2295,7 +2295,7 @@ parts:
   handle_site: [2.6071, 10.3903, 0.1406]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2326,7 +2326,7 @@ parts:
   handle_site: [2.6071, 9.6181, 0.1414]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2358,7 +2358,7 @@ parts:
     top_z: 2.5148
   handle_site: null
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2391,7 +2391,7 @@ parts:
   handle_site: [2.6288, 8.5664, 0.9621]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2424,7 +2424,7 @@ parts:
   handle_site: [1.3498, 8.5795, 0.1125]
   handle_count: 2
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2455,7 +2455,7 @@ parts:
   handle_site: [2.312, 4.9171, 0.1588]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2486,7 +2486,7 @@ parts:
   handle_site: [2.312, 4.3137, 0.1588]
   handle_count: 3
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2517,7 +2517,7 @@ parts:
   handle_site: [2.312, 3.7139, 0.1588]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2548,7 +2548,7 @@ parts:
   handle_site: [1.1926, 2.7723, 0.6452]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 1.5
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2581,7 +2581,7 @@ parts:
   handle_site: [2.8159, 2.8212, 1.2503]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2614,7 +2614,7 @@ parts:
   handle_site: [2.9031, 2.8212, 1.2503]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2647,7 +2647,7 @@ parts:
   handle_site: [2.8194, 2.8212, 2.1692]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
@@ -2680,7 +2680,7 @@ parts:
   handle_site: [2.8996, 2.8212, 2.1692]
   handle_count: 1
   damping: 0.5
-  frictionloss: 0.0
+  frictionloss: 0.2
   armature: 0.01
   stiffness: 0.0
   springref: 0.0
