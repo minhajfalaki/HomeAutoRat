@@ -1,0 +1,2 @@
+# The house every program uses when none is named: a folder in houses/. Another one: --house <name or path> on any program, or the environment variable ROBORAT_HOUSE.
+house: flat

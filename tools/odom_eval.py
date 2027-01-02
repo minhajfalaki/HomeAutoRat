@@ -34,6 +34,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 from perception.geometry import quat_to_mat, rot_z, wrap, yaw_of
 from perception.imu import Strapdown
@@ -202,7 +203,7 @@ def floor_plan():
         from robot.walker import Walker
         from sim.nav_bridge import SceneNav
         from sim.scene import load_scene, reset_scene
-        m, d = load_scene(ROOT / "model/scene_bhl_sensors_nav.xml"); w = Walker(m, d); sn = SceneNav(m, d, w); reset_scene(m, d)
+        m, d = load_scene(HOUSE.sensors_nav); w = Walker(m, d); sn = SceneNav(m, d, w); reset_scene(m, d)
         _, cm = sn.map.current(); g = cm.spec
         return cm.occ, (g.x0, g.x0 + g.nx * g.res, g.y0, g.y0 + g.ny * g.res)
     except Exception as e:                                   # the plots work without it

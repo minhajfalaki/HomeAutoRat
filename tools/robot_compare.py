@@ -12,7 +12,9 @@ import numpy as np, yaml
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser(); ap.add_argument("runs", nargs="+"); ap.add_argument("--out"); a = ap.parse_args()
 R = {n: json.load(open(Path(f) / "results.json")) for n, f in (x.split("=", 1) for x in a.runs)}
-HOUSE = {p["name"] for p in yaml.safe_load(open(ROOT / "model/articulations.yaml", encoding="utf-8"))["parts"] if p.get("passage")}
+sys.path.insert(0, str(ROOT))
+from sim.house import HOUSE as THIS  # noqa: E402
+HOUSE = {p["name"] for p in yaml.safe_load(open(THIS.yaml, encoding="utf-8"))["parts"] if p.get("passage")}
 reach = set.intersection(*[{r["name"] for r in rs if r["expected"] == "reachable"} for rs in R.values()])
 
 

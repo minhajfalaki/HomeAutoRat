@@ -26,6 +26,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from robot.walker import Walker, CMD_LIMIT          # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 from sim.scene import load_scene, reset_scene       # noqa: E402
 
 OUT = ROOT / "work/floor_walk"; DOC = ROOT / "docs/renders/floor_walk"
@@ -114,7 +115,7 @@ def wrap(a):
 
 def run_case(case, kind, record=True):
     if kind == "apartment":
-        m, d = load_scene(ROOT / "model/scene_bhl_apartment.xml")
+        m, d = load_scene(HOUSE.robot)
     else:
         m, d = bench_model(case, 0.0005)
     robot_root = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "base")
@@ -191,6 +192,7 @@ def run_case(case, kind, record=True):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(); ap.add_argument("--only", nargs="*"); ap.add_argument("--no-record", action="store_true")
     a = ap.parse_args()
     cases = [(c, "apartment") for c in APARTMENT] + [(c, "bench") for c in BENCH]

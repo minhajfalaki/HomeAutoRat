@@ -22,6 +22,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 OUT = ROOT / "docs/renders/sensors_4b"; WORK = ROOT / "work/sensors_4b"
 SAMPLE_ROOMS = ["living", "hall", "kitchen", "master_bedroom", "guest_bedroom", "kids_room"]
 C1, C2, C3, INK, INK2 = "#257de0", "#f47230", "#00b894", "#191919", "#666666"   # dataviz default slots 1-3, text inks
@@ -59,7 +60,7 @@ def depth_eval(a):
         ps = [p for p in poses if p["room"] == r]
         idx = np.unique(np.linspace(0, len(ps) - 1, min(a.per_room, len(ps))).round().astype(int))
         pick += [ps[i] for i in idx]
-    m, d = load_scene(ROOT / "model/scene_bhl_sensors.xml")
+    m, d = load_scene(HOUSE.sensors)
     w = Walker(m, d); sn = SceneNav(m, d, w)
     cfg = SensorConfig()
     cam = StereoCamera(m, cfg, np.random.default_rng(0), exact_truth=True)
@@ -236,6 +237,7 @@ def depth_summary(R) -> dict:
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-room", type=int, default=8); ap.add_argument("--allan-s", type=float, default=3600.0)
     ap.add_argument("--skip-allan", action="store_true"); ap.add_argument("--skip-depth", action="store_true")

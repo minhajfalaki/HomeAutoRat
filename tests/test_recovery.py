@@ -45,7 +45,7 @@ class World:
         self.x, self.y, self.yaw = start; self.t = 0.0; self.cmd = np.zeros(3); self.box = {}; self.first = {}; self.known = {}; self.touched = False
         door = PassageDoor("door_a", "hinge", HINGE, np.array([-1.0]), (0.0, math.pi / 2), [np.array([[2.98, 1.0], [3.02, 1.0], [3.02, 1.8], [2.98, 1.8]])])
         self.door = door
-        self.map = NavMap(boxes(walls), self.parts, [door], RobotFootprint(0.222, 0.137, 0.78), MapConfig()); self.map.set_obstacles(lambda: self.cells(1.0)); sp = self.map.spec
+        self.map = NavMap(boxes(walls), self.parts, [door], RobotFootprint(0.222, 0.137, 0.78), MapConfig(), plane=0.0); self.map.set_obstacles(lambda: self.cells(1.0)); sp = self.map.spec
         self.gy, self.gx = np.mgrid[0:sp.ny, 0:sp.nx]; self.gx, self.gy = sp.centre_of(self.gy, self.gx)
         self.nav = Navigator(self.map, self, self.walk, params=NavParams(follower=F))
         see = Sight(marks=lambda: self.cells(0.0), changes=lambda: {i: NS(id=i, centre=self.box_c(k), outline=None, top=.3) for i, k in enumerate(self.known, 1) if self.age(k) >= 3},
@@ -138,6 +138,18 @@ def test_blocked_names_the_object_and_goes_on_when_it_is_gone():
     while w.nav.status != "arrived" and w.t - t0 < 60:
         w.step()
     assert w.nav.status == "arrived" and w.said("way free again")
+
+
+def test_a_half_open_door_is_not_blamed_for_the_box_behind_it():
+    """6e, the reference house: with the door as it stands there is a way, but for the box. It named the door and never saw that the box was gone."""
+    at = (5.0, 1.4, math.pi); goal = (1.0, 1.4); w = World(q=0.9, start=at); assert w.run(goal) == "arrived"
+    w = World(q=0.9, start=at); w.box = {(2.3, 1.1, 2.8, 1.9): 1}
+    assert w.run(goal) == "blocked" and w.nav.blocker["type"] == "object", w.nav.reason
+    w.box = {}
+    for _ in range(int(25 / DT)):
+        w.step()
+        if w.nav.status == "arrived": break
+    assert w.nav.status == "arrived"
 
 
 def test_cancel_while_blocked():

@@ -1,0 +1,9 @@
+# What the robot can do, measured from the robot, for its map (sim/nav_bridge.py reads step_m) and the house checker's access report (tools/house/access.py). Never copied into a house file.
+# tests/test_house_check.py measures the footprint again where the robot model is present.
+robot: legs_tucked              # config/robot.yaml
+footprint:                      # sim/nav_bridge.robot_geometry, standing on a plain floor, 2026-12-31
+  half_full: 0.2220             # m, half its width with the arms
+  half_noarm: 0.1371            # m, without the arms
+  height: 0.7845                # m
+step_m: 0.026                   # highest known step it crosses, met nearly square: 24 of 24 on seeds 54-57 and again on 64-67; at 30 mm 18 and 14 of 24 (decision 189)
+climbs_stairs: false            # SPEC_HOUSE_STANDARD: a later phase

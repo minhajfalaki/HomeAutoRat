@@ -27,6 +27,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 OUT = ROOT / "work/nav_eval_4a"; PIC = ROOT / "docs/renders/nav_4a"
 
@@ -82,6 +83,7 @@ def clusters(pts: np.ndarray, link: float):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--max-width", type=float, default=1.0)
     a = ap.parse_args()

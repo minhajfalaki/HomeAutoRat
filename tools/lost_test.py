@@ -29,6 +29,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 REN = ROOT / "docs/renders/map_4e"
 
 ROUTE = ["living", "hall", "kids_room"]
@@ -62,7 +63,7 @@ def run_case(case: str, seed: int = 21, a_out: Path | None = None) -> dict:
     import mapmatch_eval as ME
 
     spec = CASES[case]
-    NE.SCENE = ROOT / "model/scene_bhl_sensors.xml"; m, d = NE._load(load_scene)       # NAV_EVAL_MJB: compiled before, for less memory
+    NE.SCENE = HOUSE.sensors; m, d = NE._load(load_scene)       # NAV_EVAL_MJB: compiled before, for less memory
     w = Walker(m, d); sn = SceneNav(m, d, w)
     route, t_tele = (BALCONY, T_BALCONY) if case.startswith("balcony") else (ROUTE, T_TELEPORT); pts = [NE.ROOMS[r] for r in route]
     reset_scene(m, d); mujoco.mj_forward(m, d)
@@ -74,6 +75,7 @@ def run_case(case: str, seed: int = 21, a_out: Path | None = None) -> dict:
     rig = SensorRig(m, cfg, seed=seed, camera=True, mode="alternate", lockstep=True)
     robot = RobotModel()
     mm = MapMatcher(ReferenceMap.load(ME.MAP, z_max=ME.MAP_Z_MAX), robot.cam, MatchParams()); mm.set_glass(fixed_glass(m) if GLASS else [])
+    sn.door_layer.set_static(mm.ref.P); mm.set_moving(lambda P: sn.door_layer.explains(P, 0.05))      # as in sim/estimated.py; nobody moves a door here
     # the known spawn pose (as on the recorded walks): the base pose after reset
     p0 = d.qpos[w.bq:w.bq + 3].copy(); R0 = quat_to_mat(d.qpos[w.bq + 3:w.bq + 7].copy())
     est = EstimatedPose(robot, p0, yaw_of(R0), K=rig.cam.K.K(), R0=R0, cfg=cfg, matcher=mm)
@@ -216,6 +218,7 @@ def plot(out, track, speeds, path: Path):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", choices=list(CASES), action="append")
     ap.add_argument("--seed", type=int, default=21)

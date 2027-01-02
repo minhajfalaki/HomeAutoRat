@@ -28,10 +28,11 @@ from perception.robot import RobotModel
 from sensors.config import SensorConfig
 from sensors.rig import SensorRig
 from sensors.tof import zone_dirs
+from sim.house import HOUSE
 from sim.nav_bridge import fixed_glass
 
 ROOT = Path(__file__).resolve().parent.parent
-SCENE = ROOT / "model" / "scene_bhl_sensors.xml"
+SCENE = HOUSE.sensors
 _CACHE: dict = {}
 
 
@@ -55,12 +56,10 @@ def robot_model() -> RobotModel:
 
 def reference_map(cfg: dict) -> ReferenceMap:
     e = cfg["estimator"]
-    f = ROOT / e["map_file"]
-    if "map" not in _CACHE:
-        if not f.exists():
-            raise FileNotFoundError(f"{f} is missing: build it with tools/build_reference_map.py")
-        _CACHE["map"] = ReferenceMap.load(f, z_max=e["map_z_max_m"])
-    return _CACHE["map"]
+    f = HOUSE.need(HOUSE.map); k = ("map", f, e["map_z_max_m"])         # by file: a process may work in more than one house
+    if k not in _CACHE:
+        _CACHE[k] = ReferenceMap.load(f, z_max=e["map_z_max_m"])
+    return _CACHE[k]
 
 
 def _nearest(tof) -> float:
@@ -114,7 +113,7 @@ class EstimateStack:
                                  matcher=self.matcher, params=EstParams(map_modes=()))
         self.doors, self.obstacles, self.robot = doors, obstacles, robot
         if doors is not None:
-            doors.set_static(ref.P)
+            doors.set_static(ref.P); self.matcher.set_moving(lambda P: doors.explains(P, 0.05))      # the map has no doors: what lies on one is no miss
         if obstacles is not None and not obstacles.ready:
             obstacles.set_static(ref.P if doors is None else np.concatenate([ref.P, doors.extra_static]))
         if doors is not None or obstacles is not None:

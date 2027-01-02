@@ -21,8 +21,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from sim.estimated import SCENE
+from sim.house import HOUSE
+from sim.nav_bridge import geom_boxes, house_data
 
-OUT = ROOT / "work/changing_5f/world"
+OUT = ROOT / "work" / ("changing_5f/world" if HOUSE.name == "flat" else f"worlds/{HOUSE.name}")
 SIZE = dict(height=(0.30, 1.25), long=(0.30, 1.10), short=(0.25, 1.0))      # m, bounding box
 GAP = 0.004                       # m, true distance to anything else, or the piece is not loose
 BACKED, WALL = 0.4, 0.06          # more than this share of a side with something within WALL m behind it: built in, not loose
@@ -165,12 +167,15 @@ def merge(cubes: set) -> list[tuple[np.ndarray, np.ndarray]]:
 
 def build(out: Path = OUT) -> dict:
     out.mkdir(parents=True, exist_ok=True); spec = mujoco.MjSpec.from_file(str(SCENE)); W = spec.worldbody
-    m0 = spec.compile(); stat = {k: np.copy(getattr(m0.stat, k)) for k in ("extent", "center", "meansize")}; del m0      # what lies parked under the floor must not change the camera's clipping planes
-    vis = [g for g in W.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH]; files = {me.name: (SCENE.parent / me.file).resolve() for me in spec.meshes if me.name in {g.meshname for g in vis}}
-    meshes = {n: read_obj(f) for n, f in files.items()}; pieces = find_pieces(meshes); rng = np.random.default_rng(0)
+    m0 = m1 = spec.compile(); d1 = mujoco.MjData(m1); mujoco.mj_kinematics(m1, d1); stat = {k: np.copy(getattr(m0.stat, k)) for k in ("extent", "center", "meansize")}; del m0      # what lies parked under the floor must not change the camera's clipping planes
+    seen = {me.name for me in spec.meshes if me.file}; vis = [g for g in W.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH and g.meshname in seen]; files = {me.name: (SCENE.parent / me.file).resolve() for me in spec.meshes if me.name in {g.meshname for g in vis}}
+    meshes = {n: read_obj(f) for n, f in files.items()}; listed = [q["name"] for q in house_data().get("furniture") or []]; pieces = [] if listed else find_pieces(meshes); rng = np.random.default_rng(0)
     boxes = [g for g in W.geoms if g.type == mujoco.mjtGeom.mjGEOM_BOX and not g.name]                # the 4 cm collision model; named boxes are floors
-    P0 = np.array([g.pos for g in boxes]); H0 = np.array([g.size for g in boxes]); org = (P0 - H0)[0]; info = []; gone = {n: np.zeros(len(M[3]), bool) for n, M in meshes.items()}
+    P0 = np.array([g.pos for g in boxes]); H0 = np.array([g.size for g in boxes]); org = (P0 - H0)[0] if len(boxes) else np.zeros(3); info = []; gone = {n: np.zeros(len(M[3]), bool) for n, M in meshes.items()}
     dead, rest = set(), {}
+    for n in listed:                                             # a house that names its loose furniture (STANDARD.md, O1): those are the pieces, each with a body of its own already
+        b = next(b for b in W.bodies if b.name == n); spec.delete(b.joints[0]); b.mocap = True; g = [i for i in range(m1.ngeom) if m1.geom_bodyid[i] == m1.body(n).id and m1.geom_contype[i]]; q = geom_boxes(m1, d1, g); lo, hi = np.vstack([np.c_[f, np.full(len(f), z)] for f, z in zip(q.footprints(), q.z_range()[0])]).min(0), np.array([*np.vstack(q.footprints()).max(0), q.z_range()[1].max()])
+        info.append(dict(name=n, centre=np.round(b.pos, 4).tolist(), size=(hi - lo).round(3).tolist(), gap_m=0.0, triangles=0, cubes=0))
     T_all = {n: M[0][M[3][:, :, 0]] for n, M in meshes.items()}
     taken = []
     for k, p in enumerate(pieces):

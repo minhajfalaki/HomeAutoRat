@@ -23,5 +23,5 @@ tof_stop:                        # safety stop only, no avoidance. Stops when ra
 estimator:
   emitter: alternate             # decision 83: projector-on frames for the map, projector-off frames for visual odometry
   map_latency_s: {seeded: 0.8, wide: 10.0}     # decision 104: sim time from a frame to its match reaching the filter
-  map_file: map/reference_cloud.ply            # tools/build_reference_map.py
+  # the map itself belongs to the house: houses/<name>/build/map.ply (tools/house/build.py)
   map_z_max_m: 2.2                             # decision 96

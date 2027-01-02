@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from sim.house import HOUSE  # noqa: E402
 import numpy as np
 
 import nav_eval as NE
@@ -71,6 +72,7 @@ def run(seed: int) -> None:
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("cmd", choices=("check", "run", "redraw")); ap.add_argument("--seed", type=int, default=30); a = ap.parse_args()
     if a.seed in SC.RESERVED:
         ap.error("reserved for a final test (docs/decisions.md 158)")

@@ -48,6 +48,8 @@ d435i:
     uniqueness_ratio: {value: 10, tuning: true}
     speckle_window: {value: 100, tuning: true}
     speckle_range: {value: 2, tuning: true}
+    contrast_window: {value: 9, tuning: true, note: "px; the window contrast_min is measured in"}
+    contrast_min: {value: 1.25, tuning: true, note: "grey levels (standard deviation) in the left image; below it there is nothing to match and the depth is invented from the surroundings. 72 views in two houses: takes 94% of the depth on empty background and at most 0.002% of the right depth"}
 
 camera_imu:                          # Bosch BMI055 inside the D435i
   part: {value: BMI055, source: intel_d400, where: "p.71 ordering table: D435i K38179-100 carries the BMI055",

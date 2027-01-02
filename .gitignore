@@ -18,3 +18,7 @@ logs/
 # reference map for 4e map matching (~76 MB), generated from model/apartment_cam.xml + model/articulations.yaml by
 # tools/build_reference_map.py (deterministic: fixed seed); its summary map/reference_cloud.json is tracked
 map/*.ply
+# house packages (docs/house/STANDARD.md): what build.py and check.py make is never committed, and a private house not at all
+houses/*/build/
+houses/*/report/
+houses/flat/

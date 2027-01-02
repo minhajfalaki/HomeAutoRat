@@ -20,7 +20,7 @@ r_full elsewhere. Cost per metre:
     the passage opens out.
 
 Since SPEC_CHANGING_HOME 5e zones use r_zone only on a map built with `contact=True`, which is planned on when no route exists without it. Things
-that are not in the house model (`new`) always get r_full, on both maps.
+that are not in the house model (`new`) always get r_full, on both maps. So do the places where the robot could fall (`fall`, nav/ground.py): no zone narrows them.
 """
 from __future__ import annotations
 
@@ -114,9 +114,10 @@ def distance_near(occ: np.ndarray, res: float, max_dist: float) -> np.ndarray:
 
 
 def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: InflationParams, occ_movable: np.ndarray | None = None,
-                  new: np.ndarray | None = None, contact: bool = True, dist: np.ndarray | None = None, dist_movable: np.ndarray | None = None) -> CostMap:
+                  new: np.ndarray | None = None, contact: bool = True, dist: np.ndarray | None = None, dist_movable: np.ndarray | None = None,
+                  fall: tuple[np.ndarray, np.ndarray] | None = None) -> CostMap:
     """occ: the house, movable parts included. new: cells of things that are not in the house model. contact: zones use r_zone. dist, dist_movable: the
-    distance fields of occ and occ_movable, if already known."""
+    distance fields of occ and occ_movable, if already known. fall: (closed cells, distance to where the robot keeps its full width away from)."""
     r_out = p.r_full + p.gradient
     if dist is None:
         dist = distance_field(occ, spec.res, r_out + spec.res)
@@ -125,6 +126,8 @@ def build_costmap(spec: GridSpec, occ: np.ndarray, zone: np.ndarray, p: Inflatio
     if new is not None and new.any():
         dn = distance_near(new, spec.res, r_out + spec.res)
         blocked |= new | (dn < p.r_full); occ = occ | new; dist = np.minimum(dist, dn)
+    if fall is not None:                                    # not occupied, but not to be walked on either
+        blocked |= fall[0] | (fall[1] < p.r_full); dist = np.minimum(dist, fall[1])
     t = np.clip((r_out - dist) / max(r_out - p.r_full, 1e-9), 0.0, 1.0)
     cost = 1.0 + p.weight * t * t
     ramp = lambda dd: np.clip((p.r_full - dd) / max(p.r_full - p.r_zone, 1e-9), 0.0, 1.0)

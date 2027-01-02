@@ -19,6 +19,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from sim.house import HOUSE  # noqa: E402
 WORK = ROOT / "work/changing_5d"
 
 
@@ -196,6 +197,7 @@ def group(cells, spec, join=4):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("phantom"); p.add_argument("caches", nargs="+"); p.add_argument("--set", nargs="*", default=[]); p.add_argument("--jobs", type=int, default=5); p.add_argument("--where", action="store_true")
     p = sub.add_parser("boxes"); p.add_argument("--seed", type=int, default=0); p.add_argument("--n", type=int, default=5); p.add_argument("--room"); p.add_argument("--jobs", type=int, default=2)

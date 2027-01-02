@@ -31,6 +31,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 PIC = ROOT / "docs/renders/nav_4a"
 
 COLOURS = {"fell": (0, 0, 0), "no path": (120, 0, 160), "watchdog": (0, 90, 220), "edge": (220, 0, 0), "corner": (240, 130, 0),
@@ -71,6 +72,7 @@ def classify(r, cm, sn):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run"); ap.add_argument("--label", default=None)
     ap.add_argument("--places", default=str(ROOT / "work/nav_eval_4a/narrow_places.json"))

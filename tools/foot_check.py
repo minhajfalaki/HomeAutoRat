@@ -23,6 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 from robot.walker import Walker                      # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 from sim.scene import load_scene, reset_scene        # noqa: E402
 import floor_walk as FW                              # noqa: E402
 
@@ -36,7 +37,7 @@ PROGRAM = [((0.0, 0.0, 0.0), 0.5), ((0.4, 0.0, 0.0), 6.0), ((0.0, 0.0, 0.0), 1.0
 
 def run(case):
     if case["scene"] == "apartment":
-        m, d = load_scene(ROOT / "model/scene_bhl_apartment.xml")
+        m, d = load_scene(HOUSE.robot)
     else:
         m, d = FW.bench_model(dict(steps=[]), 0.0005)
     root = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "base")
@@ -80,6 +81,7 @@ def run(case):
 
 
 def main():
+    HOUSE.only("flat")
     out = [run(c) for c in CASES]
     json.dump(out, open(ROOT / "work/s/foot_check.json", "w"), indent=1)
     print("| run | fell | penetration mean / p99 / max (mm) | stance slip speed median / p95 / max (mm/s) | slip per stance n, median / p95 / max (mm) |")

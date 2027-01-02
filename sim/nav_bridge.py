@@ -1,12 +1,14 @@
 """MuJoCo scene + manifest -> the plain arrays nav/ works on. The only place navigation meets mujoco and yaml.
 
-House-agnostic: everything comes from the compiled scene and from model/articulations.yaml.
+House-agnostic: everything comes from the compiled scene and from the house file (houses/<name>/house.yaml, sim/house.py).
   - Obstacles: every collision geom that is not part of the robot and not a plane (the floor), as an oriented box (its own
     box for boxes, its local bounding box otherwise). Static = welded to the world; movable = on a house joint.
   - Passage doors (decision 46): manifest parts with `passage: true` whose joint is in the scene.
   - Movable parts are drawn where the door layer (perception/doors.py) believes they are, never where the simulator has them. Their shapes
     and hinges come from the compiled model (the house model); d's joint values are read only for contacts, i.e. scoring (SPEC 5c).
-  - Tight passages (decision 61): the manifest's `nav_tight_passages` boxes, zones like the doorways'.
+  - Tight passages (decision 61): the boxes of the house package's tight_passages.yaml, zones like the doorways'.
+  - Floor: planes, and static shapes whose top is below the obstacle band. Where there is neither there is a drop; stairs and unguarded edges come from
+    the house data besides (nav/ground.py, SPEC_HOUSE_STANDARD 6c).
   - Robot: found as the free-joint body tree. Arm geoms are the robot's collision geoms on branches of that tree that do not
     lead to a foot (the walker's foot geoms). Its footprint is measured standing in the default joint pose.
 """
@@ -22,7 +24,8 @@ import yaml
 
 from nav.follower import FollowerParams
 from nav.costmap import distance_field
-from nav.grid import Boxes, rasterise_boxes
+from nav.grid import Boxes, convex_hull, rasterise_boxes
+from nav.ground import Marks
 from nav.navigator import NavParams
 from nav.navmap import MapConfig, NavMap, RobotFootprint
 from nav.pose import GroundTruthPose
@@ -30,11 +33,20 @@ from nav.recovery import Recovery, RecoveryParams, Sight
 from nav.zones import PassageDoor, TightPassage
 from perception.doors import DoorLayer, DoorModel
 from perception.obstacles import ObstacleLayer
+from sim.house import HOUSE, House
 from sim.scene import initial_state
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_MANIFEST = ROOT / "model" / "articulations.yaml"
+LIMITS = ROOT / "config" / "robot_limits.yaml"
 STAND_S = 1.5                    # idle time before the standing footprint is measured
+
+
+def house_data(h: House = HOUSE) -> dict:
+    """house.yaml, with where this robot's arms may touch (tight_passages.yaml, about the robot and so not in the house file) as `nav_tight_passages`."""
+    y = yaml.safe_load(open(h.need(h.yaml), encoding="utf-8"))
+    if h.tight.exists():
+        y["nav_tight_passages"] = yaml.safe_load(open(h.tight, encoding="utf-8"))
+    return y
 
 
 def geom_boxes(m: mujoco.MjModel, d: mujoco.MjData, geoms) -> Boxes:
@@ -47,7 +59,17 @@ def geom_boxes(m: mujoco.MjModel, d: mujoco.MjData, geoms) -> Boxes:
     half = np.where(is_box[:, None], m.geom_size[g], aabb[:, 3:])
     c_loc = np.where(is_box[:, None], 0.0, aabb[:, :3])
     centre = d.geom_xpos[g] + np.einsum("nij,nj->ni", R, c_loc)
-    return Boxes(centre.copy(), R.copy(), half.copy())
+    return Boxes(centre.copy(), R.copy(), half.copy(), {i: outline(m, d, int(k)) for i, k in enumerate(g) if m.geom_type[k] in (mujoco.mjtGeom.mjGEOM_CYLINDER, mujoco.mjtGeom.mjGEOM_MESH) and (m.geom_contype[k] or m.geom_conaffinity[k])})
+
+
+def outline(m: mujoco.MjModel, d: mujoco.MjData, g: int, n: int = 24) -> np.ndarray:
+    """A round or convex collision geom seen from above. Round ones as a polygon that has the circle inside it."""
+    R = d.geom_xmat[g].reshape(3, 3)
+    if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+        k = m.geom_dataid[g]; loc = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+    else:
+        r, h = m.geom_size[g][:2]; a = 2 * np.pi * np.arange(n) / n; r = r / np.cos(np.pi / n); loc = np.concatenate([np.c_[r * np.cos(a), r * np.sin(a), np.full(n, z)] for z in (-h, h)])
+    return convex_hull((d.geom_xpos[g] + loc @ R.T)[:, :2])
 
 
 def geom_points(m: mujoco.MjModel, d: mujoco.MjData, g: int, n: int = 24) -> np.ndarray:
@@ -65,6 +87,32 @@ def geom_points(m: mujoco.MjModel, d: mujoco.MjData, g: int, n: int = 24) -> np.
     else:
         a = m.geom_aabb[g]; loc = a[:3] + np.array(np.meshgrid(*[[-1, 1]] * 3)).reshape(3, -1).T * a[3:]
     return d.geom_xpos[g] + loc @ R.T
+
+
+def floor_pieces(m: mujoco.MjModel, d: mujoco.MjData, geoms, z_max: float) -> list[tuple[np.ndarray, float]]:
+    """[(convex outline, height of its top)] of the geoms one can walk on: not above z_max. Convex pieces have their own outline here, not that of their bounding box:
+    a box would hide the slanting edge of a hole."""
+    out = []
+    for g in geoms:
+        if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX:
+            b = geom_boxes(m, d, [g]); top = float(b.z_range()[1][0]); P = lambda: b.footprints()[0]
+        else:
+            k = m.geom_dataid[g]
+            V = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]] @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g] if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH else geom_points(m, d, g)
+            top = float(V[:, 2].max()); P = lambda: convex_hull(V[:, :2])
+        if top <= z_max:
+            out.append((P(), top))
+    return out
+
+
+def house_marks(house: dict, step: float) -> Marks:
+    """Stairs and unguarded edges on the storey the robot starts on, from a house file (docs/house/STANDARD.md, sections 3 and 4). A landing level with that storey is floor."""
+    st = {s["name"]: s for s in house.get("storeys") or []}.get((house.get("start") or {}).get("storey"))
+    if st is None:                                          # a manifest from before the standard: it lists none
+        return Marks()
+    z, n = st["floor_z"], st["name"]
+    return Marks([f["outline"] for f in house.get("stairs") or [] if n in (f["from"], f["to"])] + [q["outline"] for q in house.get("landings") or [] if step < abs(q["z"] - z) < 2.0],
+                 [e["line"] for e in house.get("drops") or [] if e["storey"] == n and e["guard"] == "none"])
 
 
 @dataclasses.dataclass
@@ -128,6 +176,8 @@ def passage_doors(m: mujoco.MjModel, manifest: dict, band) -> list[PassageDoor]:
         gs = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and (m.geom_contype[g] or m.geom_conaffinity[g])]
         bx = geom_boxes(m, d, gs)
         polys = bx.footprints(bx.in_band(*band))
+        if not polys:                                           # a door of another storey: nothing of it at the robot's height
+            continue
         anchor = d.xanchor[j][:2].copy(); ax = d.xaxis[j].copy()
         if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE:
             sign = float(np.sign(ax[2])) or 1.0
@@ -143,6 +193,18 @@ def _opaque(m: mujoco.MjModel, g: int) -> bool:
     return (m.mat_rgba[m.geom_matid[g]][3] if m.geom_matid[g] >= 0 else m.geom_rgba[g][3]) >= 0.5
 
 
+def _face(m: mujoco.MjModel, g: int) -> float:
+    """m2 of the widest side of a geom. A frame or grating fills only part of its bounding box: then what it really covers."""
+    c, h = m.geom_aabb[g][:3], m.geom_aabb[g][3:]; box = float(np.prod(np.sort(h)[1:]))
+    if m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH or box <= 0:
+        return box
+    k = m.geom_dataid[g]; ax = np.sort(np.argsort(h)[1:]); n = 200; V = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+    uv = np.round(((V[:, ax] - c[ax]) / h[ax] + 1) / 2 * (n - 1)).astype(np.int32); img = np.zeros((n, n), np.uint8)
+    for f in m.mesh_face[m.mesh_faceadr[k]:m.mesh_faceadr[k] + m.mesh_facenum[k]]:
+        cv2.fillConvexPoly(img, uv[f], 1)
+    full = float(img.mean()); return box * full if full < 0.5 else box
+
+
 def door_models(m: mujoco.MjModel, joints, passages: set[str], reach: np.ndarray, spec, band) -> list[DoorModel]:
     """The door layer's models, one per house joint. Fitted: the visible, opaque geoms with at least half the face area of the largest one
     (the leaf without its handle; on a glass slider the handle, all the camera sees of it). Tracked: the passage doors, and any other hinged
@@ -154,7 +216,7 @@ def door_models(m: mujoco.MjModel, joints, passages: set[str], reach: np.ndarray
         mine = [g for g in range(m.ngeom) if m.body_weldid[m.geom_bodyid[g]] == b]
         solid = [g for g in mine if m.geom_contype[g] or m.geom_conaffinity[g]]
         see = [g for g in mine if g not in solid and _opaque(m, g)] or solid
-        face = {g: float(np.prod(np.sort(m.geom_aabb[g][3:])[1:])) for g in see}
+        face = {g: _face(m, g) if name in passages else float(np.prod(np.sort(m.geom_aabb[g][3:])[1:])) for g in see}      # glass cupboard fronts stay as they were tested in Phase 5
         see = [g for g in see if face[g] >= 0.5 * max(face.values())]
         bx = geom_boxes(m, d, see); wb = geom_boxes(m, d, mine); pane = None
         glass = [g for g in mine if g not in solid and not _opaque(m, g)]          # a see-through leaf: larger than what is opaque of the door
@@ -214,14 +276,14 @@ def largest_region(free: np.ndarray) -> np.ndarray:
 class SceneNav:
     """Everything the navigator needs from one MuJoCo scene with a walker in it."""
 
-    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict = DEFAULT_MANIFEST,
+    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, walker, manifest: str | Path | dict | None = None,
                  cfg: MapConfig = MapConfig(), new_bodies=(), loose_bodies=()):
-        """new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
+        """manifest: the house data, or a file with it; None: the house of sim/house.py. new_bodies: names of bodies that are not part of the house (test obstacles). They are left out of the navigation map
         and never count as floor; contacts with them are never allowed. For scoring: navigation is not told about them."""
-        # loose_bodies: names of bodies that are furniture of the house, cut free so that a test can move them (tools/scenario_world.py). The house model has them where they
+        # loose_bodies: names of bodies that are furniture of the house, cut free so that a test can move them (tools/scenario_world.py); what the house file lists as furniture or objects counts too. The house model has them where they
         # stand in the scene file: they are static on the map, wherever the simulation puts them.
         self.m, self.d, self.walker = m, d, walker
-        man = manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
+        man = house_data() if manifest is None else manifest if isinstance(manifest, dict) else yaml.safe_load(open(manifest, encoding="utf-8"))
         self.robot = robot_geometry(m, walker)
         mujoco.mj_forward(m, d)
         # house joints (not the robot's) and the geoms that move with them
@@ -236,15 +298,17 @@ class SceneNav:
             raise ValueError(f"new_bodies not in the scene: {new_bodies}")
         self.new_geoms = {g for g in coll if int(m.geom_bodyid[g]) in new}
         coll = [g for g in coll if g not in self.new_geoms]
-        loose = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in loose_bodies}; fixed = lambda g: m.body_weldid[m.geom_bodyid[g]] == 0 or int(m.geom_bodyid[g]) in loose
+        loose = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in (*loose_bodies, *(q["name"] for k in ("furniture", "objects") for q in man.get(k) or []))} - {-1}; fixed = lambda g: m.body_weldid[m.geom_bodyid[g]] == 0 or int(m.geom_bodyid[g]) in loose
         self.static_geoms = [g for g in coll if fixed(g)]
         self.movable_geoms = [g for g in coll if not fixed(g)]
         band = (cfg.band_lo, self.robot.footprint.height + cfg.band_above_robot)
         self.doors = passage_doors(m, man, band)
         self._belief = model_pose(m)          # the house drawn at the door layer's values, for the map; never the simulation's data
-        static = geom_boxes(m, self._belief, self.static_geoms)
+        static = geom_boxes(m, self._belief, self.static_geoms); planes = [g for g in range(m.ngeom) if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE and (m.geom_contype[g] or m.geom_conaffinity[g])]
+        fp = self.robot.footprint; fp.step = float(yaml.safe_load(open(LIMITS, encoding="utf-8"))["step_m"])
         self.passages = [TightPassage(t["name"], tuple(t["bbox"])) for t in (man.get("nav_tight_passages") or {}).get("regions", [])]
-        self.map = NavMap(static, self._movable, self.doors, self.robot.footprint, cfg, passages=self.passages)
+        self.map = NavMap(static, self._movable, self.doors, fp, cfg, passages=self.passages, plane=max((float(self._belief.geom_xpos[g][2]) for g in planes), default=None),
+                          floor=floor_pieces(m, self._belief, self.static_geoms, cfg.band_lo), marks=house_marks(man, fp.step))
         far = distance_field(self.map.static_occ, cfg.res, self.map.robot.r_zone + cfg.res) >= self.map.robot.r_zone
         self.door_layer = DoorLayer(door_models(m, self.house_joints, {p.name for p in self.doors}, largest_region(far), self.map.spec, band))
         self.door_layer.extra_static = fixed_part_points(m)

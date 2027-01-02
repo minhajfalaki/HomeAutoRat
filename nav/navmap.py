@@ -13,7 +13,8 @@ import numpy as np
 
 from nav.costmap import CostMap, InflationParams, build_costmap
 from nav.costmap import distance_field
-from nav.grid import Boxes, GridSpec, floor_heights, rasterise_boxes
+from nav.grid import Boxes, GridSpec, rasterise_boxes
+from nav.ground import GroundParams, Marks, heights, no_go, pieces_of
 from nav.zones import PassageDoor, TightPassage, ZoneInfo, build_zones
 
 
@@ -23,8 +24,9 @@ class RobotFootprint:
     half_full: float         # half the widest horizontal extent, arms included (spec "radius")
     half_noarm: float        # the same without the arm geoms (decision 45)
     height: float            # top of the collision geoms above the soles
-    margin: float = 0.02       # outside doorway zones; the spec's 0.05 split the apartment at 0.72 m passages (decision 56)
+    margin: float = 0.02       # outside doorway zones; the spec's 0.05 closed passages 0.72 m wide (decision 56)
     margin_zone: float = 0.05  # inside doorway zones (decision 45; not shrunk for the narrowest doorway)
+    step: float = 0.026        # the highest known step it crosses (config/robot_limits.yaml, decision 189)
 
     @property
     def r_full(self) -> float:
@@ -49,14 +51,18 @@ class MapConfig:
     step_min: float = 0.005                 # a walkable floor height change at least this big is a step (sill, raised floor)
     step_reach: float = 0.3                 # m around a step edge where the follower crosses at full speed (decision 58)
     cache: int = 16
+    ground: GroundParams = dataclasses.field(default_factory=GroundParams)      # drops, ledges, stairs (nav/ground.py)
 
 
 class NavMap:
     def __init__(self, static: Boxes, movable: Callable[[], tuple[np.ndarray, np.ndarray, Boxes]], doors: list[PassageDoor],
-                 robot: RobotFootprint, cfg: MapConfig = MapConfig(), passages: list[TightPassage] = ()):
+                 robot: RobotFootprint, cfg: MapConfig = MapConfig(), passages: list[TightPassage] = (),
+                 plane: float | None = None, floor: list | None = None, marks: Marks = Marks()):
         """movable() -> (joint values, joint is-hinge flags, boxes of every movable part at those values).
-        passages: tight passages from the house data, zones like the doorways' (decision 61)."""
-        self.cfg, self.robot, self.doors, self._movable = cfg, robot, doors, movable
+        passages: tight passages from the house data, zones like the doorways' (decision 61).
+        plane: height of a floor without end, if there is one. floor: [(convex outline, height)] of the walkable pieces, if they are not just the low boxes
+        of `static`. marks: stairs and edges from the house data. Where none of these gives a floor there is a drop (nav/ground.py)."""
+        self.cfg, self.robot, self.doors, self._movable = cfg, robot, doors, movable; ground = cfg.ground
         self.band = (cfg.band_lo, robot.height + cfg.band_above_robot)
         sel = static.in_band(*self.band)
         fp = static.footprints(sel)
@@ -68,14 +74,18 @@ class NavMap:
                                       centre_weight=cfg.centre_weight)
         self.zone, self.zones = build_zones(self.spec, self.static_occ, doors, dilate=robot.r_full, passages=passages)
         # floor steps: walkable tops below the band, edges where the height changes by >= step_min (static boxes only)
-        self.floor_h = floor_heights(self.spec, static, cfg.band_lo)
+        H = heights(self.spec, pieces_of(static, cfg.band_lo) if floor is None else floor, plane)
+        self.floor_h = np.where(H >= -ground.deep, H, 0.0)       # where there is no floor: the storey's own height
         # Only edges the robot's centre can reach count (both sides at least r_zone from a static obstacle): low tops along wall
         # footings and furniture plinths are height changes too, but nobody walks over them.
         reach = distance_field(self.static_occ, cfg.res, robot.r_zone + cfg.res) >= robot.r_zone
+        guard = rasterise_boxes(self.spec, static, ground.guard, self.band[1])
+        self.no_go, edge = no_go(self.spec, H, guard, reach, robot.step, marks, ground); self.fall = np.logical_or.reduce(list(edge.values()))       # fall: the places themselves, without margin
         e = np.zeros(self.spec.shape, bool)
         dy = (np.abs(np.diff(self.floor_h, axis=0)) >= cfg.step_min) & reach[1:] & reach[:-1]
         dx = (np.abs(np.diff(self.floor_h, axis=1)) >= cfg.step_min) & reach[:, 1:] & reach[:, :-1]
-        e[1:] |= dy; e[:-1] |= dy; e[:, 1:] |= dx; e[:, :-1] |= dx
+        none = H < -ground.deep; dy &= ~none[1:] & ~none[:-1]; dx &= ~none[:, 1:] & ~none[:, :-1]      # the edge of a drop is no step to be crossed
+        e[1:] |= dy; e[:-1] |= dy; e[:, 1:] |= dx; e[:, :-1] |= dx; e &= ~edge["step"]
         self.step_edges = e
         h = self.floor_h
         for ax in (0, 1):                                       # slope of the floor, smoothed over 5 cells: across an edge, whatever part of it is within reach
@@ -84,6 +94,7 @@ class NavMap:
         self.step_zone = distance_field(e, cfg.res, cfg.step_reach + cfg.res) <= cfg.step_reach if e.any() else e
         self._cache: OrderedDict[str, CostMap] = OrderedDict()
         self._house: OrderedDict[str, tuple] = OrderedDict()       # joint-state hash -> (movable cells, distance to the house, to movable parts)
+        self._fall: dict[tuple, tuple | None] = {}
         self._new: Callable[[], np.ndarray | None] = lambda: None  # cells of things that are not in the house model (5e: the obstacle layers)
         self.builds = 0
 
@@ -94,14 +105,22 @@ class NavMap:
         quant = np.where(hinge, self.cfg.q_quant_rad, self.cfg.q_quant_m)
         return hashlib.sha1(np.round(np.asarray(q) / quant).astype(np.int64).tobytes()).hexdigest()
 
-    def current(self, contact: bool = False, doors: dict | None = None, new: bool = True) -> tuple[str, CostMap]:
+    def _fall_field(self, kinds: tuple) -> tuple | None:
+        """(closed cells, distance to where the robot keeps away from) of these kinds of no-go area together, or None."""
+        if kinds not in self._fall:
+            shut, away = (np.logical_or.reduce([self.no_go[k][i] for k in kinds]) if kinds else np.zeros(self.spec.shape, bool) for i in (0, 1))
+            self._fall[kinds] = (shut, distance_field(away, self.cfg.res, self.params.r_full + self.params.gradient + self.cfg.res)) if shut.any() or away.any() else None
+        return self._fall[kinds]
+
+    def current(self, contact: bool = False, doors: dict | None = None, new: bool = True, no_go: tuple = ("drop", "step", "stairs")) -> tuple[str, CostMap]:
         """The map as the robot believes it, and a hash of what it shows. contact: doorway zones may be crossed with the arms touching (5e.2: only
-        when no other route exists). doors: {part: joint value} to suppose instead of the believed ones. new: with the obstacle layers."""
+        when no other route exists). doors: {part: joint value} to suppose instead of the believed ones. new: with the obstacle layers. no_go: the kinds of
+        no-go area that count (nav/ground.py); only the house checker leaves some out, to say why a place cannot be reached."""
         q, hinge, boxes = self._movable(doors) if doors else self._movable()
         hq = self.state_hash(q, hinge); cells = self._new() if new else None
         if cells is not None and not cells.any():
             cells = None
-        h = hq + ("" if cells is None else hashlib.sha1(np.packbits(cells).tobytes()).hexdigest()) + ("c" if contact else "")
+        h = hq + ("" if cells is None else hashlib.sha1(np.packbits(cells).tobytes()).hexdigest()) + ("c" if contact else "") + ("" if len(no_go) == 3 else "-" + ",".join(no_go))
         cm = self._cache.get(h)
         if cm is None:
             if hq not in self._house:
@@ -112,7 +131,7 @@ class NavMap:
                     self._house.popitem(last=False)
             self._house.move_to_end(hq); mov, dist, dm = self._house[hq]
             cm = build_costmap(self.spec, self.static_occ | mov, self.zone, self.params, occ_movable=mov, new=cells, contact=contact, dist=dist,
-                               dist_movable=dm)
+                               dist_movable=dm, fall=self._fall_field(tuple(no_go)))
             self.builds += 1
             self._cache[h] = cm
             while len(self._cache) > self.cfg.cache:

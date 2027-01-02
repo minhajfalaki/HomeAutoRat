@@ -1,7 +1,8 @@
 """Python MuJoCo backend: steps a scene and streams body poses to the web viewer over a WebSocket.
 
-    uv run python -m sim.server                       # real time, ws://localhost:8765, model/scene_bhl_apartment.xml
-    uv run python -m sim.server --scene model/scene_test.xml          # the door test scene (no robot, test actuators)
+    uv run python -m sim.server                       # real time, ws://localhost:8765, the house of config/house.yaml
+    uv run python -m sim.server --house <name>        # another house: a folder in houses/ (docs/house/STANDARD.md)
+    uv run python -m sim.server --scene houses/<name>/build/scene_test.xml          # the door test scene (no robot, test actuators)
     uv run python -m sim.server --headless --speed max --seconds 20   # test run, no socket
 
 Protocol (see SPEC_NAV.md, Phase 0)
@@ -44,7 +45,7 @@ to Walker.walk()/stop() and every physics step goes through the walker; reset pu
 and the robot back at its spawn. set_part needs a test actuator (<part>_act), which only the door test scene has.
 goal {x, y, yaw} (yaw may be null: arrive facing along the path) hands the robot to nav.navigator.Navigator, which plans at once
 and then drives the walker through walk() only; walk (teleop), stop and reset cancel it. The nav map comes from the scene and
-model/articulations.yaml (sim/nav_bridge.py). Nothing here knows about a particular house: bodies, parts, spawn and robot come
+the house file (sim/nav_bridge.py). Nothing here knows about a particular house: bodies, parts, spawn and robot come
 from the MJCF, doorways from the manifest.
 """
 from __future__ import annotations
@@ -59,10 +60,11 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from sim.house import HOUSE
 from sim.scene import reset_scene
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SCENE = ROOT / "model" / "scene_bhl_apartment.xml"
+DEFAULT_SCENE = HOUSE.robot
 STREAM_HZ = 30
 STATE_HZ = 5
 
@@ -148,7 +150,7 @@ class SimWorld:
             self._view_rig(self.stack.rig)
 
     def _make_rig(self):
-        """All simulated sensors (needs a model with them: model/scene_bhl_sensors*.xml)."""
+        """All simulated sensors (needs a model with them: scene_sensors*.xml)."""
         from sensors.rig import SensorRig
         self._view_rig(SensorRig(self.model, lockstep=False))
 
@@ -206,16 +208,16 @@ class SimWorld:
         return [json.dumps(o) for o in out]
 
     def _make_nav(self):
-        """Navigation map + navigator (needs the manifest next to the scene's model/; skipped with a message if missing)."""
+        """Navigation map + navigator (needs the house file; skipped with a message if missing)."""
         try:
             from nav.navigator import Navigator
-            from sim.nav_bridge import DEFAULT_MANIFEST, SceneNav
+            from sim.nav_bridge import SceneNav
         except ImportError as e:
             print(f"no navigation: {e}", flush=True); return
-        if not DEFAULT_MANIFEST.exists():
-            print(f"no navigation: {DEFAULT_MANIFEST} missing", flush=True); return
+        if not HOUSE.yaml.exists():
+            print(f"no navigation: {HOUSE.yaml} missing", flush=True); return
         t0 = time.perf_counter()
-        self.scene_nav = SceneNav(self.model, self.data, self.walker, DEFAULT_MANIFEST, new_bodies=[b["name"] for b in self.boxes])
+        self.scene_nav = SceneNav(self.model, self.data, self.walker, new_bodies=[b["name"] for b in self.boxes])
         sn = self.scene_nav
         self.nav = Navigator(sn.map, sn.pose, sn.walk, sn.fallen, sn.nav_params())
         print(f"navigation map {sn.map.spec.nx}x{sn.map.spec.ny} cells of {sn.map.spec.res} m, {len(sn.doors)} doorway zones, "
@@ -538,14 +540,16 @@ def main():
     ap.add_argument("--box", action="append", default=[], metavar="X:Y:SIZE", help="put a cube that is not in the house model on the floor (repeat for more)")
     ap.add_argument("--no-nav", action="store_true", help="do not build the navigation map (faster start, teleop only)")
     ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation reads (default: config/nav.yaml pose_source)."
-                    " 'estimate' runs the sensors and the estimator (model/scene_bhl_sensors.xml), well under real time")
-    ap.add_argument("--sensors", action="store_true", help="run the simulated sensors (needs model/scene_bhl_sensors.xml) and "
+                    " 'estimate' runs the sensors and the estimator (scene_sensors.xml), well under real time")
+    ap.add_argument("--sensors", action="store_true", help="run the simulated sensors (scene_sensors.xml) and "
                     "stream camera, depth, ToF and foot contacts to the viewer")
     a = ap.parse_args()
     from sim.estimated import nav_config
     pose = a.pose or (nav_config()["pose_source"] if a.scene == DEFAULT_SCENE and not a.no_nav else "truth")
     if (a.sensors or pose == "estimate") and a.scene == DEFAULT_SCENE:
-        a.scene = ROOT / "model" / "scene_bhl_sensors.xml"
+        a.scene = HOUSE.sensors
+    if a.scene in (HOUSE.robot, HOUSE.sensors):
+        HOUSE.need(a.scene)
     world = SimWorld(a.scene, no_nav=a.no_nav, sensors=a.sensors, estimate=pose == "estimate",
                      boxes=[tuple(float(v) for v in b.split(":")) for b in a.box])
     if a.headless:

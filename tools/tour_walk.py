@@ -25,6 +25,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 from robot.walker import Walker, CMD_LIMIT          # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 from sim.scene import load_scene                    # noqa: E402
 from floor_walk import Recorder, wrap               # noqa: E402
 
@@ -60,7 +61,7 @@ def parse(route):
 
 
 def run_tour(tour, record=True, side=False):
-    m, d = load_scene(ROOT / "model/scene_bhl_apartment.xml")
+    m, d = load_scene(HOUSE.robot)
     w = Walker(m, d)                                 # spawn = robot_spawn site, yaw 0 (as in teleop)
     root = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "base")
     robot_geoms = {g for g in range(m.ngeom) if m.body_rootid[m.geom_bodyid[g]] == root}
@@ -168,6 +169,7 @@ def run_tour(tour, record=True, side=False):
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(); ap.add_argument("--only", nargs="*"); ap.add_argument("--no-record", action="store_true")
     ap.add_argument("--side", action="store_true", help="walk the tours' side_alt segments (narrow doorways) sideways")
     ap.add_argument("--export-routes", action="store_true", help="write work/tour/routes.json (for web/tests/tour_headless.mjs) and exit")

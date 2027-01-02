@@ -121,6 +121,17 @@ def test_made_up_points_behind_glass_do_not_fail_the_match():
     assert out[2].reason == "few_points"
 
 
+def test_a_door_leaf_that_fills_the_view_is_no_miss():
+    """6e: the map has no doors. Beside a half-open one its leaf was half the picture and every match failed; known as a door it is left out of the count, and a wrong pose still fails."""
+    rng = np.random.default_rng(6); P, N = room(); ref = ReferenceMap(P, N); p_true = np.array([0.3, -0.3, 0.0]); R_true = rot_z(math.radians(20)); q0 = mm_voxel(MapMatcher(ref, CAM, MatchParams()), view(P, p_true, R_true, rng)); n = len(q0)
+    eye = R_true @ CAM.p + p_true; fw = R_true @ CAM.R @ np.array([0, 0, 1.0]); c = eye + 0.8 * fw; side = np.cross(fw, [0, 0, 1.0]); side /= np.linalg.norm(side); up = np.cross(side, fw)
+    leaf = c + rng.uniform(-.4, .4, (n, 1)) * side + rng.uniform(-.4, .4, (n, 1)) * up; q = np.vstack([q0, ((leaf - p_true) @ R_true - CAM.p) @ CAM.R]); on = lambda X: np.abs((X - c) @ fw) < 0.05
+    k = dict(glass_min_points=300); mm = MapMatcher(ref, CAM, MatchParams(**k)); r0 = mm.match(0.0, q, p_true, R_true); mm.set_moving(on); r1 = mm.match(0.0, q, p_true, R_true)
+    assert not r0.ok and r0.reason == "fitness", (r0.reason, r0.fitness); assert r1.ok and r1.fitness > 0.85 and np.linalg.norm(r1.p - p_true) < 0.01 and np.allclose(r0.dp_raw, r1.dp_raw), (r1.reason, r1.fitness)
+    far = mm.match(0.0, q, p_true + np.array([0.5, 0, 0]), rot_z(math.radians(20)) @ R_true); assert not far.ok, far.reason
+    mm.set_moving(lambda X: np.ones(len(X), bool)); mm.k.glass_min_points = 10 ** 6; assert mm.match(0.0, q, p_true, R_true).reason == "few_points"
+
+
 def test_ply_round_trip():
     P = np.random.default_rng(3).random((100, 3)).astype(np.float32); N = np.tile([0, 0, 1.0], (100, 1)).astype(np.float32)
     with tempfile.TemporaryDirectory() as d:
