@@ -15,10 +15,11 @@ EPS = 1e-6
 
 @dataclasses.dataclass
 class Boxes:
-    """N oriented boxes: centre (N, 3), rot (N, 3, 3) local->world, half sizes (N, 3)."""
+    """N oriented boxes: centre (N, 3), rot (N, 3, 3) local->world, half sizes (N, 3). outline: {index: convex (k, 2) outline seen from above} for shapes that are no box and only fill part of theirs."""
     centre: np.ndarray
     rot: np.ndarray
     half: np.ndarray
+    outline: dict = dataclasses.field(default_factory=dict)
 
     @staticmethod
     def empty() -> "Boxes":
@@ -41,6 +42,8 @@ class Boxes:
         signs = np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).reshape(3, -1).T          # 8 corners
         out = []
         for i in idx:
+            if int(i) in self.outline:
+                out.append(self.outline[int(i)]); continue
             pts = self.centre[i, :2] + (signs * self.half[i]) @ self.rot[i, :2, :].T
             out.append(convex_hull(pts))
         return out
@@ -132,13 +135,3 @@ def _axis_aligned(P: np.ndarray) -> bool:
 def rasterise_boxes(spec: GridSpec, boxes: Boxes, z_lo: float, z_hi: float, out: np.ndarray | None = None) -> np.ndarray:
     return rasterise_polygons(spec, boxes.footprints(boxes.in_band(z_lo, z_hi)), out)
 
-
-def floor_heights(spec: GridSpec, boxes: Boxes, z_max: float) -> np.ndarray:
-    """Highest walkable top per cell: boxes whose top is at most z_max (below the obstacle band). Cells with none are 0."""
-    h = np.zeros(spec.shape)
-    top = boxes.z_range()[1]
-    sel = top <= z_max
-    for P, t in zip(boxes.footprints(sel), top[sel]):
-        m = rasterise_polygons(spec, [P])
-        h[m] = np.maximum(h[m], t)
-    return h

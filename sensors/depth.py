@@ -1,5 +1,6 @@
 """Stereo depth (SPEC_PERCEPTION 4b step 2): OpenCV StereoSGBM on the IR pair (rectified by construction in simulation),
-disparity -> depth z = fx * baseline / disparity. Invalid pixels (no match, or outside the configured range) are 0.
+disparity -> depth z = fx * baseline / disparity. Invalid pixels (no match, nothing to match, or outside the configured range) are 0.
+Nothing to match: a patch without any contrast (a black night sky). The matcher carries the depth of the surroundings across it; a real D435i drops such pixels by a texture threshold too.
 
 Also the scoring helpers used by tools/sensor_eval.py: depth error against MuJoCo's true depth, binned by true distance, and the
 fill rate (share of pixels with a valid depth among those where something lies within range).
@@ -21,7 +22,7 @@ class StereoDepth:
                                           disp12MaxDiff=1, uniquenessRatio=int(g("uniqueness_ratio")),
                                           speckleWindowSize=int(g("speckle_window")), speckleRange=int(g("speckle_range")),
                                           mode=cv2.STEREO_SGBM_MODE_SGBM_3WAY)
-        self.K, self.b = K, baseline
+        self.K, self.b = K, baseline; self.win, self.contrast = int(g("contrast_window")), float(g("contrast_min"))
         self.z_min = max(cfg.get("d435i.min_depth_m"), K.fx * baseline / (nd - 1))
         self.z_max = cfg.get("d435i.ideal_range_m")[1] * 3.0      # computed out to 3x the ideal range; scoring bins say how good
 
@@ -31,6 +32,10 @@ class StereoDepth:
         ok = disp > 0.5
         z[ok] = self.K.fx * self.b / disp[ok]
         z[(z < self.z_min) | (z > self.z_max)] = 0.0
+        if self.contrast > 0:
+            g = left.astype(np.float32); k = (self.win, self.win); mean = cv2.blur(g, k)
+            empty = (cv2.blur(g * g, k) - mean * mean < self.contrast ** 2).astype(np.uint8)
+            z[cv2.dilate(empty, np.ones(k, np.uint8)) > 0] = 0.0      # the whole patch, up to the edge that ends it
         return z
 
 

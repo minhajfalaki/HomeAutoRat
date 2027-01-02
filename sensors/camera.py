@@ -69,6 +69,9 @@ def _gl_name(r) -> str:
         return f"unknown ({type(e).__name__})"
 
 
+NEAR = 0.22743600                 # m: nothing nearer than this to the camera is drawn (depth is used from 0.3 m on)
+
+
 class StereoCamera(Sensor):
     name = "d435i"
 
@@ -80,8 +83,9 @@ class StereoCamera(Sensor):
         self.baseline = cfg.get("d435i.baseline_m")
         self.cams = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, n) for n in ("ir_left", "ir_right")]
         if min(self.cams) < 0:
-            raise KeyError("model has no ir_left / ir_right cameras (model/scene_bhl_sensors.xml)")
+            raise KeyError("model has no ir_left / ir_right cameras (scene_sensors.xml of a house)")
         self.body = int(m.cam_bodyid[self.cams[0]])
+        m.vis.map.znear = NEAR / m.stat.extent                     # MuJoCo counts it in sizes of the scene; the camera is the same in every house
         self.renderer = mujoco.Renderer(m, h, w)
         self.gl_renderer = _gl_name(self.renderer)                # which GPU renders (logged with each run)
         self._near, self._far = m.vis.map.znear * m.stat.extent, m.vis.map.zfar * m.stat.extent

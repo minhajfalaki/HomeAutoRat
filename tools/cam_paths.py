@@ -18,10 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 import nav_eval as NE                                  # noqa: E402
 from nav.planner import plan                           # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 from sim.scene import reset_scene                      # noqa: E402
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(); ap.add_argument("--n", type=int, default=200); ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     W = NE._world(); m, d, sn = W["m"], W["d"], W["sn"]
@@ -40,7 +42,7 @@ def main():
     # room labels: all passage doors closed
     reset_scene(m, d)
     import yaml
-    man = yaml.safe_load(open(ROOT / "model/articulations.yaml", encoding="utf-8"))
+    man = yaml.safe_load(open(HOUSE.yaml, encoding="utf-8"))
     shut = {p["name"]: 0.0 for p in man["parts"] if p.get("passage") and mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, p["name"]) >= 0}
     NE.set_doors(m, d, shut); sn.new_start(shut)
     mujoco.mj_forward(m, d); _, cmz = sn.map.current()

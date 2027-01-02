@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE as THIS  # noqa: E402
 
 import cv2
 import mujoco
@@ -157,7 +158,7 @@ def pack(depth) -> bytes:
 
 
 def world():
-    os.environ.setdefault("NAV_EVAL_SCENE", str(ROOT / "model/scene_bhl_sensors.xml"))
+    os.environ.setdefault("NAV_EVAL_SCENE", str(THIS.sensors))
     import nav_eval as NE
     W = NE._world()
     return NE, W["m"], W["d"], W["w"], W["sn"]
@@ -410,6 +411,7 @@ def bad(detail, kinds, limit=200):
 
 
 def main():
+    THIS.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("synth"); p.add_argument("--seed", type=int, default=900); p.add_argument("--n", type=int, default=40); p.add_argument("--only", nargs="*")
     p = sub.add_parser("walks"); p.add_argument("names", nargs="*"); p.add_argument("--one"); p.add_argument("--jobs", type=int, default=3); p.add_argument("--parts", type=int, default=2); p.add_argument("--part", type=int, default=0); p.add_argument("--logs", default="logs/walks")

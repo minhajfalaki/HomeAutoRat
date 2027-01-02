@@ -1,0 +1,209 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "collision.json",
+ "description": "Solid shapes in the frame of house.yaml, metres, every moving part closed. Rules: docs/house/STANDARD.md, section 5.",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": 2
+  },
+  "shapes": {
+   "type": "array",
+   "items": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/name"
+       },
+       "owner": {
+        "$ref": "#/$defs/name",
+        "description": "static, or the name of a part, a piece of furniture or an object"
+       },
+       "role": {
+        "enum": [
+         "floor",
+         "wall",
+         "ceiling",
+         "step",
+         "furniture",
+         "other"
+        ]
+       },
+       "pos": {
+        "$ref": "#/$defs/xyz"
+       },
+       "quat": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "description": "turn from the shape's own axes to the house's: w, x, y, z; left out = not turned"
+       },
+       "type": {
+        "const": "box"
+       },
+       "half_size": {
+        "type": "array",
+        "items": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "minItems": 3,
+        "maxItems": 3
+       }
+      },
+      "required": [
+       "owner",
+       "type",
+       "pos",
+       "half_size"
+      ],
+      "patternProperties": {
+       "^x_": {}
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/name"
+       },
+       "owner": {
+        "$ref": "#/$defs/name",
+        "description": "static, or the name of a part, a piece of furniture or an object"
+       },
+       "role": {
+        "enum": [
+         "floor",
+         "wall",
+         "ceiling",
+         "step",
+         "furniture",
+         "other"
+        ]
+       },
+       "pos": {
+        "$ref": "#/$defs/xyz"
+       },
+       "quat": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "description": "turn from the shape's own axes to the house's: w, x, y, z; left out = not turned"
+       },
+       "type": {
+        "const": "cylinder"
+       },
+       "radius": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "half_height": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      },
+      "required": [
+       "owner",
+       "type",
+       "pos",
+       "radius",
+       "half_height"
+      ],
+      "patternProperties": {
+       "^x_": {}
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/name"
+       },
+       "owner": {
+        "$ref": "#/$defs/name",
+        "description": "static, or the name of a part, a piece of furniture or an object"
+       },
+       "role": {
+        "enum": [
+         "floor",
+         "wall",
+         "ceiling",
+         "step",
+         "furniture",
+         "other"
+        ]
+       },
+       "pos": {
+        "$ref": "#/$defs/xyz"
+       },
+       "quat": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "description": "turn from the shape's own axes to the house's: w, x, y, z; left out = not turned"
+       },
+       "type": {
+        "const": "convex"
+       },
+       "points": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/xyz"
+        },
+        "minItems": 4,
+        "maxItems": 64,
+        "description": "relative to pos"
+       }
+      },
+      "required": [
+       "owner",
+       "type",
+       "pos",
+       "points"
+      ],
+      "patternProperties": {
+       "^x_": {}
+      },
+      "additionalProperties": false
+     }
+    ]
+   },
+   "minItems": 1
+  }
+ },
+ "required": [
+  "schema",
+  "shapes"
+ ],
+ "patternProperties": {
+  "^x_": {}
+ },
+ "additionalProperties": false,
+ "$defs": {
+  "name": {
+   "type": "string",
+   "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+  },
+  "xyz": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3
+  }
+ }
+}

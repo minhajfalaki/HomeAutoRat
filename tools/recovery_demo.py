@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from sim.house import HOUSE  # noqa: E402
 import cv2
 import mujoco
 import numpy as np
@@ -157,6 +158,7 @@ def run(name: str, seed: int, video: bool, limit: float | None) -> dict:
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("cmd", choices=("list", "run", "all", "redraw")); ap.add_argument("name", nargs="?")
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--no-video", action="store_true"); ap.add_argument("--limit", type=float); ap.add_argument("--jobs", type=int, default=1); a = ap.parse_args()
     if a.cmd == "list":

@@ -2,7 +2,8 @@
 # Rebuild everything downstream of the APPROVED manifest (model/articulations.yaml):
 #   raw GLB -> crop -> close doors -> clean -> articulate -> textures (model/materials.yaml) -> compress  => assets/apartment_visual.glb
 #   articulated GLB -> collision data -> MJCF -> validate              => model/apartment*.xml (collision: from the untextured GLB)
-#   visual GLB -> camera-sim MJCF (visual meshes + materials)          => model/apartment_cam.xml, model/scene_cam.xml
+#   all of it -> the flat as a house package -> what the programs use  => houses/flat/, houses/flat/build/ (tools/house/build.py, for any house)
+# Not run any more, build.py does their work: 06c_visual_mjcf.py, 08_web_meta.py, 09_robot_scene.py.
 # Detection (tools/07_*.py) is a one-off, human-reviewed step (gate 2) and is NOT re-run here.
 # Needs tools/env.sh (BLENDER=..., optionally PY / PY_GEOM), node 22, and python with pyyaml/numpy/mujoco (PY, default `python`).
 # 05b_boxes, 10_textures and 06c also need scipy / opencv / scikit-image / pillow / trimesh: PY_GEOM, default PY; set it in tools/env.sh if the MuJoCo python lacks scipy (e.g. PY_GEOM="py -3.12").
@@ -43,10 +44,11 @@ $PY tools/06_build_mjcf.py            # pass 1: full ranges
 $PY tools/validate.py --write-clamps  # finds first contact per joint, writes model/range_clamps.json + docs/validation.md
 $PY tools/06_build_mjcf.py            # pass 2: clamped ranges
 $PY tools/validate.py                 # must exit 0
-$PY tools/09_robot_scene.py           # model/scene_bhl_apartment.xml (needs model/bhl/: tools/bhl/setup_upstream.py)
-
-$PY tools/08_web_meta.py             # web/public/parts.json (frame offsets + part classes for the test page)
-step "camera-sim visuals (model/apartment_cam.xml, model/scene_cam.xml, assets/mjvis/)"
+step "house package (houses/flat, private: never committed) and its build (scenes, camera picture, map, web files)"
+mkdir -p work/cam
 NODE_PATH=work/gt_node/node_modules node tools/decode_glb.cjs assets/apartment_visual.glb work/cam/visual_plain.glb
-$PY_GEOM tools/06c_visual_mjcf.py work/cam/visual_plain.glb
+VPY="${VPY:-.venv/Scripts/python.exe}"
+$VPY tools/house/flat_package.py --force      # from the files above; changes made in houses/flat by hand are lost
+$VPY tools/11_sensor_scene.py                 # the robot with its sensors (needs model/bhl/: tools/bhl/setup_upstream.py)
+$VPY tools/house/build.py flat
 step "build_all done"

@@ -1,0 +1,1081 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "house.yaml",
+ "description": "The rules, with their reasons: docs/house/STANDARD.md. What a schema cannot say (names that exist, geometry) is the checker's job.",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": 2
+  },
+  "name": {
+   "$ref": "#/$defs/name"
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1
+  },
+  "visibility": {
+   "enum": [
+    "public",
+    "private"
+   ]
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/source"
+   },
+   "minItems": 1
+  },
+  "units": {
+   "const": "metres / degrees"
+  },
+  "frame": {
+   "type": "object",
+   "properties": {
+    "origin_gltf_xz": {
+     "$ref": "#/$defs/xy"
+    },
+    "scale_check": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "what": {
+        "type": "string",
+        "minLength": 1
+       },
+       "expected_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "measured_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       }
+      },
+      "required": [
+       "what",
+       "expected_m",
+       "measured_m"
+      ],
+      "patternProperties": {
+       "^x_": {}
+      },
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "origin_gltf_xz",
+    "scale_check"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "start": {
+   "type": "object",
+   "properties": {
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "pos": {
+     "$ref": "#/$defs/xy"
+    },
+    "yaw": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "storey",
+    "pos",
+    "yaw"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "storeys": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/storey"
+   },
+   "minItems": 1
+  },
+  "rooms": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/room"
+   },
+   "minItems": 1
+  },
+  "level_changes": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/level_change"
+   },
+   "minItems": 0
+  },
+  "drops": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/drop"
+   },
+   "minItems": 0
+  },
+  "stairs": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/flight"
+   },
+   "minItems": 0
+  },
+  "landings": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/landing"
+   },
+   "minItems": 0
+  },
+  "parts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/part"
+   },
+   "minItems": 0
+  },
+  "surfaces": {
+   "type": "object",
+   "properties": {
+    "glass": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0,
+     "description": "material names in visual.glb"
+    },
+    "mirror": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "floor_friction": {
+     "type": "number",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "glass"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "furniture": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/furniture"
+   },
+   "minItems": 0
+  },
+  "objects": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/object"
+   },
+   "minItems": 0
+  },
+  "notes": {
+   "type": "string",
+   "minLength": 1
+  }
+ },
+ "required": [
+  "schema",
+  "name",
+  "visibility",
+  "sources",
+  "units",
+  "frame",
+  "start",
+  "storeys",
+  "rooms",
+  "level_changes",
+  "drops",
+  "stairs",
+  "parts",
+  "surfaces"
+ ],
+ "patternProperties": {
+  "^x_": {}
+ },
+ "additionalProperties": false,
+ "if": {
+  "properties": {
+   "visibility": {
+    "const": "public"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "sources": {
+    "items": {
+     "properties": {
+      "licence": {
+       "not": {
+        "const": "unknown"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "name": {
+   "type": "string",
+   "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+  },
+  "xy": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "xyz": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3
+  },
+  "outline": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/xy"
+   },
+   "minItems": 3,
+   "description": "corner points in order; the last joins the first"
+  },
+  "axis": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3,
+   "description": "direction; need not have length 1, but not 0",
+   "not": {
+    "items": {
+     "const": 0
+    }
+   }
+  },
+  "storey": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "floor_z": {
+     "type": "number"
+    },
+    "ceiling_z": {
+     "type": "number"
+    },
+    "outline": {
+     "$ref": "#/$defs/outline"
+    },
+    "holes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/outline"
+     },
+     "minItems": 0
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "floor_z",
+    "outline"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "room": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "outline": {
+     "$ref": "#/$defs/outline"
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "storey",
+    "outline"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "level_change": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "kind": {
+     "enum": [
+      "sill",
+      "threshold",
+      "raised",
+      "sunken",
+      "ramp"
+     ]
+    },
+    "outline": {
+     "$ref": "#/$defs/outline"
+    },
+    "height_m": {
+     "type": "number",
+     "description": "top above (or, negative, below) the storey's floor; for a ramp its highest point"
+    },
+    "ramp": {
+     "type": "object",
+     "properties": {
+      "from_m": {
+       "type": "number"
+      },
+      "to_m": {
+       "type": "number"
+      },
+      "up_dir": {
+       "$ref": "#/$defs/xy"
+      }
+     },
+     "required": [
+      "from_m",
+      "to_m",
+      "up_dir"
+     ],
+     "patternProperties": {
+      "^x_": {}
+     },
+     "additionalProperties": false,
+     "description": "heights at the start and end, and the direction it rises"
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "storey",
+    "kind",
+    "outline",
+    "height_m"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false,
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "ramp"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "ramp"
+    ]
+   }
+  },
+  "drop": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "line": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/xy"
+     },
+     "minItems": 2,
+     "description": "the edge; for a hole repeat the first point at the end"
+    },
+    "depth_m": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "null: no floor below in the model"
+    },
+    "guard": {
+     "enum": [
+      "none",
+      "railing",
+      "wall"
+     ]
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "storey",
+    "line",
+    "depth_m",
+    "guard"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "flight": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "from": {
+     "$ref": "#/$defs/name",
+     "description": "lower end: a storey, a landing, or outside"
+    },
+    "to": {
+     "$ref": "#/$defs/name",
+     "description": "upper end"
+    },
+    "kind": {
+     "enum": [
+      "straight",
+      "curved",
+      "winding"
+     ]
+    },
+    "outline": {
+     "$ref": "#/$defs/outline"
+    },
+    "up_dir": {
+     "$ref": "#/$defs/xy"
+    },
+    "steps": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "number of rises"
+    },
+    "rise_m": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "going_m": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "width_m": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "nosing_m": {
+     "type": "number",
+     "minimum": 0
+    },
+    "open_risers": {
+     "type": "boolean"
+    },
+    "railings": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "left",
+       "right"
+      ]
+     },
+     "minItems": 0,
+     "maxItems": 2
+    },
+    "treads": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "outline": {
+        "$ref": "#/$defs/outline"
+       },
+       "z": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "outline",
+       "z"
+      ],
+      "patternProperties": {
+       "^x_": {}
+      },
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "from",
+    "to",
+    "kind",
+    "outline",
+    "up_dir",
+    "steps",
+    "rise_m",
+    "going_m",
+    "width_m"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false,
+   "if": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "curved",
+       "winding"
+      ]
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "treads"
+    ]
+   }
+  },
+  "landing": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "z": {
+     "type": "number"
+    },
+    "outline": {
+     "$ref": "#/$defs/outline"
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "z",
+    "outline"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "review": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "enum": [
+      "needs_review",
+      "approved",
+      "proven"
+     ]
+    }
+   },
+   "required": [
+    "status"
+   ]
+  },
+  "part": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "room": {
+     "type": "string",
+     "minLength": 1
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "kind": {
+     "enum": [
+      "hinge",
+      "slide",
+      "fixed"
+     ]
+    },
+    "passage": {
+     "type": "boolean"
+    },
+    "parent": {
+     "$ref": "#/$defs/name"
+    },
+    "pivot": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/xyz"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "axis": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/axis"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "open_sign": {
+     "enum": [
+      1,
+      -1,
+      null
+     ]
+    },
+    "range": {
+     "anyOf": [
+      {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number",
+         "maximum": 0
+        },
+        {
+         "type": "number",
+         "minimum": 0
+        }
+       ],
+       "minItems": 2,
+       "maxItems": 2
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "[lowest, highest] value, 0 = closed: degrees for a hinge, metres for a slide"
+    },
+    "initial": {
+     "enum": [
+      "open",
+      "closed"
+     ]
+    },
+    "initial_value": {
+     "type": "number"
+    },
+    "material": {
+     "enum": [
+      "wood",
+      "glass",
+      "steel"
+     ]
+    },
+    "inertia": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "description": "kg m2 about the middle of the leaf, along x, y, z, closed; left out: a uniform box of the size of the leaf"
+    },
+    "mass": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "damping": {
+     "type": "number",
+     "minimum": 0
+    },
+    "frictionloss": {
+     "type": "number",
+     "minimum": 0
+    },
+    "armature": {
+     "type": "number",
+     "minimum": 0
+    },
+    "stiffness": {
+     "type": "number",
+     "minimum": 0
+    },
+    "springref": {
+     "type": "number"
+    },
+    "defaults": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "mass",
+       "damping",
+       "frictionloss"
+      ]
+     },
+     "minItems": 0,
+     "description": "names of the fields that hold a default value"
+    },
+    "size_wh_m": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "thickness_m": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "handle_site": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/xyz"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "handle_count": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "latch": {},
+    "closer": {},
+    "lock": {},
+    "break_force": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "hinge": {
+     "$ref": "#/$defs/review"
+    },
+    "swing": {
+     "$ref": "#/$defs/review"
+    },
+    "hinge_if_enabled": {},
+    "closed_dir": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 3
+    },
+    "open_dir": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 3
+    },
+    "front": {
+     "type": "object"
+    },
+    "ignore_contact_with": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/name"
+     },
+     "minItems": 0
+    },
+    "status": {
+     "enum": [
+      "needs_review",
+      "approved"
+     ]
+    },
+    "confidence": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "source": {
+     "type": "string",
+     "minLength": 1
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "kind"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false,
+   "if": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "hinge",
+       "slide"
+      ]
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "pivot",
+     "axis",
+     "open_sign",
+     "range",
+     "initial_value",
+     "mass",
+     "damping",
+     "frictionloss"
+    ],
+    "properties": {
+     "pivot": {
+      "$ref": "#/$defs/xyz"
+     },
+     "axis": {
+      "$ref": "#/$defs/axis"
+     },
+     "open_sign": {
+      "enum": [
+       1,
+       -1
+      ]
+     },
+     "range": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  "furniture": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "mass": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "friction": {
+     "type": "number",
+     "minimum": 0
+    },
+    "defaults": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "mass",
+       "friction"
+      ]
+     },
+     "minItems": 0
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "storey"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "object": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "$ref": "#/$defs/name"
+    },
+    "storey": {
+     "$ref": "#/$defs/name"
+    },
+    "size_m": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "mass": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "friction": {
+     "type": "number",
+     "minimum": 0
+    },
+    "pos": {
+     "$ref": "#/$defs/xyz"
+    },
+    "yaw": {
+     "type": "number"
+    },
+    "defaults": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "mass",
+       "friction"
+      ]
+     },
+     "minItems": 0
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "storey",
+    "size_m",
+    "mass",
+    "friction",
+    "pos"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  },
+  "source": {
+   "type": "object",
+   "properties": {
+    "what": {
+     "enum": [
+      "model",
+      "textures",
+      "objects",
+      "measurements"
+     ]
+    },
+    "from": {
+     "type": "string",
+     "minLength": 1
+    },
+    "author": {
+     "type": "string",
+     "minLength": 1
+    },
+    "licence": {
+     "type": "string",
+     "minLength": 1
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "what",
+    "from",
+    "licence"
+   ],
+   "patternProperties": {
+    "^x_": {}
+   },
+   "additionalProperties": false
+  }
+ }
+}

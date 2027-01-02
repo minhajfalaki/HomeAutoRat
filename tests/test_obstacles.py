@@ -89,6 +89,13 @@ def test_the_hidden_rest_of_a_removed_box_goes_with_it():
     look(L, 14, [post], t); assert 1 not in L.changes and not (L.cid == 1).any()          # (the post is a change of its own)
 
 
+def test_marks_at_its_edge_go_with_a_removed_box():
+    """6e, the reference house: marks from the first look that never became part of the box stayed behind a door's edge for ever and kept the way shut."""
+    B = [cube(1.5, 0.0, 0.4)]; L = layer(); t = look(L, 22, B); post = ((0.8, -1.0, 0), (0.85, -0.035, 1.5)); c = np.argwhere(L.cid == 1); edge = tuple(c[c[:, 0].argmin()] - [1, 0]); far = tuple(edge - np.array([12, 0]))
+    for i in (edge, far): L.L[i], L.n[i], L.t0[i], L.t_hit[i], L.zm[i] = 2.0, 3, 0.0, 0.5, 0.2
+    look(L, 22, [post], t); assert 1 not in L.changes and L.n[edge] == 0 and L.n[far] == 3
+
+
 def test_a_low_box_seen_over_is_not_cleared():
     """The camera looks over a 10 cm box at the floor behind it: that is not 'through'."""
     B = [cube(1.2, 0.0, 0.1)]; L = layer(); look(L, 40, B); assert near(L, 1.2, 0, 0.15)[0] > 3 and L.changes

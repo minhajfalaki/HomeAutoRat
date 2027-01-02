@@ -1,12 +1,14 @@
 """Reference map for 4e's map matching (SPEC_PERCEPTION 4e step 1): points with normals on the house's static surfaces.
 
-    .venv/Scripts/python.exe tools/build_reference_map.py                 # -> map/reference_cloud.ply (+ map/reference_cloud.json)
-    .venv/Scripts/python.exe tools/build_reference_map.py --spacing 0.02 --plot docs/renders/map_4e/reference_map.png
+    .venv/Scripts/python.exe tools/house/build.py <house>                          # makes it with everything else: houses/<house>/build/map.ply
+    .venv/Scripts/python.exe tools/build_reference_map.py --house <house> --plot work/reference_map.png
 
 Built from the scene file and the manifest only:
-  - scene: model/apartment_cam.xml, the scene the camera renders (its visual meshes, group 1). The collision boxes (group 3)
+  - scene: build/house_cam.xml, the scene the camera renders (its visual meshes, group 1). The collision boxes (group 3)
     are a 4 cm voxel approximation that the camera never sees, so they are not used.
   - kept: every visual mesh on the world body: walls, floor, ceiling, fixed furniture.
+  - kept: the furniture and objects the house file lists, where it says they stand: they are part of the house the robot knows, as on the navigation map.
+    Without them it took the house's own chairs for something new, and its position for lost (SPEC_HOUSE_STANDARD 6e).
   - left out: every body built from a manifest part (doors, cupboard doors, drawers, the balcony slider and the main door): their
     state in the real home is unknown (spec). Five manifest parts have no position in the manifest (pivot null: three flaps, two
     small cupboard doors), so the MJCF builder never cut them out of the static mesh; they stay in the map, closed, as in the
@@ -26,13 +28,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from perception.mapmatch import write_ply  # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 
 
 def static_surfaces(scene: Path, manifest: Path, alpha_min=0.5):
     """(V (n,3) world, F (m,3), list of kept mesh names, report) of the static, opaque visual meshes."""
     m = mujoco.MjModel.from_xml_path(str(scene)); d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
-    parts = {p["name"] for p in yaml.safe_load(open(manifest, encoding="utf-8"))["parts"]}
+    y = yaml.safe_load(open(manifest, encoding="utf-8")); parts = {p["name"] for p in y["parts"]}; loose = {q["name"] for k in ("furniture", "objects") for q in y.get(k) or []}
     body = lambda g: mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or "world"
     Vs, Fs, kept, skipped = [], [], [], {"part_body": 0, "transparent": [], "not_mesh": 0, "other_body": []}
     n0 = 0
@@ -40,7 +43,7 @@ def static_surfaces(scene: Path, manifest: Path, alpha_min=0.5):
         if m.geom_group[g] != 1:
             continue
         b = body(g)
-        if m.geom_bodyid[g] != 0:
+        if m.geom_bodyid[g] != 0 and b not in loose:
             if b in parts:
                 skipped["part_body"] += 1
             else:
@@ -96,31 +99,36 @@ def plot(P, out: Path, z_max=None):
     fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=110); plt.close(fig)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--scene", default=str(ROOT / "model/apartment_cam.xml"))
-    ap.add_argument("--manifest", default=str(ROOT / "model/articulations.yaml"))
-    ap.add_argument("--spacing", type=float, default=0.02)
-    ap.add_argument("--out", default=str(ROOT / "map/reference_cloud.ply"))
-    ap.add_argument("--plot", default=str(ROOT / "docs/renders/map_4e/reference_map.png"))
-    a = ap.parse_args()
-    t0 = time.time()
-    V, F, kept, skipped = static_surfaces(Path(a.scene), Path(a.manifest))
-    P, N, area = sample(V, F, a.spacing)
-    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
+def write(scene: Path, manifest: Path, out: Path, spacing=0.02) -> dict:
+    """The map as .ply, and what it was made from as .json beside it."""
+    V, F, kept, skipped = static_surfaces(scene, manifest)
+    P, N, area = sample(V, F, spacing)
+    out.parent.mkdir(parents=True, exist_ok=True)
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16]
-    meta = dict(scene=Path(a.scene).resolve().relative_to(ROOT).as_posix(), scene_sha256_16=sha(a.scene),
-                manifest=Path(a.manifest).resolve().relative_to(ROOT).as_posix(), manifest_sha256_16=sha(a.manifest),
-                spacing_m=a.spacing, points=int(len(P)), surface_area_m2=round(area, 1), meshes_kept=len(kept),
+    meta = dict(scene=scene.name, scene_sha256_16=sha(scene), manifest=manifest.name, manifest_sha256_16=sha(manifest),
+                spacing_m=spacing, points=int(len(P)), surface_area_m2=round(area, 1), meshes_kept=len(kept),
                 left_out=dict(part_body_geoms=skipped["part_body"], transparent=skipped["transparent"],
                               parts_without_body_kept_closed=skipped["parts_without_body"]),
                 other_body_geoms=sorted(set(skipped["other_body"])),
                 bounds=[P.min(0).round(3).tolist(), P.max(0).round(3).tolist()])
     write_ply(out, P, N, comments=[f"{k}: {json.dumps(v)}" for k, v in meta.items()])
     json.dump(meta, open(out.with_suffix(".json"), "w"), indent=1)
+    return meta
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scene", default=str(HOUSE.build / "house_cam.xml"))
+    ap.add_argument("--manifest", default=str(HOUSE.yaml))
+    ap.add_argument("--spacing", type=float, default=0.02)
+    ap.add_argument("--out", default=str(HOUSE.map))
+    ap.add_argument("--plot", help="also a picture of it, to this file")
+    a = ap.parse_args()
+    t0 = time.time(); meta = write(Path(a.scene), Path(a.manifest), Path(a.out), a.spacing)
     if a.plot:
-        plot(P, Path(a.plot), z_max=2.0)
-    print(json.dumps(meta, indent=1), f"\n{time.time() - t0:.0f} s, {out.stat().st_size / 1e6:.0f} MB")
+        from perception.mapmatch import read_ply
+        plot(read_ply(a.out)[0], Path(a.plot), z_max=2.0)
+    print(json.dumps(meta, indent=1), f"\n{time.time() - t0:.0f} s, {Path(a.out).stat().st_size / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":

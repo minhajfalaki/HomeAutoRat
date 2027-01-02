@@ -1,0 +1,75 @@
+# The smallest useful example of docs/house/STANDARD.md: two rooms and a door on the ground floor, a flight of stairs up to a loft, a sill and a hole in the floor.
+# It shows the form only. It has no visual.glb, so it is not a house the simulation can run.
+schema: 2
+name: example
+title: Two rooms and a loft
+visibility: public
+sources:
+- {what: model, from: written by hand for this standard, licence: CC0-1.0}
+units: metres / degrees
+frame:
+  origin_gltf_xz: [0, 0]
+  scale_check:
+  - {what: height of the leaf of hall_door, expected_m: 2.03, measured_m: 2.03}
+start: {storey: ground, pos: [1.0, 1.0], yaw: 0}
+storeys:
+- name: ground
+  floor_z: 0
+  ceiling_z: 2.5
+  outline: [[0, 0], [8, 0], [8, 4], [0, 4]]
+  holes: [[[6.6, 0.2], [7.8, 0.2], [7.8, 1.2], [6.6, 1.2]]]
+- name: loft
+  floor_z: 2.7
+  outline: [[0, 0], [3, 0], [3, 4], [0, 4]]
+rooms:
+- {name: hall, storey: ground, outline: [[0, 0], [4, 0], [4, 4], [0, 4]]}
+- {name: study, storey: ground, outline: [[4, 0], [8, 0], [8, 4], [4, 4]]}
+- {name: attic, storey: loft, outline: [[0, 0], [3, 0], [3, 4], [0, 4]]}
+level_changes:
+- {name: study_sill, storey: ground, kind: sill, outline: [[3.95, 1.07], [4.05, 1.07], [4.05, 1.93], [3.95, 1.93]], height_m: 0.012}
+drops:
+- name: study_hole
+  storey: ground
+  line: [[6.6, 0.2], [7.8, 0.2], [7.8, 1.2], [6.6, 1.2], [6.6, 0.2]]
+  depth_m: null
+  guard: none
+- {name: loft_edge, storey: loft, line: [[3, 0], [3, 3.1]], depth_m: 2.7, guard: railing}
+stairs:
+- name: loft_stairs
+  from: ground
+  to: loft
+  kind: straight
+  outline: [[3.0, 3.1], [6.64, 3.1], [6.64, 4.0], [3.0, 4.0]]
+  up_dir: [-1, 0]
+  steps: 15            # 15 rises, 14 treads: the last rise ends on the loft
+  rise_m: 0.18
+  going_m: 0.26
+  width_m: 0.9
+  open_risers: false
+  railings: [left]
+parts:
+- name: hall_door
+  room: hall
+  storey: ground
+  kind: hinge
+  passage: true
+  pivot: [4.0, 1.1, 0]
+  axis: [0, 0, 1]
+  open_sign: -1        # swings into the study
+  range: [0, 90]
+  initial_value: 90
+  material: wood
+  size_wh_m: [0.8, 2.03]
+  thickness_m: 0.04
+  handle_site: [4.0, 1.83, 1.03]
+  mass: 19.5
+  damping: 0.5
+  frictionloss: 0
+  defaults: [mass, damping, frictionloss]
+  latch: null
+  closer: null
+  break_force: null
+  swing: {status: approved}
+surfaces: {glass: [], mirror: [], floor_friction: 0.8}
+furniture:
+- {name: stool, storey: ground, mass: 3, friction: 0.5, defaults: [mass, friction]}

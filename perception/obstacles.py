@@ -73,6 +73,7 @@ class Change:
     outline: np.ndarray | None = None        # (k, 2) convex, world
     top: float = 0.0                         # m above the floor
     most: int = 0                            # cells at its largest
+    widest: np.ndarray | None = None         # its outline then
 
 
 class ObstacleLayer:
@@ -259,9 +260,13 @@ class ObstacleLayer:
             c = np.argwhere(self.cid == i); ch = self.changes[i]
             ch.most = max(ch.most, len(c))
             if len(c) < 2 or (len(c) < k.gone_share * ch.most and t - self.t_hit[tuple(c.T)].max() >= k.rest_s):
-                self._drop(c); del self.changes[i]; self.version += 1; continue
+                self._drop(c); del self.changes[i]; self.version += 1
+                if ch.widest is not None:                       # with it the marks at its edge that never became part of it: hidden now, nothing would ever clear them (6e)
+                    c = np.argwhere((self.n > 0) & (self.cid == 0) & (t - self.t_hit >= k.rest_s)); x, y = self.spec.centre_of(c[:, 0], c[:, 1])
+                    self._drop(c[[cv2.pointPolygonTest(ch.widest, (float(a), float(b)), True) > -k.join_m for a, b in zip(x, y)]] if len(c) else c)
+                continue
             if len(c) != ch.cells:
                 x, y = self.spec.centre_of(c[:, 0], c[:, 1]); h = self.spec.res / 2
                 P = np.concatenate([np.stack([x + a, y + b], 1) for a in (-h, h) for b in (-h, h)]).astype(np.float32)
-                ch.cells = len(c); ch.centre = (float(x.mean()), float(y.mean())); ch.outline = cv2.convexHull(P)[:, 0]; ch.top = float(self.top[tuple(c.T)].max())
+                ch.cells = len(c); ch.centre = (float(x.mean()), float(y.mean())); ch.outline = cv2.convexHull(P)[:, 0]; ch.widest = ch.outline if len(c) >= ch.most else ch.widest; ch.top = float(self.top[tuple(c.T)].max())
                 self.version += 1

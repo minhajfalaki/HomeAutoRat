@@ -26,6 +26,8 @@ from pathlib import Path
 import cv2
 import mujoco
 import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sim.house import HOUSE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CAM_H, PITCH = 0.80, 20.0
@@ -91,7 +93,7 @@ def measure(gl, gr, z, f, B):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True); ap.add_argument("--scene", default=str(ROOT / "model/scene_cam.xml"))
+    ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True); ap.add_argument("--scene", default=str(HOUSE.cam))
     ap.add_argument("--save", default="", help="comma-separated view indices to save images for"); ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     out = ROOT / "work/cam" / a.tag; (out / "img").mkdir(parents=True, exist_ok=True)

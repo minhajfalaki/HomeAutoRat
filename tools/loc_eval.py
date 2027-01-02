@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 import mujoco
 import numpy as np
@@ -484,6 +485,7 @@ def report() -> None:
 
 
 def main():
+    HOUSE.only("flat")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=("walks", "robust", "nav", "rules", "record", "report"))
     ap.add_argument("--workers", type=int, help="processes (default: 3 for walks, 8 for nav)")

@@ -26,6 +26,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 import fusion_eval as FE  # noqa: E402
 import mapmatch_cache as MC  # noqa: E402
@@ -36,7 +37,7 @@ from perception.mapmatch import MapMatcher, MatchParams, ReferenceMap  # noqa: E
 from perception.robot import RobotModel  # noqa: E402
 from sensors.config import SensorConfig  # noqa: E402
 
-MAP = ROOT / "map/reference_cloud.ply"
+MAP = HOUSE.map
 OUT = ROOT / "work/map_4e"
 RUNS = OUT / "runs"
 REN = ROOT / "docs/renders/map_4e"

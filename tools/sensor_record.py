@@ -24,13 +24,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 STEP_V = 0.4          # m/s: legs that cross a floor step are walked at least this fast (nav/follower.py default top speed)
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--route", default="living,hall")
     ap.add_argument("--out", default="logs/walk.mcap")
-    ap.add_argument("--scene", default=str(ROOT / "model/scene_bhl_sensors.xml"))
+    ap.add_argument("--scene", default=str(HOUSE.sensors))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--mode", choices=["active", "passive", "alternate"])
     ap.add_argument("--no-lockstep", action="store_true")

@@ -15,6 +15,9 @@ Steps (each value is in MatchParams, all tuning unless the spec gives it):
   glass        points at or behind a fixed glass pane of the house model (`set_glass`), seen from the filter's pose, are left out: the map has no
                glass, stereo looks through it, and what it returns for the open air behind a railing or a window is made up. Without this a view
                out over a glass railing failed every match, and the robot was called lost while it was 1 cm off (SPEC_CHANGING_HOME 5f).
+  doors        points on a door or another moving part, where it is believed to be (`set_moving`), that find nothing in the map are no misses: the map has no doors. They are left
+               out of the two shares below, not of the alignment. Without this a robot beside a half-open door, its leaf filling the picture, was called lost while it was 2 cm
+               off (SPEC_HOUSE_STANDARD 6e). Not while the filter is unsure of the pose: then it is not known what is a door.
   seed         the cloud in the world with the filter's pose at the frame's stamp: q_w = R_b (R_bc q + p_bc) + p_b.
   ICP          Open3D point-to-plane ICP against the map's points near the cloud (its bounding box + `crop_margin`), with the
                correspondence distance shrinking 20 -> 10 -> 5 cm (spec) and a Tukey biweight kernel on the point-to-plane
@@ -209,7 +212,7 @@ class MapMatcher:
     def __init__(self, ref: ReferenceMap, cam_mount, params: MatchParams | None = None):
         self.ref = ref; self.k = params or MatchParams()
         self.R_bc = np.asarray(cam_mount.R, float); self.p_bc = np.asarray(cam_mount.p, float)
-        self._grid = None; self._glass = None
+        self._grid = None; self._glass = None; self._moving = None
 
     def set_glass(self, T) -> None:
         """T (n, 3, 3): world triangles of the house's fixed see-through surfaces."""
@@ -217,6 +220,10 @@ class MapMatcher:
         if len(T):
             o3d = _o3d(); self._glass = o3d.t.geometry.RaycastingScene(nthreads=1)
             self._glass.add_triangles(T.reshape(-1, 3).copy(), np.arange(3 * len(T), dtype=np.uint32).reshape(-1, 3))
+
+    def set_moving(self, on_part) -> None:
+        """on_part(world points) -> which of them lie on a moving part of the house, where it is believed to be (perception/doors.py: explains)."""
+        self._moving = on_part
 
     def before_glass(self, q_w: np.ndarray, eye: np.ndarray) -> np.ndarray:
         """Which world points lie clearly in front of any glass on their ray from `eye`."""
@@ -324,12 +331,21 @@ class MapMatcher:
         res.corr_raw = np.concatenate([dt, dphi])
         # information at the final alignment (last stage's correspondences, Tukey weights)
         cs = np.asarray(r.correspondence_set)
+        n_part = 0
+        if self._moving is not None and not wide and len(cs) < len(q_w):
+            miss = np.ones(len(q_w), bool); miss[cs[:, 0]] = False
+            n_part = int(self._moving(q_w[miss] @ R_T.T + T[:3, 3]).sum())
+        if n_part:
+            res.n_points = len(q_w) - n_part
+            if res.n_points < k.glass_min_points:
+                res.reason = "few_points"; res.compute_s = time.perf_counter() - c0; return res
+            res.fitness = len(cs) / res.n_points
         if len(cs) < k.min_points:
             res.reason = "fitness" if res.fitness < k.fitness_min else "few_points"
             res.compute_s = time.perf_counter() - c0; return res
         qa = q_w[cs[:, 0]] @ R_T.T + T[:3, 3]; m = M[cs[:, 1]]; n = Nm[cs[:, 1]]
         horiz = np.abs(n[:, 2]) > k.horiz_nz
-        n_rest = len(q_w) - int(horiz.sum())
+        n_rest = len(q_w) - n_part - int(horiz.sum())
         res.fitness_struct = float((~horiz).sum() / n_rest) if n_rest >= k.struct_n_min else float("nan")
         rr = np.sum(n * (qa - m), 1)
         kt = k.tukey_frac * k.dists[-1]

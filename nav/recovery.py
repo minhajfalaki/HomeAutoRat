@@ -87,6 +87,7 @@ class RecoveryParams:
     relook_s: float = 10.0           # spec
     push_from: tuple = (0.7, 0.8, 0.6, 0.9, 1.0)   # m before the closed leaf, tried in turn
     push_past: float = 0.55          # m beyond it: through
+    fall_m: float = 0.10             # m kept from where it could fall (nav/ground.py) in the moves that no route plans: backing off, pushing a door
     push_stall_s: float = 3.0        # spec
     push_tilt: float = 20.0          # spec, deg
     push_grow: float = math.radians(3)
@@ -288,7 +289,7 @@ class Recovery:
         turn = a > self.nav.p.follower.turn_enter                       # the push-off goes about 0.3 m straight on before it bends towards a way to the side
         if self.see.front() < (self.p.turn_front_m if turn else self.p.start_front_m + (0.3 if a > self.p.face_tol else 0.0)):
             return False
-        P = self._marks(0.8); c, s = math.cos(self.yaw), math.sin(self.yaw)
+        P = self._marks(0.8, self.see.marks() | self.nav.map.fall); c, s = math.cos(self.yaw), math.sin(self.yaw)
         ahead = 0.12 if turn else 0.30                                  # m the push-off can carry it before the follower has a say
         return not any(self._inside(P, self.xy[0] + k * c, self.xy[1] + k * s, self.yaw).any() for k in np.linspace(0.04, ahead, 5)) if len(P) else True
 
@@ -347,8 +348,8 @@ class Recovery:
         for side in (1.0, -1.0):
             if (now := i & (side * lat > 0)).any():
                 i |= side * lat > (side * lat[now]).min() - cm.spec.res / 2
-        P = P[~i]; E = self._marks(1.0, self.nav.map.step_edges)
-        return not any(self._inside(P, x - k * c, y - k * s, yaw, 0.01).any() or self._inside(E, x - k * c, y - k * s, yaw).any()
+        P = P[~i]; E = self._marks(1.0, self.nav.map.step_edges); F = self._marks(1.0, self.nav.map.fall)
+        return not any(self._inside(P, x - k * c, y - k * s, yaw, 0.01).any() or self._inside(E, x - k * c, y - k * s, yaw).any() or self._inside(F, x - k * c, y - k * s, yaw, self.p.fall_m).any()
                        for k in np.arange(0.05, dist + 0.05, 0.05))
 
     def _backup(self, t, dt, cmd, front) -> None:
@@ -427,8 +428,17 @@ class Recovery:
         return dict(out, type="object", name="something new" if ch is None else f"object #{ch.id}", id=None if ch is None else ch.id, centre=at)
 
     def _blocker(self) -> dict | None:
+        """What keeps the way shut: the thing that would be enough to take away, or the one door that would be enough to open, with everything else as it is believed to be. A half-open
+        door on the way is not to blame for a box behind it. Where no single one is enough: the first thing on the way through an empty house with open doors."""
         r, _ = self._ideal(False, set())
-        return self._first_block(r.path) if r.ok else None
+        if not r.ok:
+            return None
+        doors = {d.name for d in self.nav.map.doors}; on = [b for b in (self._first_block(r.path, only={n}) for n in doors) if b is not None]
+        for one in (set(), *({b["name"]} for b in sorted(on, key=lambda b: b["k"]))):
+            r1, _ = self._ideal(False, doors - one); b = self._first_block(r1.path) if r1.ok else None
+            if b is not None:
+                return b
+        return self._first_block(r.path)
 
     def _swing(self, d) -> np.ndarray:
         """Unit vector through the opening, to the side its leaf swings to."""
@@ -467,10 +477,11 @@ class Recovery:
     def _start_push(self, c: dict, t: float) -> bool:
         d, n, z = c["door"], c["n"], c["zone"]; P = np.vstack(d.leaf_at(0.0)); u = P.mean(0) - d.pivot; u = u - (u @ n) * n; u /= max(np.linalg.norm(u), 1e-9)
         line = z.centre - n * ((z.centre - P.mean(0)) @ n) + 0.04 * u            # through the leaf's middle, a little towards its free edge
-        yaw = math.atan2(n[1], n[0]); nav = self.nav
+        yaw = math.atan2(n[1], n[0]); nav = self.nav; F = self._marks(self.p.push_past + 1.0, nav.map.fall, at=line)
+        safe = lambda back: not any(self._inside(F, *(line + k * n), yaw, self.p.fall_m).any() for k in np.arange(-back, self.p.push_past + 0.25, 0.05))      # no route plans the push, and it rolls on
         for back in self.p.push_from:
             q = line - back * n; r = nav.route(goal=(*q, yaw))
-            if r[0].ok and r[0].goal_snapped < 0.05:
+            if r[0].ok and r[0].goal_snapped < 0.05 and safe(back):
                 break
         else:
             return False

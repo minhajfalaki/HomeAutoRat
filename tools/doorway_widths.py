@@ -24,6 +24,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
 from robot.walker import Walker, CMD_LIMIT          # noqa: E402
+from sim.house import HOUSE  # noqa: E402
 from sim.scene import load_scene                    # noqa: E402
 import floor_walk as FW                             # noqa: E402
 
@@ -81,8 +82,8 @@ def robot_widths():
 
 
 def doorways():
-    man = yaml.safe_load(open(ROOT / "model/articulations.yaml", encoding="utf-8"))
-    m, d = load_scene(ROOT / "model/apartment.xml")           # no robot; parts at their starting state
+    man = yaml.safe_load(open(HOUSE.yaml, encoding="utf-8"))
+    m, d = load_scene(HOUSE.collision)           # no robot; parts at their starting state
     out = []
     for p in man["parts"]:
         n = p["name"]

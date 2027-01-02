@@ -11,6 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 import fusion_eval as FE  # noqa: E402
 import mapmatch_cache as MC  # noqa: E402
@@ -172,7 +173,7 @@ def plot_nees(runs, out: Path):
 # ---- weak directions: corridors and doorways ------------------------------------------------------------------------------------
 def doorways():
     """(name, centre xy, width) of each passage door's opening, from the manifest (labels for the evidence only)."""
-    man = yaml.safe_load(open(ROOT / "model/articulations.yaml", encoding="utf-8"))
+    man = yaml.safe_load(open(HOUSE.yaml, encoding="utf-8"))
     out = []
     for p in man["parts"]:
         if p.get("passage") and p.get("pivot") and p.get("closed_dir") and p.get("size_wh_m"):

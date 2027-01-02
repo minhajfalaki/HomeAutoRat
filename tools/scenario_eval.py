@@ -5,7 +5,8 @@
 
 The run itself is tools/nav_eval.py's (robot, estimate, recovery, contacts, flight recorder, dead workers). Added here: the changes and events of a case, scripted with the true state,
 and the measures of the spec. The robot is told nothing. Every finished run is one line in DIR/results.jsonl; started again with the same command, only what is missing is run.
---workers 0: as many as fit in the free memory now (at most 3). A flight recording is kept for a failed run only.
+--workers 0: as many as fit in the free memory now (at most 3). A flight recording is kept for a failed run only,
+and every failed run gets a picture sheet and perhaps a video in DIR/pictures (tools/failure_pictures.py).
 
 Pass: reachable  arrived within 0.5 m, no fall, no counted contact, no new thing touched, no door moved more than 5 deg (3 cm) but by a deliberate push
       blocked    'blocked' within 30 s of the first trouble and naming what is in the way; if that is then taken away, it goes on and arrives; none of the contacts above
@@ -27,7 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 import nav_eval as NE
 import scenarios as SC
+from failure_pictures import index
 from sim.estimated import SCENE
+from sim.house import HOUSE
 
 DOOR_DEG, DOOR_M, SEEN_S, NEAR_M = 5.0, 0.03, 1.0, 0.10
 RUN_GB, SPARE_GB = 2.1, 1.0      # peak memory of a worker (measured, precompiled scene), and what is left for everything else
@@ -242,8 +245,8 @@ def run_one(case: dict) -> dict:
     _init(); NE.SCENE = SCENE
     s = Script(NE._W, case); c = dict(case, setup=s.setup, hook=s.tick)
     r = NE._run(c)
-    r = s.result(r) if r["status"] != "error" else dict(r, scenario=case["scenario"], case=case["name"])
-    r["pass"], r["why"] = judge(r)
+    ways = r.get("_paths") or []; r = s.result(r) if r["status"] != "error" else dict(r, scenario=case["scenario"], case=case["name"])
+    r["pass"], r["why"] = judge(r); r["_paths"] = ways; NE.pictures(r, c); r.pop("_paths")
     if r["pass"]:
         for f in r.pop("flights", None) or []:                                     # a robot that is meant to be blocked is no failure
             Path(f["file"]).unlink(missing_ok=True); Path(f["file"]).with_suffix(".txt").unlink(missing_ok=True)
@@ -257,7 +260,7 @@ def prepare(cases: list[dict], out: Path, seed: int, repeats: int) -> list[dict]
             s = seed * 100003 + zlib.crc32(c["name"].encode()) + 7919 * k; j = np.random.default_rng(s).uniform(-1, 1, 3) * [0.01, 0.01, math.radians(2)] if k else np.zeros(3)
             m = c.get("path_m") or 8.0; e = (c.get("event") or {}).get("type"); wait = 60.0 if e == "gone" else 0.0
             limit = 60.0 + 8.0 * m + wait + (90.0 if c["kind"] == "chain" else 30.0 if c.get("needs_push") or e else 0.0)
-            todo.append(dict(c, rep=k, start=[float(v + d) for v, d in zip(c["start"], j)], est=dict(seed=s), flight=str(out / "flights"), limit=limit, wait_blocked=wait, noise_seed=seed))
+            todo.append(dict(c, rep=k, start=[float(v + d) for v, d in zip(c["start"], j)], est=dict(seed=s), flight=str(out / "flights"), pictures=str(out / "pictures"), limit=limit, wait_blocked=wait, noise_seed=seed))
     return todo
 
 
@@ -303,6 +306,9 @@ def report(out: Path, base: Path | None) -> None:
     M = [t for r in rs for t in r.get("memory") or []]
     if M:
         L += ["", "Changes layer at the end of each task: " + ", ".join(f"{k} {sum(len(t[k]) for t in M)}" for k in ("kept", "missed", "unseen", "cleared", "left", "unlooked")) + f"; false cells, worst {max(t['false_cells'] for t in M)}"]
+    page = index(out, F, f"Failed walks, house {HOUSE.name}")
+    if page:
+        L = [f"![{NE.run_name(r)}](pictures/{Path(f).name})\n" for r in F for f in r.get("pictures") or [] if f.endswith(".png")] + [f"All sheets and videos: {page}", ""] + L
     (out / "report.md").write_text("\n".join(L), encoding="utf-8"); print("\n".join(L))
 
 

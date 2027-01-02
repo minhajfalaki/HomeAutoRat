@@ -9,7 +9,7 @@ robot stood at the start for 0.5 s.
 The pose navigation sees is picked by config/nav.yaml (`pose_source`), or --pose here:
   truth     nav.pose.GroundTruthPose;
   estimate  perception/estimate.py on the simulated sensors (sim/estimated.py), with the rules of sim/supervisor.py (half
-            speed, 'uncertain', 'lost', the ToF safety stop), on model/scene_bhl_sensors.xml. Slow: a few workers, about 0.1x
+            speed, 'uncertain', 'lost', the ToF safety stop), on the house's scene_sensors.xml. Slow: a few workers, about 0.1x
             real time each. --noise-seed seeds the sensors.
 Scoring (contacts, success, falls, final error) always uses the true pose.
 
@@ -37,6 +37,7 @@ repeats 1, 2, ... a little (seeded by case and repeat, the same for every robot)
 
 Outputs: work/nav_eval/results.csv, summary.json, summary.md (with --only: work/nav_eval/only/, pictures included); top-down plots of every failure in docs/renders/nav_eval/;
 GIFs of failures in docs/renders/nav_eval/ unless --no-gif.
+Every failed walk gets a picture sheet, and a video where the failure is a movement: <out>/pictures/, all on pictures/index.html (tools/failure_pictures.py).
 """
 from __future__ import annotations
 
@@ -50,16 +51,17 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
+from sim.house import HOUSE  # noqa: E402
 
 from sim.supervisor import STOPS
 
 OUT = ROOT / "work/nav_eval"; DOC = ROOT / "docs/renders/nav_eval"
-SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or ROOT / "model/scene_bhl_apartment.xml")
+SCENE = Path(_os.environ.get("NAV_EVAL_SCENE") or HOUSE.robot)
 SETTLE_S, AFTER_S = 0.5, 1.0
 UNREACHABLE_LIMIT_S = 2.0
 BLOCKED_LIMIT_S = 30.0
 
-# ---- this apartment's named cases (world metres; yaw radians or None = arrive facing along the path) --------------------
+# ---- the named cases of one house, houses/flat (world metres; yaw radians or None = arrive facing along the path) --------------------
 SPAWN = (4.43, 3.07)
 HALL = (3.75, 6.5)
 ROOMS = dict(living=SPAWN, balcony=(4.2, 1.3), hall=HALL, guest_bedroom=(2.72, 4.4), open_bathroom=(1.1, 6.37),
@@ -87,6 +89,8 @@ NAMED = [
     dict(name="goal_in_bed", start=(7.1, 4.6, -math.pi / 2), goal=(8.5, 4.0, None)),
     dict(name="goal_bed_edge", start=(7.1, 4.6, -math.pi / 2), goal=(7.32, 3.6, None)),
 ]
+if HOUSE.name != "flat":                    # its places mean nothing in another house: doorways and random pairs only
+    ROOMS, NAMED = {}, []
 
 _W: dict = {}
 
@@ -96,7 +100,7 @@ def _load(load_scene):
     from sim.scene import reset_scene
     f = _os.environ.get("NAV_EVAL_MJB")
     if not f:
-        return load_scene(SCENE)
+        return load_scene(HOUSE.need(SCENE))
     m = mujoco.MjModel.from_binary_path(f); d = mujoco.MjData(m); reset_scene(m, d)
     return m, d
 
@@ -152,6 +156,7 @@ def run_name(c: dict) -> str:
 
 def _run_case(case: dict, record: bool, box: dict) -> dict:
     from nav.navigator import Navigator, TERMINAL
+    from failure_pictures import Film
     from sim.contacts import ContactLog
     from sim.flight import FlightRecorder
     from sim.scene import reset_scene
@@ -203,6 +208,7 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         import dataclasses
         nav.p.follower = dataclasses.replace(nav.p.follower, **case["follower"])
     classes = ContactLog(sn)
+    film = W["film"] = Film(m, d, sn, w, case); film.stack = stack; film.nav = nav      # for the picture sheet of a failed walk (tools/failure_pictures.py)
     fr = None
     fdir = case.get("flight", str(ROOT / "logs/flights"))
     if fdir:
@@ -242,12 +248,12 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
         if stack is None:
             for _ in range(w.substeps):
                 w.step(); classes.step()
-                got = tof.step() if tof is not None else ()
+                got = tof.step() if tof is not None else (); film.step()
                 if fr is not None:
                     fr.samples(got); fr.truth(d, w)
         else:
             for _ in range(w.substeps):
-                w.step(); classes.step(); got = stack.step()
+                w.step(); classes.step(); got = stack.step(); film.step(got)
                 if fr is not None:
                     fr.samples(got); fr.truth(d, w)
         x, y, yaw = sn.pose.pose()
@@ -269,7 +275,7 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
                 contacts[f"{kind}_at"].append([round(float(pos[0]), 3), round(float(pos[1]), 3)])
         for k in ("allowed", "counted"):
             contacts[k] += 1 if seen[k] else 0
-        touched = classes.tick()
+        touched = classes.tick(); film.tick(nav, touched, seen["counted"])
         if touched:
             last_touch = (d.time, sorted(p for _, p in touched))
         if fr is not None:
@@ -303,7 +309,7 @@ def _run_case(case: dict, record: bool, box: dict) -> dict:
 
     for _ in range(int(round(SETTLE_S / w.policy_dt))):
         tick(False)
-    t0 = d.time
+    t0 = film.t0 = d.time
     gx, gy, gyaw = case["goal"]
     wall0 = time.perf_counter()
     status = set_goal(gx, gy, gyaw)
@@ -574,7 +580,20 @@ def lost(case: dict, why: str, trace=()) -> dict:
                 fell=False, contacts_counted=0, contacts_allowed=0, counted_by={}, allowed_by={}, replans=0, restarts=0, legs=[], events=list(trace))
 
 
+def pictures(r: dict, case: dict) -> None:
+    """Sheet and video of the walk this process has just finished and judged failed, into case["pictures"] (None: off)."""
+    film = _W.pop("film", None)
+    if case.get("pictures") and not r["pass"]:
+        import failure_pictures as FP
+        r["pictures"] = FP.draw(film, r, Path(case["pictures"]), HOUSE.name, run_name(case))
+
+
+def _run_judged(case):
+    r = _run(case); r["pass"], r["why"] = judge(r) if r["status"] != "error" else (False, f"error: {r['reason']}"); pictures(r, case); return r
+
+
 def _run(case):
+    _W.pop("film", None)
     try:
         try:
             r = run_case(case)
@@ -600,7 +619,7 @@ def main():
     ap.add_argument("--pose", choices=("truth", "estimate"), help="what navigation sees (default: config/nav.yaml pose_source)")
     ap.add_argument("--emitter", choices=("alternate", "active", "passive"), help="estimate: the projector (default: config/nav.yaml)")
     ap.add_argument("--clock-offset", type=float, help="estimate: camera clock minus IMU clock, s (robustness run)")
-    ap.add_argument("--scene", help="scene MJCF (default model/scene_bhl_apartment.xml; e.g. model/scene_bhl_sensors_nav.xml for the sensor masses)")
+    ap.add_argument("--scene", help="scene MJCF (default: scene_robot.xml of the house; e.g. houses/<name>/build/scene_sensors_nav.xml for the sensor masses)")
     ap.add_argument("--out", help="output folder (results, summary, failure plots in <out>/plots); default work/nav_eval + docs/renders/nav_eval")
     ap.add_argument("--repeats", type=int, default=3, help="runs per case (spec 5a.3: 3)")
     ap.add_argument("--tof-stop", action="store_true", help="with --pose truth: run the forward ToF and its safety stop")
@@ -650,7 +669,7 @@ def main():
         cases = [dict(c, expected=c.get("on_estimate", c["expected"])) for c in cases]
     cases = [dict(c, rep=k) for c in cases for k in range(a.repeats if c["expected"] != "skip" else 1)]
     for c in cases:
-        c["flight"] = str(OUT / "flights"); c["tof_stop"] = a.tof_stop
+        c["flight"] = str(OUT / "flights"); c["pictures"] = str(OUT / "pictures"); c["tof_stop"] = a.tof_stop
     import zlib
     def seed_of(c):                         # by case name and repeat (repeat 0: the seed used before 5a)
         return a.noise_seed * 100003 + zlib.crc32(c["name"].encode()) + 7919 * c["rep"]
@@ -680,8 +699,9 @@ def main():
     print(f"{len(todo)} runs on {a.workers} workers (robot r_full {sn.robot.footprint.r_full:.3f}, r_zone {sn.robot.footprint.r_zone:.3f})", flush=True)
     results = []
     mjb = OUT / "scene.mjb"; mujoco.mj_saveModel(W["m"], str(mjb), None); _os.environ["NAV_EVAL_MJB"] = str(mjb)
-    for r in each_result(todo, a.workers):
-        r["pass"], r["why"] = judge(r)
+    for r in each_result(todo, a.workers, run=_run_judged):
+        if "pass" not in r:                                    # a run whose worker died
+            r["pass"], r["why"] = judge(r)
         results.append(r)
         print(f"{'PASS' if r['pass'] else 'FAIL'} {run_name(r):32s} {r['expected']:11s} {r['status']:11s} {r['reason']:13s} "
                   f"sim {r['sim_s']:6.1f}s walked {r['walked_m']:5.2f} A* {r['astar_m']:5.2f} counted {r['contacts_counted']:3d} "
@@ -693,6 +713,8 @@ def main():
             results.append(dict(name=c["name"], kind=c["kind"], expected="skip", status="skipped", reason=c["skip"], **{"pass": False, "why": c["skip"]}))
     a.pose = pose
     write_outputs(results, a, time.perf_counter() - t_all)
+    from failure_pictures import index
+    page = index(OUT, results, f"Failed walks, house {HOUSE.name}")
     fails = [r for r in results if not r["pass"] and r.get("_trace")]
     if not a.only:                                             # a full run replaces the failure pictures of the last one
         for f in list(DOC.glob("*.png")) + list(DOC.glob("*.gif")):
@@ -704,7 +726,7 @@ def main():
             c = next(c for c in cases if c["name"] == r["name"] and c["rep"] == r["rep"])
             rr = run_case(dict(c, flight=None), record=True)
             rr["_rec"].save(DOC / f"{run_name(r)}.gif")
-    print(f"done in {time.perf_counter() - t_all:.0f} s; see {OUT / 'summary.md'}")
+    print(f"done in {time.perf_counter() - t_all:.0f} s; see {OUT / 'summary.md'}" + (f"\nPictures of every failed walk: {page}" if page else ""))
 
 
 def write_outputs(results, a, wall):
@@ -775,7 +797,7 @@ def write_outputs(results, a, wall):
                         worker_wall_s=round(sum(r["wall_s"] for r in est)), sim_s=round(sum(r["sim_s"] for r in est)))
     S["counted_by"] = dict(sorted(agg_c.items(), key=lambda kv: -kv[1])); S["allowed_by"] = dict(sorted(agg_a.items(), key=lambda kv: -kv[1]))
     json.dump(S, open(OUT / "summary.json", "w"), indent=1)
-    L = ["# nav_eval summary", "", "```", json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1), "```", "",
+    L = ["# nav_eval summary", ""] + [f"![{run_name(r)}](pictures/{Path(f).name})\n" for r in results for f in r.get("pictures") or [] if f.endswith(".png")] + ["```", json.dumps({k: v for k, v in S.items() if k not in ('counted_by', 'allowed_by')}, indent=1), "```", "",
          f"Passes per case ({a.repeats} runs each); cases not listed passed every run:", "", "| case | kind | passes | failures |", "|---|---|---|---|"]
     for k, v in by_case.items():
         if n_pass[k] < len(v):
